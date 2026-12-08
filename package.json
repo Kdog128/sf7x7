@@ -6,9 +6,15 @@
   "type": "module",
   "scripts": {
     "dev": "node dev-server.mjs",
-    "start": "node dev-server.mjs"
+    "start": "node dev-server.mjs",
+    "qa:capture": "node qa/capture.mjs",
+    "qa:ui": "node qa/ui-surfaces.mjs",
+    "qa:ff": "node qa/fastforward.mjs"
   },
   "engines": {
     "node": ">=18"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.2"
   }
 }

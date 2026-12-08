@@ -1,0 +1,38 @@
+==== capture.mjs matrix --out qa/screenshots/phase-0 (2026-12-08T23:42:05.300Z) ====
+---- desktop market
+---- desktop mission
+---- desktop sunset
+---- desktop northbeach
+---- mobile market
+---- mobile mission
+---- mobile sunset
+---- mobile northbeach
+
+==== ui-surfaces.mjs --out qa/screenshots/phase-0 --start 73 (2026-12-08T23:49:38.023Z) ====
+---- desktop start screen
+23:48:03.754 [requestfailed] https://iaxxvgwivltgevwkkgmi.supabase.co/rest/v1/rpc/sf7x7_get_shared net::ERR_NAME_NOT_RESOLVED
+23:48:03.754 [error] Failed to load resource: net::ERR_NAME_NOT_RESOLVED
+23:48:04.455 [requestfailed] https://iaxxvgwivltgevwkkgmi.supabase.co/rest/v1/rpc/sf7x7_get_shared net::ERR_NAME_NOT_RESOLVED
+23:48:04.455 [error] Failed to load resource: net::ERR_NAME_NOT_RESOLVED
+23:48:07.719 [requestfailed] https://iaxxvgwivltgevwkkgmi.supabase.co/rest/v1/rpc/sf7x7_list net::ERR_NAME_NOT_RESOLVED
+23:48:07.720 [error] Failed to load resource: net::ERR_NAME_NOT_RESOLVED
+23:48:08.421 [requestfailed] https://iaxxvgwivltgevwkkgmi.supabase.co/rest/v1/rpc/sf7x7_list net::ERR_NAME_NOT_RESOLVED
+23:48:08.421 [error] Failed to load resource: net::ERR_NAME_NOT_RESOLVED
+---- desktop market
+23:49:08.168 [requestfailed] https://iaxxvgwivltgevwkkgmi.supabase.co/rest/v1/rpc/sf7x7_list net::ERR_NAME_NOT_RESOLVED
+23:49:08.168 [error] Failed to load resource: net::ERR_NAME_NOT_RESOLVED
+23:49:08.869 [requestfailed] https://iaxxvgwivltgevwkkgmi.supabase.co/rest/v1/rpc/sf7x7_list net::ERR_NAME_NOT_RESOLVED
+23:49:08.869 [error] Failed to load resource: net::ERR_NAME_NOT_RESOLVED
+---- mobile start screen
+---- mobile market
+23:49:34.800 [requestfailed] https://iaxxvgwivltgevwkkgmi.supabase.co/rest/v1/rpc/sf7x7_list net::ERR_NAME_NOT_RESOLVED
+23:49:34.800 [error] Failed to load resource: net::ERR_NAME_NOT_RESOLVED
+23:49:35.501 [requestfailed] https://iaxxvgwivltgevwkkgmi.supabase.co/rest/v1/rpc/sf7x7_list net::ERR_NAME_NOT_RESOLVED
+23:49:35.501 [error] Failed to load resource: net::ERR_NAME_NOT_RESOLVED
+
+==== fastforward.mjs --city market --years 0,5,10,20 --out qa/screenshots/phase-0 --start 142 --json /home/murmur/scratch/ff-plain.json (2026-12-08T23:50:49.799Z) ====
+---- fast-forward market budget years 0,5,10,20
+
+==== fastforward.mjs --city market --pattern grid --years 0,5,10,20 --out qa/screenshots/phase-0 --start 150 --json /home/murmur/scratch/ff-grid.json (2026-12-08T23:52:22.725Z) ====
+---- fast-forward market budget years 0,5,10,20
+
