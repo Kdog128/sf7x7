@@ -16,3 +16,4 @@ Every fix, merge, conflict and coordination problem is recorded here with a UTC 
 
 - **2026-12-08T23:54Z** — Started. `main` at `d52d44a`. No `murmur/phase-*` branches on the remote yet; builder `sf7x7-deep-work` is running Phase 0.
 - **2026-12-08T23:54Z** — Coordination problem: could not deliver the owner's heads-up to the builder directly (`murmur session send` and `murmur notify` both denied: runtime role `murmur-agent` lacks `agent.edit` on a sibling agent). Fallback: post the heads-up as a comment on the builder's first phase PR (its PR-comment autopilot is on) and ask the owner to relay it.
+- **2026-12-08T23:59Z** — `murmur/phase-0-baseline` appeared at `9660924` (Kdog128/sf7x7#15, base `main`). Posted the owner's heads-up there as a comment: https://github.com/Kdog128/sf7x7/pull/15#issuecomment-7535264345. Not touching phase 0 until `murmur/phase-1-*` exists.
