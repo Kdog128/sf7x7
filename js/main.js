@@ -25,6 +25,7 @@ import { makeTraffic } from './traffic.js';
 import { drawStreets, southHighway, ERAS } from './place.js';
 import { cloud } from './cloud.js';
 import { makePost } from './post.js';
+import { makePerf } from './perf.js';
 import { PRESETS, PRESET_KEYS, EXAMPLES, buildPreset } from './presets.js';
 
 const canvas = document.getElementById('c');
@@ -44,7 +45,7 @@ terrain.uniforms.uHeatTex.value = heatTex; terrain.uniforms.uHeatScale.value.cop
 const forests = buildForests(scene);
 const bRender = new BuildingRenderer(scene);
 const roads = new Roads();
-const rRender = new RoadRenderer(scene, roads, bRender.mat);
+const rRender = new RoadRenderer(scene, roads, bRender);
 const rig = new CameraRig(camera);
 W.hooks.chunkDirty = (c) => bRender.markDirty(c);
 W.hooks.cellsChanged = refreshCells;
@@ -52,6 +53,7 @@ W.hooks.clearTrees = (x0, z0, x1, z1) => forests.clearRect(x0, z0, x1, z1);
 
 const START = { real: [-122.405, 37.787, 2600], compact: [-122.405, 37.787, 1700], region: [-122.405, 37.787, 2000] }[MAPMODE];
 const NOFX = new URLSearchParams(location.search).get('fx') === '0';
+const perf = makePerf(renderer, new URLSearchParams(location.search).get('perf') === '1');
 const game = {
   fx: !NOFX, canvas, renderer, scene, camera, rig, roads, sky, terrainU: terrain.uniforms, speed: 1, lastSpeed: 1, cycle: true, mode: 'title', clock: 0, overlay: 'none', camMode: 'angled', readOnly: false, cloudId: null, cloudName: '', exampleGen: 0, mapK: K, shake: 0,
   fixedHour: 16.2, viewHour: () => (game.cycle ? sim.time : game.fixedHour),
@@ -159,20 +161,21 @@ function tick(dt) {
   if (game.mode === 'title') rig.gYaw += dt * 0.02;
   rig.update(dt);
   if (game.shake > 0.02) { const a = game.shake * rig.dist * 0.0035; camera.position.x += (Math.random() - 0.5) * a; camera.position.y += (Math.random() - 0.5) * a * 0.6; camera.position.z += (Math.random() - 0.5) * a; camera.updateMatrixWorld(); game.shake *= Math.exp(-dt * 1.1); } else game.shake = 0;
-  let simDt = 0;
+  let simDt = 0; const ts = perf.mark();
   if (game.mode === 'play' && game.speed > 0) {
     simDt = dt * game.speed; simAcc += simDt; let n = 0;
     while (simAcc >= 0.25 && n++ < 8) { if (!game.readOnly) stepSim(0.25, game.clock); else { sim.time += 0.25 * (24 / 180); if (sim.time >= 24) sim.time -= 24; } simAcc -= 0.25; }
     if (!game.readOnly) { stepCity(dt); stepCulture(dt * Math.min(game.speed, 2)); stepTips(dt); }
   }
+  perf.sim(ts);
   const hour = game.viewHour();
   sky.setTime(hour);
   buildingUniforms.uTime.value = game.clock; buildingUniforms.uNight.value = sky.night;
   buildingUniforms.uLit.value.set(...litFractions(hour));
   buildingUniforms.uSkyRefl.value.copy(sky.zen).lerp(sky.hor, 0.5);
   { const neon = city.cfg.night === 'neon'; buildingUniforms.uGlow.value.set(neon ? 0.8 : 0.5, neon ? 3.0 : 1.5, neon ? 1.25 : 1.0); sky.neon = neon; }
-  rRender.update(6); bRender.update(rig.target.x, rig.target.z, 7); flushOverlay();
-  game.life.update(dt, simDt); game.audio.update(dt); game.finder.update(dt); game.traffic.update(dt);
+  rRender.update(rig.target.x, rig.target.z, 6); bRender.update(rig.target.x, rig.target.z, 7); flushOverlay();
+  game.life.update(dt, simDt); game.audio.update(dt); game.finder.update(dt); { const tt = perf.mark(); game.traffic.update(dt); perf.sim(tt); }
   sky.update(camera, rig.target, rig.dist, game.clock); terrain.updateLOD(camera.position);
   if (game.overlay !== 'none') { ovAcc += dt; if (ovAcc > 1.5) { ovAcc = 0; paintOverlay(game.overlay); } }
   uiAcc += dt; if (uiAcc > 0.2) { uiAcc = 0; if (game.mode === 'play') game.ui.update(); }
@@ -201,7 +204,7 @@ function frame(now) {
   let dt = Math.min((now - last) / 1000, 0.1); last = now;
   if (!(dt > 0)) dt = 0;   // a frame stamped before the page finished loading must not run the clock backwards
   if (manual) return;
-  tick(dt); render();
+  tick(dt); const tr = perf.mark(); render(); perf.render(tr); perf.frame(dt);
   fpsN++; fpsT += dt;
   if (fpsT >= 1) {
     fps = fpsN / fpsT; fpsN = 0; fpsT = 0;
@@ -220,6 +223,12 @@ function showDebug() {
 
 // ---- test hooks ----------------------------------------------------------------------------------
 window.advanceTime = (ms) => { manual = true; const n = Math.max(1, Math.round(ms / (1000 / 60))); for (let i = 0; i < n; i++) tick(1 / 60); render(); showDebug(); };
+// n scripted frames at 60 Hz, each timed: tick (all updates), the simulation part of it, and the render submit
+window.perfSample = (n = 30) => {
+  manual = true; let tk = 0, rd = 0; const i = renderer.info.render;
+  for (let k = 0; k < n; k++) { const a = performance.now(); tick(1 / 60); const b = performance.now(); render(); rd += performance.now() - b; tk += b - a; }
+  return { tickMs: tk / n, renderMs: rd / n, frameMs: (tk + rd) / n, calls: i.calls, tris: i.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures };
+};
 window.resumeRealtime = () => { manual = false; last = performance.now(); };
 window.advanceDays = (n) => { manual = true; const sp = game.speed, end = sim.day + n; game.speed = 4; let g = 0; while (sim.day < end && g++ < n * 200) tick(0.5); game.speed = sp; render(); showDebug(); };
 window.render_game_to_text = () => {

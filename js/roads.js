@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { MAP, heightAt, coastDist } from './terrain.js';
 import { CELL, GX, GZ, CH, CXN, CZN, road, bid, removeBuilding, state as W, toI, toJ } from './world.js';
-import { MeshBuilder, tree, TREE_COLORS, buildingUniforms, prim } from './buildings.js';
+import { MeshBuilder, tree, TREE_COLORS, buildingUniforms, prim, PROPS } from './buildings.js';
+import { Batcher } from './batch.js';
 import { clamp, smoothstep, hash2 } from './util.js';
 
 export const ROAD_TYPES = {
@@ -308,24 +309,24 @@ export function makeRoadMaterial() {
   return mat;
 }
 
+// Road surfaces are emitted per chunk and drawn in batched blocks (batch.js). Street furniture (lamps, trees,
+// signs) goes into the building renderer's batches, which share its material.
 export class RoadRenderer {
-  constructor(scene, roads, propMat) {
-    this.scene = scene; this.roads = roads; this.mat = makeRoadMaterial(); this.propMat = propMat;
+  constructor(scene, roads, bRender) {
+    this.scene = scene; this.roads = roads; this.mat = makeRoadMaterial(); this.props = bRender.batch;
     this.mb = new MeshBuilder(); this.pb = new MeshBuilder();
-    this.meshes = new Array(CXN * CZN).fill(null); this.props = new Array(CXN * CZN).fill(null); this.dirty = new Set();
+    this.batch = new Batcher(scene, this.mat, 1, { receiveShadow: true, renderOrder: 1 }); this.dirty = new Set();
     roads.onDirty = (c) => this.dirty.add(c);
   }
-  clear() { for (let c = 0; c < this.meshes.length; c++) this.drop(c); this.dirty.clear(); }
-  drop(c) {
-    for (const arr of [this.meshes, this.props]) if (arr[c]) { this.scene.remove(arr[c]); arr[c].geometry.dispose(); arr[c] = null; }
-  }
-  update(budgetMs = 6) {
-    if (!this.dirty.size) return;
-    const t0 = performance.now();
-    for (const c of this.dirty) { this.rebuild(c); this.dirty.delete(c); if (performance.now() - t0 > budgetMs) break; }
+  clear() { this.batch.clear(); for (let c = 0; c < CXN * CZN; c++) this.props.set(PROPS, c, null); this.dirty.clear(); }
+  update(fx, fz, budgetMs = 6) {
+    if (this.dirty.size) {
+      const t0 = performance.now();
+      for (const c of this.dirty) { this.rebuild(c); this.dirty.delete(c); if (performance.now() - t0 > budgetMs) break; }
+    }
+    this.batch.update(fx, fz, 3);
   }
   rebuild(c) {
-    this.drop(c);
     const R = this.roads, mb = this.mb, pb = this.pb; mb.reset(); pb.reset();
     const nodesDone = new Set();
     for (const id of R.chunkSegs[c]) {
@@ -337,8 +338,7 @@ export class RoadRenderer {
         const n = R.nodes.get(k); if (n && R.homeOf(n.x, n.z) === c) this.emitNode(n);
       }
     }
-    if (mb.n) { const m = new THREE.Mesh(mb.toGeometry(), this.mat); m.receiveShadow = true; m.matrixAutoUpdate = false; m.renderOrder = 1; this.scene.add(m); this.meshes[c] = m; }
-    if (pb.n) { const m = new THREE.Mesh(pb.toGeometry(), this.propMat); m.castShadow = true; m.receiveShadow = true; m.matrixAutoUpdate = false; this.scene.add(m); this.props[c] = m; }
+    this.batch.set(0, c, mb.part()); this.props.set(PROPS, c, pb.part());
   }
   // direction of the other road at a two-way joint, pointing away from the node
   otherDir(node, seg) {

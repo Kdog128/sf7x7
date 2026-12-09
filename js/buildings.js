@@ -1,8 +1,9 @@
 // Procedural prewar buildings. Every building is generated from its seed, so no two are alike.
 import * as THREE from 'three';
 import { MAP, heightAt } from './terrain.js';
-import { CELL, CXN, CZN, CH, buildings, chunkBuildings } from './world.js';
+import { CELL, CXN, CH, buildings, chunkBuildings } from './world.js';
 import { rng, clamp } from './util.js';
+import { Batcher } from './batch.js';
 
 const hx = (s) => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
 const sh = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
@@ -55,6 +56,11 @@ export class MeshBuilder {
   }
   tri(a, b, c) { if (this.ni + 3 > this.icap) this.growI(Math.max(32768, this.icap * 2)); this.idx[this.ni++] = a; this.idx[this.ni++] = b; this.idx[this.ni++] = c; }
   quad(a, b, c, d) { this.tri(a, b, c); this.tri(a, c, d); }
+  // a copy of what has been emitted, for a Batcher; null when empty
+  part() {
+    const n = this.n, ni = this.ni; if (!n) return null;
+    return { n, ni, pos: this.pos.slice(0, n * 3), nrm: this.nrm.slice(0, n * 3), col: this.col.slice(0, n * 3), uv: this.uv.slice(0, n * 2), win: this.win.slice(0, n * 4), anim: this.anim.slice(0, n * 3), idx: this.idx.slice(0, ni) };
+  }
   toGeometry() {
     const g = new THREE.BufferGeometry(), n = this.n;
     g.setAttribute('position', new THREE.BufferAttribute(this.pos.slice(0, n * 3), 3));
@@ -568,33 +574,33 @@ export function makeBuildingMaterial() {
 }
 
 // ---- chunk renderer ----------------------------------------------------------------------------
+// Buildings are emitted per chunk and drawn in batched blocks (batch.js). Street furniture from the road
+// renderer uses the same material, so it goes into the same batches as source PROPS.
+export const BUILDINGS = 0, PROPS = 1;
 export class BuildingRenderer {
   constructor(scene) {
     this.scene = scene; this.mat = makeBuildingMaterial(); this.mb = new MeshBuilder();
-    this.meshes = new Array(CXN * CZN).fill(null); this.dirty = new Set(); this.verts = 0;
+    this.batch = new Batcher(scene, this.mat, 2, { castShadow: true, receiveShadow: true }); this.dirty = new Set();
   }
+  get verts() { return this.batch.verts; }
   markDirty(c) { this.dirty.add(c); }
   rebuild(c) {
-    const ids = chunkBuildings[c], old = this.meshes[c];
-    if (old) { this.verts -= old.geometry.attributes.position.count; this.scene.remove(old); old.geometry.dispose(); this.meshes[c] = null; }
-    if (!ids.size) return;
-    const mb = this.mb; mb.reset();
+    const ids = chunkBuildings[c], mb = this.mb; mb.reset();
     for (const id of ids) emitBuilding(mb, buildings.get(id));
-    const mesh = new THREE.Mesh(mb.toGeometry(), this.mat);
-    mesh.castShadow = true; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
-    this.scene.add(mesh); this.meshes[c] = mesh; this.verts += mb.n;
+    this.batch.set(BUILDINGS, c, mb.part());
   }
-  // Rebuild dirty chunks nearest the focus first, within a time budget.
+  // Rebuild dirty chunks nearest the focus first, within a time budget, then the blocks they belong to.
   update(fx, fz, budgetMs = 7) {
-    if (!this.dirty.size) return;
-    const t0 = performance.now();
-    const list = [...this.dirty];
-    if (list.length > 1) {
-      const fi = (fx - MAP.minX) / (CELL * CH), fj = (fz - MAP.minZ) / (CELL * CH);
-      const dist = (c) => Math.hypot((c % CXN) + 0.5 - fi, Math.floor(c / CXN) + 0.5 - fj);
-      list.sort((a, b) => dist(a) - dist(b));
+    if (this.dirty.size) {
+      const t0 = performance.now(), list = [...this.dirty];
+      if (list.length > 1) {
+        const fi = (fx - MAP.minX) / (CELL * CH), fj = (fz - MAP.minZ) / (CELL * CH);
+        const dist = (c) => Math.hypot((c % CXN) + 0.5 - fi, Math.floor(c / CXN) + 0.5 - fj);
+        list.sort((a, b) => dist(a) - dist(b));
+      }
+      for (const c of list) { this.rebuild(c); this.dirty.delete(c); if (performance.now() - t0 > budgetMs) break; }
     }
-    for (const c of list) { this.rebuild(c); this.dirty.delete(c); if (performance.now() - t0 > budgetMs) break; }
+    this.batch.update(fx, fz, 4);
   }
-  clear() { for (let c = 0; c < this.meshes.length; c++) if (this.meshes[c]) { this.scene.remove(this.meshes[c]); this.meshes[c].geometry.dispose(); this.meshes[c] = null; } this.dirty.clear(); this.verts = 0; }
+  clear() { this.batch.clear(); this.dirty.clear(); }
 }
