@@ -492,7 +492,7 @@ export function buildTerrain(scene, zoneTex, GX, GZ) {
 // ---- wild trees (parks + wooded hills) ------------------------------------------------------
 export function buildForests(scene) {
   const forests = FORESTS.map(([lon, lat, r, dens]) => [...ll(lon, lat), r * K, dens]);
-  const S = 27, BUCKET = 1728;
+  const S = 27, BUCKET = 3456;   // one InstancedMesh (one draw call) per bucket; the woods never move, so coarse buckets cull well enough
   const buckets = new Map();
   const palette = ['#4c6a3c', '#59764a', '#42603a', '#66804f', '#6c8458', '#8d8a3e', '#9a7a36', '#7f6a34'].map(hex2lin);
   for (let z = MAP.minZ + S; z < MAP.maxZ; z += S) for (let x = MAP.minX + S; x < MAP.maxX; x += S) {

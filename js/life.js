@@ -21,12 +21,17 @@ export const LINE_TYPES = {
 const CAR_COLS = [0x8c8f8a, 0x2f3438, 0xd6d2c6, 0x6f1f1c, 0x24364f, 0x4c5a4a, 0xa89f8c, 0x55585c, 0x1f2023, 0xb9b3a3, 0x7a6450, 0x394a5a].map((h) => new THREE.Color(h));
 const BRIGHT = [0xd0514f, 0xe0a030, 0x4fa86a, 0x3f8fd0, 0x8a5fc8, 0xe07aa8, 0xf0d040, 0x40b8b0].map((h) => new THREE.Color(h));
 
+// cars, transit, cranes and event props cast shadows only when the camera is closer than this (metres)
+const SHADOW_DIST = 700;
 export function makeLife(game) {
   const { scene, camera, rig, roads } = game;
   let Q = QUALITY.high, qName = 'high';
   const m4 = new THREE.Matrix4(), col = new THREE.Color(), E = m4.elements;
   const put = (mesh, i, x, y, z, sx, sy, sz, dx = 0, dz = 1) => { E[0] = dz * sx; E[1] = 0; E[2] = -dx * sx; E[3] = 0; E[4] = 0; E[5] = sy; E[6] = 0; E[7] = 0; E[8] = dx * sz; E[9] = 0; E[10] = dz * sz; E[11] = 0; E[12] = x; E[13] = y; E[14] = z; E[15] = 1; mesh.setMatrixAt(i, m4); };
-  const inst = (geo, mat, n, shadow = false) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = 0; m.frustumCulled = false; m.castShadow = shadow; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); m.setColorAt(0, col.set(0xffffff)); return m; };
+  // publish n instances; an empty InstancedMesh still costs a draw call (and a shadow one), so it is hidden
+  const commit = (m, n) => { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; };
+  const casters = [];   // small movers whose shadows only read up close (see update)
+  const inst = (geo, mat, n, shadow = false) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = 0; m.visible = false; m.frustumCulled = false; m.castShadow = shadow; if (shadow) casters.push(m); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); m.setColorAt(0, col.set(0xffffff)); return m; };
   const unit = new THREE.BoxGeometry(1, 1, 1); unit.translate(0, 0.5, 0);
   const lambert = () => new THREE.MeshLambertMaterial();
   const glowMat = () => new THREE.MeshBasicMaterial({ toneMapped: false, fog: true });
@@ -139,8 +144,8 @@ export function makeLife(game) {
         put(carLights, nl, x - dx * (hl + st * 0.4), y + 0.7, z - dz * (hl + st * 0.4), 1.6, 0.18, st * 0.8, dx, dz); carLights.setColorAt(nl++, col.setRGB(1.9, 0.14, 0.08));
       }
     }
-    for (let k = 0; k < 5; k++) { const m = CARS[k]; m.count = cn[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } lastN = C.n;
-    carLights.count = nl; carLights.instanceMatrix.needsUpdate = true; if (carLights.instanceColor) carLights.instanceColor.needsUpdate = true;
+    for (let k = 0; k < 5; k++) commit(CARS[k], cn[k]); lastN = C.n;
+    commit(carLights, nl);
   }
   function spawnPed(i) {
     const id = pedPool[Math.floor(Math.random() * pedPool.length)], s = roads.segs.get(id); if (!s) return false;
@@ -159,8 +164,8 @@ export function makeLife(game) {
       put(mesh, q, x, y, z, hgt, hgt, hgt, o4[2] * P.dir[i], o4[3] * P.dir[i]); mesh.setColorAt(q, col.setHSL(P.hue[i], 0.32, P.lum[i])); if (sc) ns++; else np++;
     }
     walkU.value = game.clock;
-    peds.count = np; peds.instanceMatrix.needsUpdate = true; if (peds.instanceColor) peds.instanceColor.needsUpdate = true;
-    scoots.count = ns; scoots.instanceMatrix.needsUpdate = true; if (scoots.instanceColor) scoots.instanceColor.needsUpdate = true;
+    commit(peds, np);
+    commit(scoots, ns);
   }
 
   // ---- transit ------------------------------------------------------------------------------------
@@ -244,8 +249,7 @@ export function makeLife(game) {
         if (ng < 600) { put(stopSign, ng, x, y + (l.type === 'metro' ? 5.2 : 3.6), z, 1.5, 1.1, 0.3); stopSign.setColorAt(ng++, col.set(l.color || T.color)); }
       }
     }
-    stopMesh.count = ns; stopSign.count = ng; stopMesh.instanceMatrix.needsUpdate = true; stopSign.instanceMatrix.needsUpdate = true;
-    if (stopMesh.instanceColor) stopMesh.instanceColor.needsUpdate = true; if (stopSign.instanceColor) stopSign.instanceColor.needsUpdate = true;
+    commit(stopMesh, ns); commit(stopSign, ng);
   }
   const recAt = (rec, d, out) => { const p = rec.pts, c = rec.cum, n = c.length; d = clamp(d, 0, rec.len); let k = 0; while (k < n - 2 && c[k + 1] < d) k++; const l = c[k + 1] - c[k] || 1, t = (d - c[k]) / l; out[2] = (p[k * 2 + 2] - p[k * 2]) / l; out[3] = (p[k * 2 + 3] - p[k * 2 + 1]) / l; out[0] = p[k * 2] + out[2] * l * t; out[1] = p[k * 2 + 1] + out[3] * l * t; };
   function stepTransit(dt, night) {
@@ -257,8 +261,8 @@ export function makeLife(game) {
       put(mesh, n, x, y, z, 1, 1, 1, o4[2] * v.dir, o4[3] * v.dir); mesh.setColorAt(n, col.set(v.l.color || v.T.color));
       if (night > 0.25 && g < 318) { const gl = TVGLOW[type] || TVGLOW.bus; put(tvGlow, g, x, y + gl[0], z, sx * (ferry ? 0.9 : 0.99), gl[1], sz * (ferry ? 0.6 : 0.84), o4[2], o4[3]); tvGlow.setColorAt(g++, col.setRGB(1.5, 1.25, 0.8)); }
     }
-    for (const k in TV) { const m = TV[k]; m.count = cnt[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
-    tvGlow.count = g; tvGlow.instanceMatrix.needsUpdate = true; if (tvGlow.instanceColor) tvGlow.instanceColor.needsUpdate = true;
+    for (const k in TV) commit(TV[k], cnt[k]);
+    commit(tvGlow, g);
   }
 
   // ---- weather --------------------------------------------------------------------------------------
@@ -335,7 +339,7 @@ export function makeLife(game) {
         #include <colorspace_fragment>
       }`,
   });
-  const scaf = new THREE.InstancedMesh(unit, scafMat, 80); scaf.count = 0; scaf.frustumCulled = false; scaf.renderOrder = 6; scene.add(scaf);
+  const scaf = new THREE.InstancedMesh(unit, scafMat, 80); scaf.count = 0; scaf.visible = false; scaf.frustumCulled = false; scaf.renderOrder = 6; scene.add(scaf);
   function onAdded(b) {
     if (!(b.birth > 0) || b.sp || b.height < 10 || sites.length >= 80) return;
     const [x, z] = bpos(b); sites.push({ id: b.id, x, z, w: b.w * CELL, d: b.d * CELL, h: b.height, y: b.baseY, t0: b.birth, dur: constructionTime(b.height), crane: b.height >= 26, a: hash2(b.id, 3) * 6.28 });
@@ -353,7 +357,7 @@ export function makeLife(game) {
         put(craneMesh, nc, cx - dx * jl * 0.2, s.y + mh - 1.4, cz - dz * jl * 0.2, 2, 2.4, 3.4, dx, dz); craneMesh.setColorAt(nc++, col.set(0x6a6a66));
       }
     }
-    scaf.count = ns; scaf.instanceMatrix.needsUpdate = true; craneMesh.count = nc; craneMesh.instanceMatrix.needsUpdate = true; if (craneMesh.instanceColor) craneMesh.instanceColor.needsUpdate = true;
+    commit(scaf, ns); commit(craneMesh, nc);
   }
 
   // ---- particles ---------------------------------------------------------------------------------------
@@ -446,15 +450,16 @@ export function makeLife(game) {
     for (const a of air) { a.a += a.turn * dt; a.x += Math.sin(a.a) * a.v * dt; a.z += Math.cos(a.a) * a.v * dt; if (Math.hypot(a.x - rig.target.x, a.z - rig.target.z) > 3200) { a.a += Math.PI * 0.9; a.x += Math.sin(a.a) * 60; a.z += Math.cos(a.a) * 60; }
       P2(a.x, a.y, a.z, 2.4, 1.3, 4.6, col.set(0xdad8d0), Math.sin(a.a), Math.cos(a.a)); P2(a.x, a.y + 1.3, a.z, 7.5, 0.18, 1.2, col.set(0x4a4d52), Math.sin(a.a), Math.cos(a.a)); if (night > 0.2) L2(a.x, a.y - 0.4, a.z, 0.9, 0.4, 0.9, (now * 2 + a.v) % 1 < 0.5 ? col.setRGB(1.6, 0.2, 0.2) : col.setRGB(0.3, 1.4, 0.4)); }
     airN = air.length;
-    props.count = np; props.instanceMatrix.needsUpdate = true; if (props.instanceColor) props.instanceColor.needsUpdate = true;
-    lights.count = nl; lights.instanceMatrix.needsUpdate = true; if (lights.instanceColor) lights.instanceColor.needsUpdate = true;
-    crowd.count = nc; crowd.instanceMatrix.needsUpdate = true; if (crowd.instanceColor) crowd.instanceColor.needsUpdate = true;
+    commit(props, np);
+    commit(lights, nl);
+    commit(crowd, nc);
   }
 
   const api = {
     update(dt, simDt) {
       const night = game.sky.night; poolAcc += dt;
       if (poolAcc > 0.8) { poolAcc = 0; refreshPool(); }
+      const near = rig.dist < SHADOW_DIST; if (casters[0].castShadow !== near) for (const m of casters) m.castShadow = near;   // a car's shadow is a pixel or two from further out, but each caster is a draw call in the shadow pass
       const mv = game.mode === 'play' ? dt * Math.min(game.speed, 2) : dt * 0.6;
       vclock += mv; stepCars(mv, night, vclock); if (game.traffic) { game.traffic.frame(dt, night, vclock); game.traffic.overlay(dt); } stepPeds(mv, night); stepTransit(mv, night); stepWeather(dt, simDt); stepSites(); stepFires(mv); stepEvents(mv, night); stepParticles(dt);
       lineGroup.visible = game.tools.state.tool === 'transit' || game.overlay === 'transit';
