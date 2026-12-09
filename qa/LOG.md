@@ -144,6 +144,27 @@ Times are UTC. Newest entries at the bottom.
 - 2026-12-09 06:17 **Found in the first pairs:** night buildings were pale, because the sky map was still the daytime one (rebuilds throttled to once a second, the capture jumped the clock); by day walls were washed out by the map's diffuse light. Fixed: a big sky change rebuilds at once, and walls take no diffuse light from the map, so only the glass reflects.
 - 2026-12-09 06:20 Evidence: 8 city pairs (day and night, High), 2 facade close-ups, the street camera, a phone pair. Low and Medium sameness by PSNR (43–104 dB, or identical). Cost: High and Ultra 74 → 135 draw calls, 0.97M → 1.93M triangles, 585 → 1,007 ms in SwiftShader; Low and Medium unchanged. Wrote `qa/VISUAL.md` and a CHANGELOG entry.
 - 2026-12-09 06:30 **Caught by the smoke test:** three.js r183 has deprecated `PCFSoftShadowMap`; it logged a warning and silently fell back to plain PCF, so the "soft shadows" weren't. High and Ultra now widen the PCF filter (`shadow.radius` 3) instead. All Phase 10 evidence and perf numbers were retaken after the fix. `qa/upload.mjs` couldn't replace an upload (the CLI rejects `--pr-embed` with `--replace-id`); fixed, and the replaced uploads keep their links.
+## Phase 11: placement and snapping
+
+- 2026-12-09 06:36 `murmur/phase-11-placement` from `origin/main`, then merged `origin/murmur/phase-10-visual`. No conflicts. Picked up after a crash and retry; the branch was clean.
+- 2026-12-09 06:40 Audit first (`qa/placement-audit.mjs`): a road arena next to Market Street. Buildings are measured through the snap the ghost uses; roads are drawn with real clicks. My own measurement bugs, fixed along the way:
+  - Esc with no chain dropped the Roads tool, so later drawings did nothing.
+  - The faced street was measured from the lot's centre instead of in front of it, which miscounted corners.
+  - The new road was picked by length, which caught split pieces; it is now picked by its free end.
+  - One test ended within welding reach of another street's node.
+- 2026-12-09 06:45 Bad snaps on the previous phase:
+  - flicker between two close streets on 39 of 39 jitters
+  - corner lots facing the bigger street at only 2 of 6 positions
+  - setback on a curve 1.0–4.3 m
+  - a 4 m click building an 8 m stub
+  - near-parallel to a 37° street ending 7° off (steps counted from the axes)
+  - 87° ending at 85° (grid rounding pushed it out of the angle snap)
+  - midpoint missed by 10 m
+
+  Straight and diagonal setbacks, junction merges and extend-to-meet already worked.
+- 2026-12-09 06:52 Built `js/snap.js` and wired it into `tools.js` and `place.js`: steady street choice, the corner rule, half-metre setback steps, ghost street highlight and reason, row drag, relative angle steps that win over the grid, midpoint snap, a 12 m minimum, a length and angle readout. First "after" run: the hysteresis overrode the corner rule (2/6); fixed so a lower-ranked previous street never beats the corner choice.
+- 2026-12-09 06:58 `tests/placement.test.mjs` (6). They caught a tie: a 30° street is also a 15° step from the axes, and floating point sometimes picked the axis (0.03° off). Streets now win near-ties. 103 pass.
+- 2026-12-09 07:03 After: corner 6/6, flicker 0, curve setback spread 0.8 m, no stub, parallel 0°, perpendicular 90°, midpoint joined. Row drag checked with a real mouse drag (7 placed, one undo). Seven pairs, a row shot and the audit recording uploaded (frames checked). Wrote `qa/PLACEMENT.md` and a CHANGELOG entry.
 ## Phases 12–16: parallel track (agent `proceed-with-request`)
 
 The owner sent the Phase 12–16 brief to a new agent while the builder (`sf7x7-deep-work`) was still on Phase 1, so these phases run as a second stacked track. Each is its own branch and PR.

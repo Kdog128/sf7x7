@@ -2,7 +2,7 @@
 
 You're taking over a long-running task on **Kdog128/sf7x7** from another coding agent. This file is meant to be everything you need. Read all of it before you act. Then keep `qa/LOG.md` (timestamped entries for every start, finish, blocker, plan change and judgment call) and **this file** current at the end of every step, and push both, so the next agent can take over from you the same way.
 
-Last updated: 2026-12-09 06:25 UTC, by `sf7x7-deep-work` (Claude): Phase 10 done, starting Phase 11.
+Last updated: 2026-12-09 07:05 UTC, by `sf7x7-deep-work` (Claude): Phase 11 done; every builder phase has a PR.
 
 ---
 
@@ -21,10 +21,10 @@ Last updated: 2026-12-09 06:25 UTC, by `sf7x7-deep-work` (Claude): Phase 10 done
 | 8 Timelapse export | `murmur/phase-8-timelapse` | https://github.com/Kdog128/sf7x7/pull/33 (base `main`) | Done, PR open. Notes: `qa/TIMELAPSE.md`. |
 | 9 Final QA and report | `murmur/phase-9-final-qa` | https://github.com/Kdog128/sf7x7/pull/34 (base `murmur/phase-8-timelapse`) | Done, PR open. `qa/FINAL_REPORT.md`, `qa/COMPARE.md`. |
 | 10 Visual pass (added by the owner) | `murmur/phase-10-visual` | https://github.com/Kdog128/sf7x7/pull/35 (base `murmur/phase-9-final-qa`) | Done, PR open. Notes: `qa/VISUAL.md`. |
-| 11 Placement and snapping (added by the owner) | `murmur/phase-11-placement` | — | **In progress** (see section 5) |
+| 11 Placement and snapping (added by the owner) | `murmur/phase-11-placement` | PHASE11PR (base `murmur/phase-10-visual`) | Done, PR open. Notes: `qa/PLACEMENT.md`. |
 | 12–16 (added by the owner) | `murmur/phase-12-smartfill` … `murmur/phase-16-landmarks` | Kdog128/sf7x7#17 (Phase 12, merged) | **Not this track.** Owned by the parallel agent `proceed-with-request`; its handoff and the verbatim 12–16 brief are the second half of this file. |
 
-**Exact next action:** create `murmur/phase-11-placement` from `origin/main`, merge `origin/murmur/phase-10-visual` (which carries Phases 8 and 9) and `origin/main`, then do Phase 11 as in section 5, starting with the audit.
+**Exact next action:** every builder phase (0–11) has a PR. Nothing is left to build on this track. Answer review comments and CI failures on the open PRs (Kdog128/sf7x7#33, #34, #35 and the Phase 11 PR) when they arrive. After a merge, a stacked PR may need its base branch merged in; resolve and log any conflicts. Don't start Phases 12–16: they belong to the parallel agent.
 
 ---
 
@@ -301,50 +301,15 @@ Judgment calls already made (keep them unless you have a reason; if you change o
 
 ---
 
-## 5. Current phase: Phase 11 (placement and snapping)
+## 5. Current state: every builder phase is done
 
-Branch `murmur/phase-11-placement`: from `origin/main`, merge `origin/murmur/phase-10-visual` and `origin/main`. PR base: the newest open phase branch. The owner's brief is verbatim in section 4, item 9. Steps:
-1. **Audit first** (`qa/placement-audit.mjs`, new). Script building and landmark placement through the Build tool with real mouse moves on:
-   - a straight street
-   - a curved street (`roads.js` `bezier`)
-   - a diagonal street (Market Street's grid is rotated against the avenues)
-   - corners
-   - between two close parallel streets
+- Phases 0–7: merged into `main`.
+- Phases 8–11: open PRs, stacked in order: Kdog128/sf7x7#33 (base `main`) → #34 → #35 → the Phase 11 PR. Merge them in that order. Retarget each to `main` before merging, as `qa/MERGE_LOG.md` describes.
+- The parallel track (Phases 12–16) has Kdog128/sf7x7#32 to integrate its stack with `main`. Its save v4 must include Phase 5's permit queue (v3); see `qa/FINAL_REPORT.md`.
 
-   Draw roads at odd angles near existing ones. Record for each case:
-   - the setback from the kerb
-   - which street the lot faces, and whether that flips between nearby mouse positions (flicker)
-   - alignment with the neighbours' fronts
-   - curve following
-   - road snaps that miss or join wrongly
-
-   Log every bad snap in `qa/PLACEMENT.md` with a screenshot.
-2. **Buildings:**
-   - flush at a consistent setback
-   - corner lots face the bigger street (`ROAD_TYPES` width or rank)
-   - follow a curve's tangent
-   - hysteresis, so the target street doesn't flicker
-   - line up with neighbouring fronts
-   - drag to place a row
-   - the ghost highlights the target street, shows valid or invalid, and says why
-
-   Keep Q, E and T (turn), Shift (free) and the "Snap to street" toggle.
-3. **Roads:**
-   - angle snaps at 15/45/90° relative to the street being drawn from or near
-   - parallel and perpendicular guides
-   - midpoint and endpoint snaps
-   - extend-to-meet
-   - length and angle readouts in the options bar
-   - merge near-miss junctions (a few metres)
-   - a minimum segment length
-4. **Undo/redo and saves** must work for all of it: tests in `tests/` (`roads.test.mjs`, `undo.test.mjs`, a new `placement.test.mjs`).
-5. **Rerun the audit:** before/after (previous phase on 3001 vs this branch), uploaded through `qa/upload.mjs`; a recording of drawing and placing.
-
-Code to read first:
-- `js/place.js`: `checkPlace`, `turnStructure`, `placeAtSite`, `nearSite` (Phase 2), how the Build tool snaps to the nearest street.
-- `js/tools.js`: `snap(p, from)` around line 111 (road snapping) and the Build tool's pointer handling.
-- `js/roads.js`: `add`, `nearestSeg`, `degree` (Phase 10), the `nodes` map.
-- The "Snap to street" toggle (`grep -n "snap" js/ui.js js/tools.js`).
+If something comes back:
+- **A review comment or CI failure** on a phase PR: fix it on that phase's branch, then merge that branch forward into the later phase branches (log the conflicts).
+- **The owner asks for more** (for example, AO on Ultra only if the MacBook Air struggles): `js/hq.js` `set()` → `post.ao(on && ultra)`; record the request in section 4.
 
 ## 6. Open problems and findings for later phases
 
@@ -366,6 +331,8 @@ Other notes:
 - `qa/IDEAS.md` has five ideas so far.
 
 Half-finished work: none outside section 5.
+
+Phase 11 facts for later: `js/snap.js` (`pickStreet` with hysteresis and the corner rule, `snapAngle`/`refsNear` relative steps, `midpointSnap`, `pointAt`, `MIN_SEG`). `place.js` `snapToStreet(..., pick)` uses half-metre steps from 1 m (square lots) or 3.5 m (turned lots). `tools.js` exposes `lotFor(key, h)` and has `buildRow` (mode `brow` drags). The audit is `qa/placement-audit.mjs` (before/after JSON in `qa/placement/`).
 
 Phase 10 facts for later: `js/hq.js` (`makeHQ`: `set(on)` on High, Ultra and Auto-at-High; `update`; `post`), `js/detail.js` (near detail from recorded facade boxes; `BuildingRenderer.setDetail`, a DETAIL batch source drawn within 700 m), vendored `GTAOPass` (`vendor/three/postprocessing`, `shaders`, `math`). `Batcher` `lod` takes a list. The night ground fix (`terrain.js` `nightGround`) and the street camera (`setCam('street')`) apply on every preset. On High and Ultra, SwiftShader frames are about 1.7× slower (AO draws the scene twice); `qa/VISUAL.md` has the numbers.
 
