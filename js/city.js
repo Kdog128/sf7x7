@@ -14,7 +14,7 @@ export const LC = 8, LW = Math.ceil(GX / LC), LH = Math.ceil(GZ / LC), LS = LC *
 const N = LW * LH, f32 = () => new Float32Array(N);
 export const trafficFx = { grid: null, noise: null, commute: 0, ready: false };   // set by traffic.js: congestion and noise per coarse cell, average commute
 export const moodFx = { list: null, wide: null };   // set by mood.js: resident reactions to new structures
-export const grid = { mood: f32(), dens: f32(), act: f32(), noise: f32(), amen: f32(), edu: f32(), health: f32(), police: f32(), fire: f32(), transit: f32(), cap: f32(), traffic: f32(), lv: f32(), sat: f32(), water: f32(), isLand: new Uint8Array(N), hood: new Uint8Array(N) };
+export const grid = { mood: f32(), dens: f32(), act: f32(), off: f32(), offAct: f32(), noise: f32(), amen: f32(), edu: f32(), health: f32(), police: f32(), fire: f32(), transit: f32(), cap: f32(), traffic: f32(), lv: f32(), sat: f32(), water: f32(), isLand: new Uint8Array(N), hood: new Uint8Array(N) };
 export const lidx = (x, z) => clamp(Math.floor((x - MAP.minX) / LS), 0, LW - 1) + clamp(Math.floor((z - MAP.minZ) / LS), 0, LH - 1) * LW;
 export const sample = (g, x, z) => g[lidx(x, z)];
 const bx = (b) => MAP.minX + (b.i + b.w / 2) * CELL, bz = (b) => MAP.minZ + (b.j + b.d / 2) * CELL;
@@ -127,11 +127,12 @@ export const STOP_R = { bus: 260, cable: 260, metro: 650, ferry: 520 };
 export const extraNoise = []; // transient sources from events: [x, z, radius, strength]
 export function recompute() {
   const g = grid, f = fx(), night = sim.time > 20 || sim.time < 3 ? 1 : 0.35;
-  for (const k of ['dens', 'noise', 'amen', 'edu', 'health', 'police', 'fire', 'transit', 'cap']) g[k].fill(0);
+  for (const k of ['dens', 'off', 'noise', 'amen', 'edu', 'health', 'police', 'fire', 'transit', 'cap']) g[k].fill(0);
   let tour = 0;
   for (const b of buildings.values()) {
     const x = bx(b), z = bz(b), c = lidx(x, z);
     g.dens[c] += (b.res || 0) + (b.jobs || 0) * 0.6;
+    if (!b.sp && (b.zone === 5 || b.zone === 6 || b.zone === 9)) g.off[c] += b.jobs || 0;   // office and tech jobs: where a tech wave lands
     if (b.sp) {
       const cat = CAT[b.sp]; if (!cat) continue; const e = cat.fx;
       if (e.amen) stamp(g.amen, x, z, e.amen[0] * (cat.rect ? 0.5 + Math.sqrt(b.w * b.d) / 14 : 1), e.amen[1] * f.amenMul, true);
@@ -150,7 +151,7 @@ export function recompute() {
   }
   for (const l of city.lines) for (let k = 0; k < l.stops.length; k += 2) stamp(g.transit, l.stops[k], l.stops[k + 1], STOP_R[l.type] * Math.max(K, 0.6), l.type === 'metro' ? 1 : 0.75, true);
   for (const e of extraNoise) stamp(g.noise, e[0], e[1], e[2], e[3] * f.noiseMul, true);
-  blur(g.dens, g.act, 4); blur(g.cap, tmp, 3);
+  blur(g.dens, g.act, 4); blur(g.off, g.offAct, 6); blur(g.cap, tmp, 3);
   const simT = city.cfg.traffic === 'sim', useLv = city.cfg.landValue;
   let wSat = 0, wPop = 0, wLv = 0, wAct = 0, wTr = 0, wNoise = 0, wTransit = 0;
   const workers = stats.pop * 0.52, jobs = stats.jobsC + stats.jobsO + stats.jobsI, balance = workers > 50 ? clamp((jobs - workers) / workers, -1, 1) : 0;
@@ -164,7 +165,7 @@ export function recompute() {
     if (simT && trafficFx.noise && trafficFx.noise[c]) g.noise[c] += trafficFx.noise[c] * f.noiseMul;
     const svc = (g.edu[c] + g.health[c] + g.police[c] + g.fire[c]) / 4, noise = Math.min(1, g.noise[c]), amen = Math.min(1, g.amen[c]);
     g.traffic[c] = traffic;
-    g.lv[c] = useLv ? clamp(0.18 + 0.3 * act + 0.22 * amen + 0.16 * svc + 0.12 * tr + g.water[c] - 0.3 * noise - (simT ? 0.12 * Math.min(1, traffic) : 0) + city.heat * 0.14, 0, 1) : 0.5;
+    g.lv[c] = useLv ? clamp(0.18 + 0.3 * act + 0.22 * amen + 0.16 * svc + 0.12 * tr + g.water[c] - 0.3 * noise - (simT ? 0.12 * Math.min(1, traffic) : 0) + city.heat * (0.05 + 0.2 * (1 - Math.exp(-g.offAct[c] / 3))), 0, 1) : 0.5;   // a boom (heat > 0) lifts land value most near office jobs, a bust (heat < 0) takes it back
     const ht = city.hoodTax[g.hood[c]] || 0;
     g.sat[c] = clamp(0.52 + 0.24 * svc + 0.14 * amen + 0.1 * tr - 0.34 * noise - (simT ? 0.2 * Math.min(1, traffic) : 0) - ht * 0.015 + cityWide + g.mood[c], 0, 1);
     const w = g.dens[c]; if (w > 0) { wSat += g.sat[c] * w; wPop += w; wLv += g.lv[c] * w; wTr += traffic * w; wNoise += noise * w; wTransit += Math.min(1, tr) * w; const h = stats2[g.hood[c]]; if (h) { h.sat += g.sat[c] * w; h.lv += g.lv[c] * w; h.w += w; } }
