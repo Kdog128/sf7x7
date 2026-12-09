@@ -30,6 +30,7 @@ import { makePost } from './post.js';
 import { makePerf } from './perf.js';
 import { initPermits, permitDay, updateSigns, resetPermits } from './permits.js';
 import { feedDay, stepFeed, resetFeed } from './aifeed.js';
+import { makeTimelapse } from './timelapse.js';
 import { placePermitted } from './place.js';
 import { PRESETS, PRESET_KEYS, EXAMPLES, buildPreset } from './presets.js';
 
@@ -77,7 +78,7 @@ const game = {
   resetCity() {
     resetWorld(); roads.clear(); rRender.clear(); bRender.clear(); resetSim(); forests.reset(); game.undo.clear();
     const bb = setEdits([]); if (bb) { const G = MAP.G / CELL; updateLand(Math.floor(bb[0] * G) - 2, Math.floor(bb[1] * G) - 2, Math.ceil(bb[2] * G) + 2, Math.ceil(bb[3] * G) + 2); }
-    game.setAreas([], false); resetCity2(true); resetTech(); resetCulture(); resetPermits(); resetFeed(); game.life.reset(); game.traffic.reset(); game.setOverlay('none');
+    game.setAreas([], false); resetCity2(true); resetTech(); resetCulture(); resetPermits(); resetFeed(); game.timelapse.reset(); game.life.reset(); game.traffic.reset(); game.setOverlay('none');
     sim.day = 1; sim.time = 10; sim.year0 = 2025; game.tools.state.selected = null; game.tools.cancel(); game.ui.showInfo(null); game.cloudId = null; game.cloudName = '';
   },
   // o: the start-screen choices
@@ -147,9 +148,13 @@ W.hooks.added = (b) => { game.life.onAdded(b); cultureAdded(b); markDirty(); };
 W.hooks.removed = (b) => { cultureRemoved(b); markDirty(); };
 sim.onDay = () => {
   let len = 0; for (const s of roads.segs.values()) len += s.len;
-  recompute(); dailyEconomy(len); techDay(); cultureDay(); permitDay(); if (!feedDay(document.getElementById('cityName').textContent)) pulse(); game.checkAreas();
+  recompute(); dailyEconomy(len); techDay(); cultureDay(); permitDay(); if (!feedDay(document.getElementById('cityName').textContent)) pulse(); game.timelapse.day(); game.checkAreas();
   if (city.cfg.money === 'budget' && city.treasury < 0 && sim.day % 2 === 0) game.ui.toast('The treasury is in the red', 'warn');
 };
+game.timelapse = makeTimelapse(game, {
+  rig, camera, canvas, render: () => render(),
+  prepare() { rRender.update(rig.target.x, rig.target.z, 400); bRender.update(rig.target.x, rig.target.z, 400, camera.position); terrain.updateLOD(camera.position); sky.update(camera, rig.target, rig.dist, game.clock); },
+});
 game.ui = makeUI(game);
 game.designer = makeDesigner(game);
 
@@ -188,7 +193,7 @@ function tick(dt) {
   sky.update(camera, rig.target, rig.dist, game.clock); terrain.updateLOD(camera.position);
   if (game.overlay !== 'none') { ovAcc += dt; if (ovAcc > 1.5) { ovAcc = 0; paintOverlay(game.overlay); } }
   uiAcc += dt; if (uiAcc > 0.2) { uiAcc = 0; if (game.mode === 'play') game.ui.update(); }
-  game.ui.frame();
+  game.ui.frame(); game.timelapse.frame();
   if (game.mode === 'play' && !game.readOnly) {
     autoAcc += dt; if (autoAcc > 180) { autoAcc = 0; if (stats.count || roads.segs.size) { saveSlot(game, 3); if (!game.cloudId) game.ui.toast('Autosaved'); } }
     cloudAcc += dt; if (cloudAcc > 300) { cloudAcc = 0; if (game.cloudId) { const d = serialize(game); cloud.save(game.cloudName || 'San Francisco', metaOf(d), d, game.cloudId).then(() => game.ui.toast('Saved to the cloud')).catch((x) => game.ui.toast(`Cloud autosave failed. ${x.message} Export to file keeps a copy.`, 'warn')); } }   // tries again in 5 minutes
