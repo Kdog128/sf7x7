@@ -98,7 +98,8 @@ export function fx() {
 export const priceIndex = (y = yearOf()) => Math.exp((y - 2025) * 0.034);
 export const money = (k) => { const v = Math.abs(k), s = k < 0 ? '-' : ''; return v >= 1e6 ? `${s}$${(v / 1e6).toFixed(2)}B` : v >= 1000 ? `${s}$${(v / 1000).toFixed(v >= 1e4 ? 1 : 2)}M` : v > 0 && v < 10 ? `${s}$${Math.round(v * 1000).toLocaleString('en-US')}` : `${s}$${Math.round(v)}K`; };
 export const canAfford = (cost) => city.cfg.money !== 'budget' || city.treasury >= cost;
-export function spend(cost) { if (city.cfg.money === 'budget') city.treasury -= cost; }
+// charge the treasury in Budget mode; returns what was charged, for undo (game.undo.logCash)
+export function spend(cost) { if (city.cfg.money !== 'budget') return 0; city.treasury -= cost; return cost; }
 
 // ---- grid recompute --------------------------------------------------------------------------------
 let dirty = true, game = null; const tmp = f32(), tmp2 = f32();

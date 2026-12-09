@@ -57,3 +57,14 @@ test('fills: Smart-fill places street furniture as one step', () => {
   assert.equal(game.undo.undo(), 'smart-fill'); assert.equal(W.stats.count, 0);
   assert.equal(game.undo.redo(), 'smart-fill'); assert.equal(W.stats.count, placed);
 });
+
+test('Budget mode: undo gives back what a building cost, redo charges it again', async () => {
+  const game = makeGame(), [x, z] = MISSION(), { city } = await import('../js/city.js'), { place, costOf } = await import('../js/place.js');
+  city.cfg.money = 'budget'; city.treasury = 100000;
+  game.undo.begin('build'); const b = place(game, 'fountain', W.toI(x), W.toJ(z), 2, 2, 2, { quiet: true }); game.undo.commit();
+  const cost = costOf('fountain', 2, 2); assert.ok(b && cost > 0);
+  assert.equal(city.treasury, 100000 - cost);
+  game.undo.undo(); assert.equal(city.treasury, 100000); assert.equal(W.stats.count, 0);
+  game.undo.redo(); assert.equal(city.treasury, 100000 - cost); assert.equal(W.stats.count, 1);
+  city.cfg.money = 'unlimited';
+});

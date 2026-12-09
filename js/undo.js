@@ -1,4 +1,5 @@
-// Undo / redo for player actions (roads, zoning, bulldozing). Growth by the simulation is not undone.
+// Undo / redo for player actions (roads, zoning, bulldozing, building, transit lines). Growth by the simulation is not
+// undone. Money a step cost in Budget mode (logCash) comes back on undo and is charged again on redo, through u.refund.
 import { GX, zone, bid, road, buildings, addBuilding, removeBuilding, refreshOverlay, footCells, state as W } from './world.js';
 import { registerLoaded } from './sim.js';
 
@@ -8,11 +9,12 @@ export function makeUndo(roads) {
   let cur = null;
   const u = {
     get current() { return cur; },
-    begin(label) { if (cur) u.commit(); cur = { label, roads: [], zones: [], blds: [], added: [], lines: null, box: [1e9, 1e9, -1e9, -1e9] }; roads.log = cur.roads; },
+    begin(label) { if (cur) u.commit(); cur = { label, roads: [], zones: [], blds: [], added: [], lines: null, cash: 0, box: [1e9, 1e9, -1e9, -1e9] }; roads.log = cur.roads; },
     logZone(o, old, val) { cur.zones.push(o, old, val); const i = o % GX, j = (o - i) / GX, b = cur.box; if (i < b[0]) b[0] = i; if (j < b[1]) b[1] = j; if (i > b[2]) b[2] = i; if (j > b[3]) b[3] = j; },
     logBuilding(b) { if (cur) cur.blds.push(b); },
     logAdded(b) { if (cur) cur.added.push(b); },
     logLines(before, after) { if (cur) cur.lines = [before, after]; },
+    logCash(spent) { if (cur && spent > 0) cur.cash += spent; },
     commit() {
       roads.log = null; const t = cur; cur = null;
       if (!t || (!t.roads.length && !t.zones.length && !t.blds.length && !t.added.length && !t.lines)) return false;
@@ -24,6 +26,7 @@ export function makeUndo(roads) {
       if (cur) u.commit();
       const t = stack.pop(); if (!t) return null;
       for (const b of t.added) removeBuilding(b.id);
+      if (t.cash && u.refund) u.refund(t.cash);
       if (t.lines && u.setLines) u.setLines(t.lines[0]);
       for (let k = t.roads.length - 1; k >= 0; k--) { const op = t.roads[k]; if (op.op === 'add') roads.removeRaw(op.seg.id); else roads.addRaw(op.seg); }
       for (let k = t.zones.length - 3; k >= 0; k -= 3) zone[t.zones[k]] = t.zones[k + 1];
@@ -39,6 +42,7 @@ export function makeUndo(roads) {
       const t = redoStack.pop(); if (!t) return null;
       for (const b of t.blds) removeBuilding(b.id);
       for (const b of t.added) { const free = fits(b); if (free) { const c = { ...b, birth: -100 }; addBuilding(c); if (!c.sp) registerLoaded(c); } }
+      if (t.cash && u.refund) u.refund(-t.cash);
       if (t.lines && u.setLines) u.setLines(t.lines[1]);
       for (const op of t.roads) { if (op.op === 'add') roads.addRaw(op.seg); else roads.removeRaw(op.seg.id); }
       for (let k = 0; k < t.zones.length; k += 3) zone[t.zones[k]] = t.zones[k + 2];

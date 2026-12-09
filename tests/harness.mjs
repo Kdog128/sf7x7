@@ -38,6 +38,7 @@ export function makeGame() {
     },
   };
   game.undo = makeUndo(roads);
+  game.undo.refund = (amount) => { if (city.cfg.money === 'budget') city.treasury += amount; };
   game.traffic = makeTraffic(game);
   W.state.hooks.cellsChanged = refreshCells;
   W.state.hooks.added = (b) => { onAdded(b); markDirty(); };

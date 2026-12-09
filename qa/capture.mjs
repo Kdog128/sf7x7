@@ -79,7 +79,7 @@ export const state = (page) => page.evaluate(() => JSON.parse(window.render_game
 
 export async function shot(page, file) {
   mkdirSync(file.slice(0, file.lastIndexOf('/')), { recursive: true });
-  await page.screenshot({ path: file });
+  await page.screenshot({ path: file, timeout: 180000 });   // heavy cities take seconds a frame in SwiftShader
   return file;
 }
 // Every scripted run appends its console under a header to qa/logs/<folder>-console.txt, which is committed;

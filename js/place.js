@@ -72,7 +72,7 @@ export function place(game, key, i, j, w, d, front, { relaxed = false, quiet = f
   if (turn) Object.assign(b, { yaw: turn.yaw, mw: turn.mw, md: turn.md, cx: turn.cx, cz: turn.cz });
   if (c.green) b.green = true;
   b.baseY = lotBase(b); b.topY = b.baseY + b.height * 1.3 + 8;
-  addBuilding(b); refreshOverlay(i, j, i + w - 1, j + d - 1); game.undo.logAdded(b); spend(cost); markDirty();
+  addBuilding(b); refreshOverlay(i, j, i + w - 1, j + d - 1); game.undo.logAdded(b); game.undo.logCash(spend(cost)); markDirty();
   return b;
 }
 

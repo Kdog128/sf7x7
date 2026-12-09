@@ -123,6 +123,7 @@ const game = {
     } else r.set(r.gTarget.x, r.gTarget.z, Math.max(r.gDist, 400), r.gYaw, 0.66, snap); },
 };
 game.undo = makeUndo(roads);
+game.undo.refund = (amount) => { if (city.cfg.money === 'budget') city.treasury += amount; };   // undo gives back what a step cost; redo charges it again
 game.ui = { toast() {}, refresh() {}, showInfo() {}, menuOpen: () => false, setHud() {}, resetTier() {}, syncPops() {}, tip() {} };
 game.life = { reset() {}, onAdded() {}, rebuildTransit() {}, setCircuit() {}, setQuality() {} };
 game.audio = makeAudio(game);

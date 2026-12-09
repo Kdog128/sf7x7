@@ -99,7 +99,7 @@ export function makeDesigner(game) {
   function accept() {
     if (!P || P.busy) return;
     if (!canAfford(P.cost)) return game.ui.toast(`Not enough in the treasury (${money(P.cost)})`, 'warn');
-    const u = game.undo; spend(P.cost); u.begin('smart-fill');
+    const u = game.undo; u.begin('smart-fill'); u.logCash(spend(P.cost));
     for (const [o, z] of P.zones) if (!zone[o]) u.logZone(o, z, 0);
     let n = 0; for (const b of P.placed) if (buildings.get(b.id) === b) { u.logAdded(b); n++; }
     u.commit(); P = null; render(); game.tools.touch(); game.ui.refresh(true); markDirty();

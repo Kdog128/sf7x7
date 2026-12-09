@@ -333,7 +333,7 @@ export function makeTools(game) {
     const cost = ({ bus: 4, cable: 30, metro: 120, ferry: 40 }[T.lineType] * (len / 1000) + (d.length / 2) * 3) * priceIndex(); if (!canAfford(cost)) return game.ui.toast(`Not enough in the treasury (${money(cost)})`, 'warn');
     const before = copyLines(), same = city.lines.filter((l) => l.type === T.lineType).length, names = LINE_NAMES[T.lineType];
     city.lines.push({ id: city.nextLine++, type: T.lineType, name: names[same] || `${LINE_TYPES[T.lineType].name} ${same + 1}`, color: T.lineType === 'cable' ? '#8a2f2a' : LINE_COLS[(city.nextLine + 6) % LINE_COLS.length], stops: d });
-    spend(cost); undo.begin('transit line'); undo.logLines(before, copyLines()); undo.commit(); game.life.rebuildTransit(); markDirty(); game.ui.toast(`${city.lines[city.lines.length - 1].name} is running`);
+    undo.begin('transit line'); undo.logCash(spend(cost)); undo.logLines(before, copyLines()); undo.commit(); game.life.rebuildTransit(); markDirty(); game.ui.toast(`${city.lines[city.lines.length - 1].name} is running`);
   }
   function removeLine(id) { const before = copyLines(); city.lines = city.lines.filter((l) => l.id !== id); undo.begin('remove line'); undo.logLines(before, copyLines()); undo.commit(); game.life.rebuildTransit(); markDirty(); }
   // ---- historic locks and disasters ----------------------------------------------------------------
