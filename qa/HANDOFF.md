@@ -18,8 +18,8 @@ Last updated: 2026-12-09 07:45 UTC, by `sf7x7-deep-work` (Claude): Phase 11 done
 | 5 Permit queue and NIMBY | `murmur/phase-5-permits` | https://github.com/Kdog128/sf7x7/pull/25 (base `murmur/phase-4-coverage-balance`) | **Merged** into `main` by the owner (2026-12-09 04:34, the whole stack at once). Notes: `qa/PERMITS.md`. Save v3. |
 | 6 Microclimates | `murmur/phase-6-microclimates` | https://github.com/Kdog128/sf7x7/pull/27 (base `murmur/phase-5-permits`) | **Merged** into `main` by the owner (2026-12-09 04:34, the whole stack at once). Notes: `qa/MICROCLIMATE.md`. |
 | 7 Claude citizen feed | `murmur/phase-7-ai-feed` | https://github.com/Kdog128/sf7x7/pull/28 (base `murmur/phase-6-microclimates`) | **Merged** into `main` by the owner (2026-12-09 04:34, the whole stack at once). Notes: `qa/AIFEED.md`. |
-| 8 Timelapse export | `murmur/phase-8-timelapse` | https://github.com/Kdog128/sf7x7/pull/33 (base `main`) | Done, PR open. Notes: `qa/TIMELAPSE.md`. |
-| 9 Final QA and report | `murmur/phase-9-final-qa` | https://github.com/Kdog128/sf7x7/pull/34 (base `murmur/phase-8-timelapse`) | Done, PR open. `qa/FINAL_REPORT.md`, `qa/COMPARE.md`. |
+| 8 Timelapse export | `murmur/phase-8-timelapse` | https://github.com/Kdog128/sf7x7/pull/33 (base `main`) | **Merged** into `main` (#34 into the Phase 8 branch, then #33 into `main`, 2026-12-09 23:34). Notes: `qa/TIMELAPSE.md`. |
+| 9 Final QA and report | `murmur/phase-9-final-qa` | https://github.com/Kdog128/sf7x7/pull/34 (base `murmur/phase-8-timelapse`) | **Merged** into `main` (#34 into the Phase 8 branch, then #33 into `main`, 2026-12-09 23:34). `qa/FINAL_REPORT.md`, `qa/COMPARE.md`. |
 | 10 Visual pass (added by the owner) | `murmur/phase-10-visual` | https://github.com/Kdog128/sf7x7/pull/35 (base `murmur/phase-9-final-qa`) | Done, PR open. Notes: `qa/VISUAL.md`. |
 | 11 Placement and snapping (added by the owner) | `murmur/phase-11-placement` | https://github.com/Kdog128/sf7x7/pull/36 (base `murmur/phase-10-visual`) | Done, PR open. Notes: `qa/PLACEMENT.md`. |
 | 12–16 (added by the owner) | `murmur/phase-12-smartfill` … `murmur/phase-16-landmarks` | Kdog128/sf7x7#17 (Phase 12, merged) | **Not this track.** Owned by the parallel agent `proceed-with-request`; its handoff and the verbatim 12–16 brief are the second half of this file. |
@@ -305,7 +305,8 @@ Judgment calls already made (keep them unless you have a reason; if you change o
 
 - Phases 0–7: merged into `main`.
 - **Security fix:** Kdog128/sf7x7#37 (base `main`, independent of the stack). It validates saved permit applications, after Macroscope's security review on #25: markup in `left`/`id` reached the Permits tab's HTML, and a huge `w`/`d` hung the load. Both review threads on #25 are answered and resolved.
-- Phases 8–11: open PRs, stacked in order: Kdog128/sf7x7#33 (base `main`) → #34 → #35 → #36. Merge them in that order. Retarget each to `main` before merging, as `qa/MERGE_LOG.md` describes.
+- Phases 8 and 9: merged into `main` (2026-12-09 23:34).
+- Phases 10 and 11: open PRs Kdog128/sf7x7#35 (base `murmur/phase-9-final-qa`, now merged; retarget to `main`) → #36. Both merge into today's `main` with no conflicts (trial merge). Merge them in that order. Retarget each to `main` before merging, as `qa/MERGE_LOG.md` describes.
 - The parallel track (Phases 12–16) has Kdog128/sf7x7#32 to integrate its stack with `main`. Its save v4 must include Phase 5's permit queue (v3); see `qa/FINAL_REPORT.md`.
 
 If something comes back:
