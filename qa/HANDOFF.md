@@ -2,7 +2,7 @@
 
 This file is the takeover prompt for **Phases 12–16** of the 7x7 deep-work task on **Kdog128/sf7x7**. Phases 0–11 belong to the builder agent `sf7x7-deep-work`, whose own `qa/HANDOFF.md` lives on its `murmur/phase-*` branches. When the two tracks meet in a forward merge, keep both: the builder's file first, then this one as its "Phases 12–16" section. Read all of it before you act, then keep `qa/LOG.md`, `CHANGELOG.md` and this file current at the end of every step, and push them.
 
-Last updated: 2026-12-09 01:30 UTC, by `proceed-with-request` (Claude), at the end of Phase 12.
+Last updated: 2026-12-09 01:50 UTC, by `proceed-with-request` (Claude), at the end of Phase 13.
 
 ---
 
@@ -10,13 +10,13 @@ Last updated: 2026-12-09 01:30 UTC, by `proceed-with-request` (Claude), at the e
 
 | Phase | Branch | Base | PR | State |
 |---|---|---|---|---|
-| 12 Smart-fill 2.0 and AI auto-design | `murmur/phase-12-smartfill` | `main` | see `CHANGELOG.md` / the PR list | **Done**, PR open |
-| 13 Play 7x7 from Claude over MCP | `murmur/phase-13-mcp` | phase 12 | — | next |
-| 14 Follow a citizen | `murmur/phase-14-citizen` | phase 13 | — | not started |
+| 12 Smart-fill 2.0 and AI auto-design | `murmur/phase-12-smartfill` | `main` | https://github.com/Kdog128/sf7x7/pull/17 | **Done**, PR open |
+| 13 Play 7x7 from Claude over MCP | `murmur/phase-13-mcp` | phase 12 | see the PR list (title starts "Phase 13") | **Done**, PR open |
+| 14 Follow a citizen | `murmur/phase-14-citizen` | phase 13 | — | next |
 | 15 BART and transit overhaul | `murmur/phase-15-transit` | phase 14 | — | not started |
 | 16 Bay Area landmarks and the 1915 World's Fair | `murmur/phase-16-landmarks` | phase 15 | — | not started |
 
-**Exact next action:** create `murmur/phase-13-mcp` from `murmur/phase-12-smartfill` (merge `origin/main` into it first and log any conflict), then build Phase 13 as described in the brief below.
+**Exact next action:** create `murmur/phase-14-citizen` from `murmur/phase-13-mcp` (merge `origin/main` into it first and log any conflict), then build Phase 14 as described in the brief below.
 
 ## 2. Why this track is separate, and the base it uses
 
@@ -117,9 +117,18 @@ From the builder's original brief (the "same ground rules" the brief refers to) 
 - Audit: `qa/SMARTFILL.md` (scores 1–2 before, 3–5 after). Tests: `tests/plan.test.mjs`, `tests/design-api.test.mjs`.
 - Not verified: a live Claude plan (no game key on the VM), the function on a Vercel deployment, real-GPU frame rate with large designs.
 
+## 6b. Phase 13: what was built (done)
+
+- `api/mcp.js`: remote MCP server (Streamable HTTP, JSON responses), `MCP_TOKEN` auth (Bearer header or `?token=`), pairing code from `?pair=`, per-pairing limit, relays `tools/call` to the tab.
+- `js/relay.js`: Supabase Realtime broadcast client (Phoenix v1 over `WebSocket`), used by the endpoint and the game. `js/cloud.js` now exports `SUPABASE`.
+- `js/mcp-tools.js`: tool schemas, argument checks, pairing codes, the dispatcher (allow switch, 60 calls and 20 building calls a minute).
+- `js/mcp.js`: Menu › Claude panel and the tools. AI steps are labelled "AI …"; feed posts use kind `ai` (tagged in `panels.js`). `undo.peek()` added.
+- `docs/MCP.md`: how to connect and the example session. Tests: `tests/mcp.test.mjs`. End to end: `qa/mcp-e2e.mjs` (live relay, scripted client).
+- Not verified: a real Claude session; `api/mcp.js` on a Vercel deployment (needs Node 22 for `WebSocket`).
+
 ## 7. Open problems and notes for the next phases
 
-- Phase 13 depends on Phase 12 (`smart_fill` tool). `game.designer.fromDrag` / `fromWords` and `game.designer.siteAt(i0, j0, i1, j1)` (the model's view of an area) are the hooks to use.
+- The Menu button is off-screen on phones (Phase 0 finding, the builder's Phase 2 fixes it), so Menu › Claude is unreachable on a 390 px screen until that lands.
 - Phase 14's "in their own voice if the AI feed is on" depends on the builder's Phase 7 (`api/feed.js`), which doesn't exist on this track. Build the hook so it works with templates now and uses the AI feed once Phase 7 merges.
 - Phase 15 point 5 ties to the Phase 0 finding that growth stalls once zoned land is full (`qa/BASELINE.md`).
 - Undo does not refund money for anything (existing behaviour); Smart-fill follows it.

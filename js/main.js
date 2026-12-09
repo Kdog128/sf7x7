@@ -25,6 +25,7 @@ import { makeFinder } from './finder.js';
 import { makeTraffic } from './traffic.js';
 import { drawStreets, southHighway, ERAS } from './place.js';
 import { makeDesigner } from './designer.js';
+import { makeMcp } from './mcp.js';
 import { cloud } from './cloud.js';
 import { makePost } from './post.js';
 import { PRESETS, PRESET_KEYS, EXAMPLES, buildPreset } from './presets.js';
@@ -144,6 +145,7 @@ sim.onDay = () => {
 };
 game.ui = makeUI(game);
 game.designer = makeDesigner(game);
+game.mcp = makeMcp(game);
 
 // ---- demo district: a downtown grid on the real north-east corner of the city -------------------
 
@@ -236,7 +238,7 @@ window.render_game_to_text = () => {
     city: { sat: +city.sat.toFixed(2), landValue: +city.lvAvg.toFixed(2), traffic: +city.trafficAvg.toFixed(2), noise: +city.noiseAvg.toFixed(2), transitShare: +city.transitShare.toFixed(2), rent: city.rent, money: city.cfg.money, treasury: Math.round(city.treasury), income: Math.round(city.income), expense: Math.round(city.expense), tourism: +city.tourism.toFixed(1), lines: city.lines.map((l) => `${l.type}:${l.stops.length / 2}`), feed: city.feed.length, hoods: city.hoodStats.length },
     tech: { phase: tech.phase, wave: tech.wave ? tech.wave.name : null, heat: +city.heat.toFixed(2), startups: tech.startups.filter((s) => s.status === 'active').length, ipos: tech.ipos },
     culture: { venues: culture.venues.length, artists: culture.artists.length, teams: Object.keys(culture.teams), live: culture.live.filter((e) => e.on).map((e) => e.name), fires: culture.fires.length, circuit: !!culture.f1.pts, olympics: culture.oly.stage, achievements: Object.keys(culture.ach).length },
-    design: game.designer.status(),
+    design: game.designer.status(), mcp: game.mcp.status(),
     weather: { fog: +city.wx.fog.toFixed(2), rain: +city.wx.rain.toFixed(2) }, overlay: game.overlay, life: game.life.counts(), gfx: city.cfg.gfx, ui: city.cfg.ui, cam: game.camMode,
     camera: { x: Math.round(rig.target.x), z: Math.round(rig.target.z), dist: Math.round(rig.dist), yaw: +rig.yaw.toFixed(2), pitch: +rig.pitch.toFixed(2) },
     selected: T.selected ? { id: T.selected.id, label: T.selected.label, floors: T.selected.floors, sp: T.selected.sp || null } : null,

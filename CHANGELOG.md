@@ -2,6 +2,15 @@
 
 Player-facing changes, newest first. Each phase ships in its own PR; see `qa/LOG.md` for how the work was done and `qa/HANDOFF.md` for what is open.
 
+## Phase 13: Play 7x7 from Claude over MCP
+
+- **Menu › Claude** shows a pairing code and the server address to give Claude (or any MCP client). Claude can always look; it builds only after you tick **Allow AI building**.
+- **Remote MCP server** at `/api/mcp` (Streamable HTTP, protected by `MCP_TOKEN`). It relays each tool call to your game tab over a Supabase Realtime broadcast channel named after the pairing code. Nothing is stored server-side.
+- **Tools:** `get_city_summary` (numbers, demand, problems in plain words, named places, the structure catalog), `get_area` (what's in a box, with a cell map), `place_road` (polylines or a grid of blocks at any angle), `zone_area` (box or polygon, open land only), `place_structure`, `smart_fill` (Phase 12 designer), `run_time` and `undo`.
+- **Every AI change** is one undo step labelled "AI …", posted in the feed with an **AI** tag and shown as a toast. The AI's `undo` only takes back AI changes. Rate limits: 120 calls a minute per pairing at the endpoint; 60 calls and 20 building calls a minute in the game.
+- **How to connect:** `docs/MCP.md` (Claude Code, Claude Desktop and claude.ai connectors, other clients, the example session).
+- Smart-fill without a key no longer logs a failed request in the browser console: `api/design.js` answers 200 with no plan instead of 503.
+
 ## Phase 12: Smart-fill 2.0 and AI auto-design
 
 - **Design mode in Build › Smart-fill.** Describe a place ("cozy plaza with a café feel", "Dolores Park on a Saturday"), drag over an area, and get a designed space instead of scattered props: zones (plaza, lawn, garden, grove, café, playground, market, lookout), paths from every street entrance, a focal point (fountain, bandstand or kiosk), seating that faces the focal point or the view, rows of trees along the edges and lamps along the paths.
