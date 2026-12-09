@@ -12,6 +12,8 @@ import { city, initCity, resetCity2, recompute, dailyEconomy, markDirty } from '
 import { initTech, resetTech, techDay, pulse } from '../js/tech.js';
 import { initCulture, resetCulture, cultureDay, onAdded, onRemoved } from '../js/culture.js';
 import { makeTraffic } from '../js/traffic.js';
+import { initPermits, permitDay, resetPermits } from '../js/permits.js';
+import { placePermitted } from '../js/place.js';
 import '../js/structures.js';
 import '../js/blocks.js';
 
@@ -33,7 +35,7 @@ export function makeGame() {
     afterLoad() { game.traffic.reset(); recompute(); },
     resetCity() {
       W.resetWorld(); roads.clear(); resetSim(); game.undo.clear(); setEdits([]);
-      game.setAreas([], false); resetCity2(true); resetTech(); resetCulture(); game.traffic.reset();
+      game.setAreas([], false); resetCity2(true); resetTech(); resetCulture(); resetPermits(); game.traffic.reset();
       sim.day = 1; sim.time = 10; sim.year0 = 2025; sim.rand = Math.random; toasts.length = 0;
     },
   };
@@ -44,7 +46,8 @@ export function makeGame() {
   W.state.hooks.added = (b) => { onAdded(b); markDirty(); };
   W.state.hooks.removed = (b) => { onRemoved(b); markDirty(); };
   initCity(game); initTech(game); initCulture(game);
-  sim.onDay = () => { let len = 0; for (const s of roads.segs.values()) len += s.len; recompute(); dailyEconomy(len); techDay(); cultureDay(); pulse(); };
+  initPermits(game, { cellsChanged: refreshCells, place: (a) => placePermitted(game, a) });
+  sim.onDay = () => { let len = 0; for (const s of roads.segs.values()) len += s.len; recompute(); dailyEconomy(len); techDay(); cultureDay(); pulse(); permitDay(); };
   game.resetCity();
   return game;
 }

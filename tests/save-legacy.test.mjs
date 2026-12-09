@@ -19,5 +19,5 @@ for (const f of ['save-v1.json', 'save-v2-early.json']) test(`loads ${f}: roads,
   assert.equal(W.stats.count, d.buildings.length);
   for (const a of d.buildings) { const b = W.buildings.get(a[0]); assert.ok(b, `building ${a[0]}`); assert.deepEqual([b.i, b.j, b.w, b.d, b.zone, b.level], a.slice(1, 7)); }
   // and it saves again in the current format
-  const again = serialize(game); assert.equal(again.v, 2); assert.equal(again.map, 'real'); assert.equal(again.buildings.length, d.buildings.length);
+  const again = serialize(game); assert.equal(again.v, 3); assert.equal(again.map, 'real'); assert.equal(again.buildings.length, d.buildings.length);
 });

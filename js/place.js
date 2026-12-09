@@ -1,6 +1,7 @@
 // Placing structures, Smart-fill auto-detail, terraforming and the starting street layouts.
 import { MAP, K, ll, sculpt, MAPMODE, heightAt } from './terrain.js';
-import { CELL, GX, GZ, zone, road, bid, land, buildings, addBuilding, inGrid, toI, toJ, updateLand, refreshOverlay, footCells, turnBox, removeBuilding, state as W } from './world.js';
+import { CELL, GX, GZ, zone, road, bid, land, held, buildings, addBuilding, inGrid, toI, toJ, updateLand, refreshOverlay, footCells, turnBox, removeBuilding, state as W } from './world.js';
+import { needsPermit, fileBuild, withdraw, on as permitsOn } from './permits.js';
 import { ROAD_TYPES } from './roads.js';
 import { lotBase } from './buildings.js';
 import { sim } from './sim.js';
@@ -51,12 +52,12 @@ export function checkPlace(key, i, j, w, d, relaxed = false, cells = null) {
   let n = 0, ok = 0;
   if (cells) {
     if (!cells.length) return 'Off the map';
-    for (const o of cells) { n++; if (bid[o]) return 'Something is already built here'; if (road[o]) return 'A road is in the way'; if (land[o]) ok++; }
+    for (const o of cells) { n++; if (bid[o]) return 'Something is already built here'; if (held[o]) return 'A permit application holds this lot'; if (road[o]) return 'A road is in the way'; if (land[o]) ok++; }
     return (relaxed ? ok < n * 0.45 : ok < n) ? (relaxed ? 'Not enough land here. Fill the shore first.' : 'Needs flat, dry land') : '';
   }
   for (let b = j; b < j + d; b++) for (let a = i; a < i + w; a++) {
     if (!inGrid(a, b)) return 'Off the map'; const o = b * GX + a; n++;
-    if (bid[o]) return 'Something is already built here'; if (road[o] && !c.fixed) return 'A road is in the way';
+    if (bid[o]) return 'Something is already built here'; if (held[o]) return 'A permit application holds this lot'; if (road[o] && !c.fixed) return 'A road is in the way';
     if (land[o]) ok++;
   }
   if (c.fixed) return ''; if (relaxed ? ok < n * 0.45 : ok < n) return relaxed ? 'Not enough land here. Fill the shore first.' : 'Needs flat, dry land';
@@ -66,6 +67,13 @@ export function place(game, key, i, j, w, d, front, { relaxed = false, quiet = f
   if (turn && !turn.yaw) turn = null;
   const c = CAT[key], why = checkPlace(key, i, j, w, d, relaxed, turn ? turn.cells : null); if (why) { if (!quiet) game.ui.toast(why, 'warn'); return null; }
   const cost = free ? 0 : costOf(key, w, d); if (!canAfford(cost)) { if (!quiet) game.ui.toast(`Not enough in the treasury (${money(cost)})`, 'warn'); return null; }
+  // landmarks and venues the player places go through permit review (permits.js); starter content and decor (free) do not
+  if (!free && permitsOn() && needsPermit(key)) {
+    let a = fileBuild(key, i, j, w, d, front, turn, spend(cost));
+    if (a && a.status === 'approved') return buildings.get(a.built) || null;
+    if (a) { const re = () => { a = fileBuild(key, i, j, w, d, front, turn, spend(cost)); }; game.undo.logCustom(() => withdraw(a.id), re); if (!quiet) game.ui.toast(`Permit filed for ${nm(c.name)}. Review takes about ${a.total} game day${a.total === 1 ? '' : 's'}.`); }
+    return a;
+  }
   const clear = (o) => { if (zone[o]) { if (game.undo.current) game.undo.logZone(o, zone[o], 0); zone[o] = 0; } };
   if (turn) for (const o of turn.cells) clear(o); else for (let b = j; b < j + d; b++) for (let a = i; a < i + w; a++) clear(b * GX + a);
   const b = { i, j, w, d, zone: 0, level: 1, seed: seed ?? Math.floor(Math.random() * 0x7fffffff), front, born: sim.day, birth: now, sp: key, height: c.h, jobs: c.jobs || 0, res: c.res || 0, label: c.name, floors: Math.max(1, Math.round(c.h / 4.2)) };
@@ -121,6 +129,13 @@ export function turnStructure(game, b, how) {
   return '';
 }
 export const placeLot = (game, key, L, opts = {}) => place(game, key, L.i, L.j, L.w, L.d, L.front, { ...opts, turn: L.yaw ? L : null });
+// build an approved permit application (permits.js): already paid for, no second review
+export function placePermitted(game, a) {
+  const turn = a.turn ? { ...a.turn, i: a.i, j: a.j, w: a.w, d: a.d } : null; if (turn) turn.cells = footCells(turn);
+  const b = place(game, a.key, a.i, a.j, a.w, a.d, a.front, { free: true, quiet: true, turn });
+  if (b && game.react) game.react(b);
+  return b;
+}
 
 // ---- Smart-fill: dress an area with street furniture and planting ------------------------------------
 export function smartFill(game, a, b, items, density) {

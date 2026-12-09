@@ -31,9 +31,13 @@ export const POLICIES = [
   { k: 'noiseOrd', name: 'Noise ordinance', note: 'Quieter nights, duller venues', fx: { noiseMul: 0.7, buzzMul: 0.8 } },
   { k: 'parksFirst', name: 'Parks first', note: 'Green space counts for more', fx: { amenMul: 1.25, cost: 0.6 } },
   { k: 'slowStreets', name: 'Slow streets', note: 'Calmer residential streets', fx: { trafficMul: 0.92, sat: 0.02 } },
+  // permit review (permits.js reads these)
+  { k: 'byRight', name: 'By-right housing', note: 'Homes up to 20 floors skip permit review', fx: { sat: -0.01 } },
+  { k: 'designReview', name: 'Design review', note: 'Every permit takes longer; fewer appeals', fx: { sat: 0.01 } },
+  { k: 'heightLimit', name: 'Height limits', note: 'Towers over 20 floors take longer and draw appeals', fx: { sat: 0.01 } },
 ];
 const defaults = () => ({
-  cfg: { money: 'unlimited', traffic: 'sim', landValue: true, parody: false, wxAuto: true, fog: true, rain: true, sunsets: true, fogAmt: 1, rainAmt: 1, gfx: 'auto', ui: 'bottom', sound: true, tips: true, era: 'today', start: 'empty', areas: 'grow', night: 'real' },
+  cfg: { permits: false, permitFloors: 8, money: 'unlimited', traffic: 'sim', landValue: true, parody: false, wxAuto: true, fog: true, rain: true, sunsets: true, fogAmt: 1, rainAmt: 1, gfx: 'auto', ui: 'bottom', sound: true, tips: true, era: 'today', start: 'empty', areas: 'grow', night: 'real' },
   treasury: 3000, income: 0, expense: 0, breakdown: {},
   tax: { R: 9, C: 9, O: 9, I: 9 }, hoodTax: {}, subsidy: { R: false, C: false, O: false, I: false }, policies: {}, custom: [], taxEvents: [],
   sat: 0.6, lvAvg: 0.3, noiseAvg: 0, trafficAvg: 0, transitShare: 0, tourism: 0, rent: 0, heat: 0,

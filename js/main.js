@@ -28,6 +28,8 @@ import { makeDesigner } from './designer.js';
 import { cloud } from './cloud.js';
 import { makePost } from './post.js';
 import { makePerf } from './perf.js';
+import { initPermits, permitDay, updateSigns, resetPermits } from './permits.js';
+import { placePermitted } from './place.js';
 import { PRESETS, PRESET_KEYS, EXAMPLES, buildPreset } from './presets.js';
 
 const canvas = document.getElementById('c');
@@ -74,13 +76,13 @@ const game = {
   resetCity() {
     resetWorld(); roads.clear(); rRender.clear(); bRender.clear(); resetSim(); forests.reset(); game.undo.clear();
     const bb = setEdits([]); if (bb) { const G = MAP.G / CELL; updateLand(Math.floor(bb[0] * G) - 2, Math.floor(bb[1] * G) - 2, Math.ceil(bb[2] * G) + 2, Math.ceil(bb[3] * G) + 2); }
-    game.setAreas([], false); resetCity2(true); resetTech(); resetCulture(); game.life.reset(); game.traffic.reset(); game.setOverlay('none');
+    game.setAreas([], false); resetCity2(true); resetTech(); resetCulture(); resetPermits(); game.life.reset(); game.traffic.reset(); game.setOverlay('none');
     sim.day = 1; sim.time = 10; sim.year0 = 2025; game.tools.state.selected = null; game.tools.cancel(); game.ui.showInfo(null); game.cloudId = null; game.cloudName = '';
   },
   // o: the start-screen choices
   startNew(o) { game.exampleGen++;
     game.readOnly = false; game.resetCity();
-    const c = city.cfg; c.money = o.money; c.traffic = o.traffic; c.landValue = o.lv !== 'off'; c.ui = o.ui; c.fog = o.fog !== 'off'; c.rain = o.rain !== 'off'; c.sunsets = o.sunsets !== 'off'; c.era = o.era; c.start = o.start;
+    const c = city.cfg; c.money = o.money; c.traffic = o.traffic; c.landValue = o.lv !== 'off'; c.ui = o.ui; c.fog = o.fog !== 'off'; c.rain = o.rain !== 'off'; c.sunsets = o.sunsets !== 'off'; c.era = o.era; c.start = o.start; c.permits = o.permits !== 'off';
     if (o.areas === 'open') game.setAreas([], true); c.night = o.night === 'neon' ? 'neon' : 'real';
     sim.year0 = ERAS[o.era].year; sim.growth = +o.growth || 1; city.treasury = Math.round(4000 * priceIndex(sim.year0));
     eraWave(sim.year0);
@@ -130,6 +132,7 @@ game.audio = makeAudio(game);
 game.traffic = makeTraffic(game);
 game.finder = makeFinder(game);
 game.mood = makeMood(game); game.react = (b) => game.mood.react(b);
+initPermits(game, { cellsChanged: refreshCells, place: (a) => placePermitted(game, a) });
 { // action sounds: every committed player action, plus undo, redo and toolbar buttons
   const kindOf = (t) => t.label === 'road' ? 'road' : t.label === 'zone' ? 'zone' : t.label === 'bulldoze' ? 'bulldoze' : t.label === 'transit line' ? 'line' : t.label === 'remove line' ? 'bulldoze' : 'build';
   game.undo.onAction = (t) => game.audio.cue(kindOf(t));
@@ -143,7 +146,7 @@ W.hooks.added = (b) => { game.life.onAdded(b); cultureAdded(b); markDirty(); };
 W.hooks.removed = (b) => { cultureRemoved(b); markDirty(); };
 sim.onDay = () => {
   let len = 0; for (const s of roads.segs.values()) len += s.len;
-  recompute(); dailyEconomy(len); techDay(); cultureDay(); pulse(); game.checkAreas();
+  recompute(); dailyEconomy(len); techDay(); cultureDay(); pulse(); permitDay(); game.checkAreas();
   if (city.cfg.money === 'budget' && city.treasury < 0 && sim.day % 2 === 0) game.ui.toast('The treasury is in the red', 'warn');
 };
 game.ui = makeUI(game);
@@ -179,7 +182,7 @@ function tick(dt) {
   buildingUniforms.uLit.value.set(...litFractions(hour));
   buildingUniforms.uSkyRefl.value.copy(sky.zen).lerp(sky.hor, 0.5);
   { const neon = city.cfg.night === 'neon'; buildingUniforms.uGlow.value.set(neon ? 0.8 : 0.5, neon ? 3.0 : 1.5, neon ? 1.25 : 1.0); sky.neon = neon; }
-  rRender.update(rig.target.x, rig.target.z, 6); bRender.update(rig.target.x, rig.target.z, 7, camera.position); flushOverlay();
+  updateSigns(heightAt); rRender.update(rig.target.x, rig.target.z, 6); bRender.update(rig.target.x, rig.target.z, 7, camera.position); flushOverlay();
   game.life.update(dt, simDt); game.audio.update(dt); game.finder.update(dt); { const tt = perf.mark(); game.traffic.update(dt); perf.sim(tt); }
   sky.update(camera, rig.target, rig.dist, game.clock); terrain.updateLOD(camera.position);
   if (game.overlay !== 'none') { ovAcc += dt; if (ovAcc > 1.5) { ovAcc = 0; paintOverlay(game.overlay); } }

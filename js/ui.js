@@ -16,6 +16,7 @@ import { cloud, syncCode, setSyncCode, isPersisted } from './cloud.js';
 import { makePanels } from './panels.js';
 import { fmt } from './util.js';
 import { bindBuildScroll, buildScrollOffset } from './build-scroll.js';
+import { releaseAll } from './permits.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -202,7 +203,7 @@ export function makeUI(game) {
     syncMore();
     const segs = { growthSeg: sim.growth, scrollSeg: t.scroll, gfxSeg: city.cfg.gfx, camSeg: game.camMode, uiSeg: city.cfg.ui, trafficSeg: city.cfg.traffic, moneySeg: city.cfg.money };
     for (const id in segs) document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === String(segs[id]))));
-    $('landValue').checked = city.cfg.landValue; $('tipsOn').checked = city.cfg.tips; $('parody').checked = city.cfg.parody; $('parody').disabled = !!game.readOnly;
+    $('landValue').checked = city.cfg.landValue; $('permitsOn').checked = !!city.cfg.permits; $('tipsOn').checked = city.cfg.tips; $('parody').checked = city.cfg.parody; $('parody').disabled = !!game.readOnly;
     $('cashChip').hidden = city.cfg.money !== 'budget';
     const hud = $('hud'); hud.classList.toggle('ui-side', city.cfg.ui === 'side'); hud.classList.toggle('ui-ro', !!game.readOnly);
     const tm = !!city.cfg.topMin; $('topRight').classList.toggle('min', tm); $('topMin').setAttribute('aria-expanded', String(!tm)); $('topMin').title = tm ? 'Show all controls' : 'Collapse controls'; $('topMin').setAttribute('aria-label', $('topMin').title);
@@ -356,6 +357,7 @@ export function makeUI(game) {
   segClick('growthSeg', (v) => { sim.growth = +v; }); segClick('scrollSeg', (v) => { T().scroll = v; }); segClick('gfxSeg', (v) => game.setGfx(v)); segClick('camSeg', (v) => game.setCam(v));
   segClick('uiSeg', (v) => { city.cfg.ui = v; setHud(true); }); segClick('trafficSeg', (v) => { city.cfg.traffic = v; markDirty(); }); segClick('moneySeg', (v) => { city.cfg.money = v; });
   $('landValue').addEventListener('change', (e) => { city.cfg.landValue = e.target.checked; markDirty(); });
+  $('permitsOn').addEventListener('change', (e) => { city.cfg.permits = e.target.checked; if (!e.target.checked) releaseAll(); panels.render(); });
   $('tipsOn').addEventListener('change', (e) => { city.cfg.tips = e.target.checked; if (!e.target.checked) $('tip').hidden = true; });
   $('parody').addEventListener('change', (e) => { city.cfg.parody = e.target.checked; refresh(true); if (infoId) showInfo(buildings.get(infoId)); panels.render(); });
   $('stats').addEventListener('change', (e) => { $('debug').style.display = e.target.checked ? '' : 'none'; }); $('debug').style.display = 'none';
@@ -368,7 +370,7 @@ export function makeUI(game) {
 
   // ---- start screen ------------------------------------------------------------------------------------
   const q = new URLSearchParams(location.search), pick = (k, d, ok) => (ok.includes(q.get(k)) ? q.get(k) : d);
-  const S = { map: MAPMODE, areas: pick('areas', 'grow', ['grow', 'open']), night: pick('night', 'real', ['real', 'neon']), start: pick('start', 'empty', ['empty', 'grid', 'south', 'demo', ...PRESET_KEYS]), era: pick('era', 'today', Object.keys(ERAS)), money: pick('money', 'unlimited', ['unlimited', 'budget']), growth: pick('growth', '1', ['0.5', '1', '2']), traffic: pick('traffic', 'sim', ['sim', 'cosmetic']), lv: pick('lv', 'on', ['on', 'off']), ui: pick('ui', 'bottom', ['bottom', 'side', 'hide']), cam: pick('cam', 'angled', ['angled', 'top', 'street']), gfx: pick('gfx', 'auto', ['low', 'medium', 'high', 'ultra', 'auto']), fog: pick('fog', 'on', ['on', 'off']), rain: pick('rain', 'on', ['on', 'off']), sunsets: pick('sunsets', 'on', ['on', 'off']) };
+  const S = { map: MAPMODE, areas: pick('areas', 'grow', ['grow', 'open']), night: pick('night', 'real', ['real', 'neon']), start: pick('start', 'empty', ['empty', 'grid', 'south', 'demo', ...PRESET_KEYS]), era: pick('era', 'today', Object.keys(ERAS)), money: pick('money', 'unlimited', ['unlimited', 'budget']), permits: pick('permits', 'on', ['on', 'off']), growth: pick('growth', '1', ['0.5', '1', '2']), traffic: pick('traffic', 'sim', ['sim', 'cosmetic']), lv: pick('lv', 'on', ['on', 'off']), ui: pick('ui', 'bottom', ['bottom', 'side', 'hide']), cam: pick('cam', 'angled', ['angled', 'top', 'street']), gfx: pick('gfx', 'auto', ['low', 'medium', 'high', 'ultra', 'auto']), fog: pick('fog', 'on', ['on', 'off']), rain: pick('rain', 'on', ['on', 'off']), sunsets: pick('sunsets', 'on', ['on', 'off']) };
   const SETUP = [
     ['map', 'Map', [['region', 'SF and neighbors', 'The city at 60% scale. Daly City, South City, Oakland, Berkeley and Marin sit around it.'], ['real', 'Real-scale SF', 'The 7 by 7 mile city at true size'], ['compact', 'Compressed SF', 'Same shape at half size. Fills in faster.']]],
     ['areas', 'Nearby cities', [['grow', 'Open as you grow', 'Daly City opens at 5,000 residents, then South City, Oakland, Berkeley and Marin'], ['open', 'All open']]],
@@ -376,6 +378,7 @@ export function makeUI(game) {
     ['start', 'Start', [['empty', 'Empty land'], ['grid', 'Street grid', 'The real main streets, already drawn'], ['south', 'Highway from the south', 'Empty, with the freeways coming up the peninsula']]],
     ['era', 'Era', Object.entries(ERAS).map(([k, e]) => [k, e.label, e.note])],
     ['money', 'Money', [['unlimited', 'Unlimited'], ['budget', 'Budget', 'Taxes pay for what you build']]],
+    ['permits', 'Permit reviews', [['on', 'On', 'Tall buildings, landmarks and venues wait for review, and neighbors can appeal'], ['off', 'Off', 'Everything builds right away']]],
     ['growth', 'Growth', [['0.5', 'Slow'], ['1', 'Normal'], ['2', 'Fast']]],
     ['traffic', 'Traffic', [['sim', 'Simulated', 'Jams slow cars, lengthen commutes and lower satisfaction'], ['cosmetic', 'Cosmetic', 'Cars and lights only, no effect on the city']]],
     ['lv', 'Land value', [['on', 'On'], ['off', 'Off']]],
