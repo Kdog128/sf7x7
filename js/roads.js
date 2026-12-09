@@ -49,6 +49,8 @@ export function nearestOn(p, c, x, z) {
   return best;
 }
 
+// A curved road: quadratic Bezier from a through control point c to b, sampled about every 9 m (6 to 60 points).
+export const bezier = (a, c, b) => { const len = Math.hypot(c.x - a.x, c.z - a.z) + Math.hypot(b.x - c.x, b.z - c.z), n = clamp(Math.ceil(len / 9), 6, 60), out = []; for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t; out.push(u * u * a.x + 2 * u * t * c.x + t * t * b.x, u * u * a.z + 2 * u * t * c.z + t * t * b.z); } return out; };
 export class Roads {
   constructor() {
     this.segs = new Map(); this.nodes = new Map(); this.nextId = 1;

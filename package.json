@@ -10,7 +10,7 @@
     "qa:capture": "node qa/capture.mjs",
     "qa:ui": "node qa/ui-surfaces.mjs",
     "qa:ff": "node qa/fastforward.mjs",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --import ./tests/setup.mjs --test tests/*.test.mjs",
     "qa:smartfill": "node qa/smartfill-audit.mjs"
   },
   "engines": {
