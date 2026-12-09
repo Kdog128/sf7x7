@@ -176,6 +176,7 @@ Times are UTC. Newest entries at the bottom.
   - Kdog128/sf7x7#34 (`93990ce`): contact sheets pair shots by number, so differently named shots aren't dropped. Merged forward into Phases 10 and 11.
 
   The Numeric Safety failure on #35 was for `65957e8`, before the NaN fix (`5797683`). 95 tests pass on the fix branch and 103 on Phase 11.
+- 2026-12-09 07:55 Kdog128/sf7x7#37 (`0a3409c`): loading now reads at most 200 saved applications and stops once held lots would cover more than the map, so a crafted 50,000-entry queue loads in about 0.1 s instead of freezing the tab. Thread resolved. 96 tests pass on that branch.
 ## Phases 12–16: parallel track (agent `proceed-with-request`)
 
 The owner sent the Phase 12–16 brief to a new agent while the builder (`sf7x7-deep-work`) was still on Phase 1, so these phases run as a second stacked track. Each is its own branch and PR.
