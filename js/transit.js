@@ -7,7 +7,7 @@
 import { K, ll, heightAt, HAS_AREAS, areaAt, areaOpen } from './terrain.js';
 import { buildings, stats } from './world.js';
 import { sim } from './sim.js';
-import { city, bpos, markDirty, post } from './city.js';
+import { city, bpos, bx, bz, markDirty, post } from './city.js';
 import { TRANSIT, defaultVehicles, lineStats } from './transit-model.js';
 export { TRANSIT, defaultVehicles };
 
@@ -21,7 +21,7 @@ const MARKET = [[-122.3937, 37.7930], [-122.4180, 37.7790], [-122.4350, 37.7625]
 let marketPts = null;
 const marketDist = (x, z) => {
   if (!marketPts) marketPts = MARKET.map((p) => ll(...p));
-  let best = 1e9; for (let k = 0; k + 1 < marketPts.length; k++) { const [ax, az] = marketPts[k], [bx, bz] = marketPts[k + 1], ex = bx - ax, ez = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1))); best = Math.min(best, Math.hypot(x - ax - ex * t, z - az - ez * t)); }
+  let best = 1e9; for (let k = 0; k + 1 < marketPts.length; k++) { const [ax, az] = marketPts[k], [ex1, ez1] = marketPts[k + 1], ex = ex1 - ax, ez = ez1 - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1))); best = Math.min(best, Math.hypot(x - ax - ex * t, z - az - ez * t)); }
   return best;
 };
 // is this point of a line's route below ground?
@@ -81,8 +81,9 @@ export function makeTransit(game) {
   function undergroundShare(l) { const p = l.path || l.stops; let a = 0, b = 0; for (let k = 2; k < p.length; k += 2) { const d = Math.hypot(p[k] - p[k - 2], p[k + 1] - p[k - 1]); b += d; if (isUnder(l.type, (p[k] + p[k - 2]) / 2, (p[k + 1] + p[k - 1]) / 2)) a += d; } return b ? a / b : 0; }
 
   // ---- growth: busy stations (city.js stamps them as extra transit reach, sim.js lifts the height cap) -------------
-  const near = (x, z) => { let s = 0; for (const [bx, bz, r, v] of busy) { const d = Math.hypot(bx - x, bz - z); if (d < r) s = Math.max(s, v * (1 - d / r)); } return s; };
-  function todBonus(b) { if (!city.policies.transitUpzone || !busy.length) return 0; const [x, z] = bpos(b), s = near(x, z); return s > 0.35 ? 2 : s > 0.03 ? 1 : 0; }
+  // called from sim.js's upgrade loop several times a frame: no allocations
+  const near = (x, z) => { let s = 0; for (let k = 0; k < busy.length; k++) { const q = busy[k], d = Math.hypot(q[0] - x, q[1] - z); if (d < q[2]) s = Math.max(s, q[3] * (1 - d / q[2])); } return s; };
+  function todBonus(b) { if (!city.policies.transitUpzone || !busy.length) return 0; const s = near(bx(b), bz(b)); return s > 0.35 ? 2 : s > 0.03 ? 1 : 0; }
   // the dense zone for a light residential, shop, office or works lot near a busy station; 0 when it keeps its zone
   const upzone = (b) => (b.zone <= 7 && b.zone & 1 && todBonus(b) ? b.zone + 1 : 0);
 
