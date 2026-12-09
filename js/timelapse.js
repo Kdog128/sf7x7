@@ -139,7 +139,7 @@ export async function record(out, player, seconds) {
 const save = (blob, file) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
 export function bindDialog(game) {
   const $ = (id) => document.getElementById(id), out = $('tlCanvas'), name = () => $('cityName').textContent;
-  let seconds = 30, player = null, busy = false, list = [];
+  let seconds = 30, player = null, busy = false, list = [], back = null;
   const status = (t) => { $('tlStatus').textContent = t; };
   function sync() {
     const n = list.length, tl = game.timelapse.tl;
@@ -148,12 +148,14 @@ export function bindDialog(game) {
     $('tlPlay').disabled = $('tlExport').disabled = busy || n < 2; $('tlExport').textContent = canRecord(out) ? 'Export .webm' : 'Save frames';
   }
   function open(on) {
-    if (!on) { if (player) player.stop(); $('tlDialog').hidden = true; $('tlBtn').focus(); return; }
+    if (!on) { if (player) player.stop(); $('tlDialog').hidden = true; if (back && back.offsetParent) back.focus(); return; }
+    back = document.activeElement;
     list = game.timelapse.tl.shots.filter((s) => s.blob); player = makePlayer(out, list, name());
     $('tlDialog').hidden = false; $('tlFrames').hidden = true; status(''); sync(); player.ready().then(() => player.still()); $('tlClose').focus();
   }
   async function run(fn) { busy = true; sync(); try { await fn(); } catch (e) { status(`That didn't work: ${e.message}`); } busy = false; sync(); }
   $('tlBtn').addEventListener('click', () => open(true)); $('tlClose').addEventListener('click', () => open(false));
+  $('tlMenuBtn').addEventListener('click', () => { $('menuClose').click(); open(true); });
   $('tlDialog').addEventListener('keydown', (e) => { if (e.key === 'Escape') open(false); });
   $('tlLen').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !busy) { seconds = +b.dataset.v; sync(); } });
   $('tlPlay').addEventListener('click', () => run(async () => { status('Playing…'); await player.play(seconds); player.still(); status(''); }));

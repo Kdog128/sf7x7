@@ -2,7 +2,7 @@
 
 You're taking over a long-running task on **Kdog128/sf7x7** from another coding agent. This file is meant to be everything you need. Read all of it before you act. Then keep `qa/LOG.md` (timestamped entries for every start, finish, blocker, plan change and judgment call) and **this file** current at the end of every step, and push both, so the next agent can take over from you the same way.
 
-Last updated: 2026-12-09 04:28 UTC, by `sf7x7-deep-work` (Claude): Phase 7 done, starting Phase 8.
+Last updated: 2026-12-09 05:00 UTC, by `sf7x7-deep-work` (Claude): Phase 8 done, starting Phase 9.
 
 ---
 
@@ -11,20 +11,20 @@ Last updated: 2026-12-09 04:28 UTC, by `sf7x7-deep-work` (Claude): Phase 7 done,
 | Phase | Branch | PR | State |
 |---|---|---|---|
 | 0 Baseline audit | `murmur/phase-0-baseline` | https://github.com/Kdog128/sf7x7/pull/15 | **Merged** into `main` (`4e448d2`) by the owner. |
-| 1 Performance | `murmur/phase-1-perf` | https://github.com/Kdog128/sf7x7/pull/18 (base `main`) | Done, PR open. Report: `qa/PERF.md`. |
-| 2 Known bugs | `murmur/phase-2-bugs` | https://github.com/Kdog128/sf7x7/pull/21 (base `murmur/phase-1-perf`) | Done, PR open. Report: `qa/BUGS.md`. |
-| 3 Test suite | `murmur/phase-3-tests` | https://github.com/Kdog128/sf7x7/pull/22 (base `murmur/phase-2-bugs`) | Done, PR open. `npm test` (56 tests, ~1 s), `npm run qa:smoke`. |
-| 4 Untested paths and balance | `murmur/phase-4-coverage-balance` | https://github.com/Kdog128/sf7x7/pull/24 (base `murmur/phase-3-tests`) | Done, PR open. Report: `qa/PHASE4.md`. |
-| 5 Permit queue and NIMBY | `murmur/phase-5-permits` | https://github.com/Kdog128/sf7x7/pull/25 (base `murmur/phase-4-coverage-balance`) | Done, PR open. Notes: `qa/PERMITS.md`. Save v3. |
-| 6 Microclimates | `murmur/phase-6-microclimates` | https://github.com/Kdog128/sf7x7/pull/27 (base `murmur/phase-5-permits`) | Done, PR open. Notes: `qa/MICROCLIMATE.md`. |
-| 7 Claude citizen feed | `murmur/phase-7-ai-feed` | https://github.com/Kdog128/sf7x7/pull/28 (base `murmur/phase-6-microclimates`) | Done, PR open. Notes: `qa/AIFEED.md`. |
-| 8 Timelapse export | `murmur/phase-8-timelapse` | — | **In progress** (see section 5) |
-| 9 Final QA and report | `murmur/phase-9-final-qa` | — | not started |
+| 1 Performance | `murmur/phase-1-perf` | https://github.com/Kdog128/sf7x7/pull/18 (base `main`) | **Merged** into `main` by the owner (2026-12-09 04:34, the whole stack at once). Report: `qa/PERF.md`. |
+| 2 Known bugs | `murmur/phase-2-bugs` | https://github.com/Kdog128/sf7x7/pull/21 (base `murmur/phase-1-perf`) | **Merged** into `main` by the owner (2026-12-09 04:34, the whole stack at once). Report: `qa/BUGS.md`. |
+| 3 Test suite | `murmur/phase-3-tests` | https://github.com/Kdog128/sf7x7/pull/22 (base `murmur/phase-2-bugs`) | **Merged** into `main` by the owner (2026-12-09 04:34, the whole stack at once). `npm test` (56 tests, ~1 s), `npm run qa:smoke`. |
+| 4 Untested paths and balance | `murmur/phase-4-coverage-balance` | https://github.com/Kdog128/sf7x7/pull/24 (base `murmur/phase-3-tests`) | **Merged** into `main` by the owner (2026-12-09 04:34, the whole stack at once). Report: `qa/PHASE4.md`. |
+| 5 Permit queue and NIMBY | `murmur/phase-5-permits` | https://github.com/Kdog128/sf7x7/pull/25 (base `murmur/phase-4-coverage-balance`) | **Merged** into `main` by the owner (2026-12-09 04:34, the whole stack at once). Notes: `qa/PERMITS.md`. Save v3. |
+| 6 Microclimates | `murmur/phase-6-microclimates` | https://github.com/Kdog128/sf7x7/pull/27 (base `murmur/phase-5-permits`) | **Merged** into `main` by the owner (2026-12-09 04:34, the whole stack at once). Notes: `qa/MICROCLIMATE.md`. |
+| 7 Claude citizen feed | `murmur/phase-7-ai-feed` | https://github.com/Kdog128/sf7x7/pull/28 (base `murmur/phase-6-microclimates`) | **Merged** into `main` by the owner (2026-12-09 04:34, the whole stack at once). Notes: `qa/AIFEED.md`. |
+| 8 Timelapse export | `murmur/phase-8-timelapse` | PHASE8PR (base `main`) | Done, PR open. Notes: `qa/TIMELAPSE.md`. |
+| 9 Final QA and report | `murmur/phase-9-final-qa` | — | **In progress** (see section 5) |
 | 10 Visual pass (added by the owner) | `murmur/phase-10-visual` | — | not started |
 | 11 Placement and snapping (added by the owner) | `murmur/phase-11-placement` | — | not started |
 | 12–16 (added by the owner) | `murmur/phase-12-smartfill` … `murmur/phase-16-landmarks` | Kdog128/sf7x7#17 (Phase 12, merged) | **Not this track.** Owned by the parallel agent `proceed-with-request`; its handoff and the verbatim 12–16 brief are the second half of this file. |
 
-**Exact next action:** create `murmur/phase-8-timelapse` (from `origin/main`, then merge `origin/murmur/phase-7-ai-feed` and `origin/main`), then build Phase 8 as in section 5.
+**Exact next action:** create `murmur/phase-9-final-qa` from `origin/main`, merge `origin/murmur/phase-8-timelapse` (and `origin/main` again), then do Phase 9 as in section 5.
 
 ---
 
@@ -301,32 +301,23 @@ Judgment calls already made (keep them unless you have a reason; if you change o
 
 ---
 
-## 5. Current phase: Phase 8 (timelapse export)
+## 5. Current phase: Phase 9 (final QA and report)
 
-Branch `murmur/phase-8-timelapse`: from `origin/main`, then merge `origin/murmur/phase-7-ai-feed` and `origin/main`. PR base: `murmur/phase-7-ai-feed`. The brief is in section 3 (Phase 8). The owner's media rule overrides "committed under `qa/screenshots/phase-8/`": upload the example `.webm` through `qa/upload.mjs` and link it; don't commit it.
+The owner merged Phases 1–7 into `main` at 04:34 (all PRs at once). From Phase 8 on, each phase PR targets `main` unless the previous phase is still open (then stack on it as before). Phase 9's branch `murmur/phase-9-final-qa`: from `origin/main`, merge `origin/murmur/phase-8-timelapse` (open PR) and `origin/main`. Its PR contains **only reports and `progress.md`** (the brief), so commit no code there. Base: `murmur/phase-8-timelapse` while Phase 8 is open, otherwise `main`.
 
-Design (decided, not built yet):
-- **New module `js/timelapse.js`.**
-  - **What a snapshot is:** a small image (for example 480×270 WebP from `canvas.toBlob`), rendered every N game days (default 2, so twice a game year).
-  - **The camera:** a separate locked camera orbiting the city's centre (the built area's bounding box: `W.buildings` positions, or `hoodCenters`). Its distance fits the city; its yaw is a fixed function of the game day, so playback shows a steady orbit as the city grows.
-  - **Rendering:** with `renderer.setRenderTarget` and `readPixels`, or by drawing the main canvas with a temporarily swapped camera. Check that the post-processing in `js/post.js` (tone map and grade) applies, so snapshots look like the game.
-  - **Memory:** keep `{ day, pop, blob }` in memory, capped (for example 240). At the cap, drop every other snapshot (thin evenly) and double N.
-  - **Persistence:** decide whether snapshots persist. Options are none (simplest; a loaded city starts a new timelapse), IndexedDB keyed by city, or the save file (needs v4 and a migration; probably too big).
-- **Timelapse button** (in the HUD or the City panel), opening a small dialog:
-  - length 15 s, 30 s or 60 s
-  - Play: draws the snapshots on a 2D canvas with crossfades, plus a date and population label
-  - a title card with the city name (`#cityName`) and the final population
-  - Export: `canvas.captureStream(30)` + `MediaRecorder` (`video/webm;codecs=vp9`, falling back to vp8) to a `.webm` download
-  - Fallback when `MediaRecorder` or `captureStream` is missing: an image sequence (each frame as a download link in the dialog; no zip library, no new dependencies)
-- **Evidence:**
-  - a starter city fast-forwarded 20 years (`window.advanceDays`) with snapshots on
-  - the export captured headless through Playwright's download event, uploaded
-  - UI screenshots of the dialog (desktop and phone)
-  - before/after pair: the HUD without and with the button
-- **Tests (`tests/timelapse.test.mjs`):** the snapshot schedule, the cap and even thinning, the frame timing for each preset, the title card text. Mock the renderer: the harness has no WebGL.
-- **Owner rules:** labeled before/after pairs only for what changed; performance numbers for the snapshot render cost (the hitch every N days) on Low and High.
-
-Then: update `qa/LOG.md` and this file, open the PR, start Phase 9.
+Steps (the brief is section 3, Phase 9):
+1. **"Final" build:** `main` + the Phase 8 branch, merged locally in a worktree (for example `/home/murmur/wt-final`, detached; don't push it). Serve it on port 3002, and serve the Phase 0 baseline (`4e448d2`, or the `murmur/phase-0-baseline` tip) on 3001. Both servers start **without `ANTHROPIC_API_KEY`** (section 6, Phase 7 facts).
+2. **Capture matrix:** `node qa/capture.mjs --out qa/screenshots/phase-9-final` with the same defaults as Phase 0 (`qa/BASELINE.md` lists the matrix: 4 starter cities × day, night-real, night-neon × angled, top, street × desktop, mobile, plus the UI surfaces from `qa/ui-surfaces.mjs`). Run it with `QA_BASE=http://localhost:3002`. The Phase 0 shots are not in the repo (deleted per the owner's media rule); recapture the baseline from the 3001 server into `qa/screenshots/phase-9-baseline` with the same seed.
+3. **`qa/COMPARE.md`:** baseline vs final side by side for every shot. The owner stopped a 160-file upload before, so don't upload 160 pairs. Build one labelled contact sheet per city and viewport (rows = time × view; left baseline, right final) with ffmpeg: about 8 sheets plus 1–2 for the UI surfaces. Upload those through `qa/upload.mjs`, and link them with a short note per sheet on what changed and why (which phase).
+4. **Perf matrix:** `node qa/perf.mjs --json qa/perf/final.json` against 3002, compared with `qa/perf/before-*.json` (Phase 1); about 25 minutes, split with `--cities` and `--heavy 0`. Then `npm test` and `npm run qa:smoke`, with the counts.
+5. **`qa/FINAL_REPORT.md`:**
+   - each phase in 2–3 lines with its PR link (Phases 0–8 here; 10 and 11 come later, and 12–16 are the parallel track's)
+   - verified vs not verified (real GPU frame rate, live Claude, live Supabase writes beyond Phase 2, …)
+   - merge conflicts and ordering: logged in `qa/LOG.md` and `qa/MERGE_LOG.md`; the stack merged cleanly on 04:34
+   - remaining bugs ranked (from `qa/BUGS.md`, `qa/BASELINE.md`, `qa/PHASE4.md`, and this run)
+   - top 5 ideas from `qa/IDEAS.md`
+6. **`progress.md`:** append a dated section in the style of the existing entries.
+7. Update `qa/LOG.md` and this file, open the PR, then start Phase 10 (brief in section 4, item 5; Phase 11 is item 9).
 
 ## 6. Open problems and findings for later phases
 
@@ -348,6 +339,8 @@ Other notes:
 - `qa/IDEAS.md` has five ideas so far.
 
 Half-finished work: none outside section 5.
+
+Phase 8 facts for later: `js/timelapse.js` (`makeTimelapse`: `day()`, `frame()`, `capture()`, `reset()`, `tl.shots`; `makePlayer`, `record`, `bindDialog`). Snapshots take one extra render every 2 game days, so Phase 10 changes to `render()` or post-processing also change snapshots; check them. `qa/timelapse-shots.mjs` (`--plan grid@0,downtown@6,sprawl@12`) makes a city that keeps growing for 20 years.
 
 Phase 7 facts for later: `js/feedkit.js` (pure, shared by `api/feed.js` and the game), `js/aifeed.js` (`feedDay`, `stepFeed`, `snapshot`, `resetFeed`), `city.js` `parodize`, `post(text, kind, who, src)`. **Local dev servers must run without `ANTHROPIC_API_KEY`** (the VM's key belongs to the agent runtime): `env -u ANTHROPIC_API_KEY PORT=3000 setsid nohup node dev-server.mjs > /home/murmur/scratch/dev3000.log 2>&1 &`. Port 3001 serves the previous phase from the `/home/murmur/wt-p0` worktree (detached at the previous phase's head) for before/after pairs. `CHANGELOG.md` (started by the parallel track) has entries for Phases 7 and 12 only: Phase 9 should add entries for Phases 1–6.
 

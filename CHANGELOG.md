@@ -2,6 +2,12 @@
 
 Player-facing changes, newest first. Each phase ships in its own PR; see `qa/LOG.md` for how the work was done and `qa/HANDOFF.md` for what is open.
 
+## Phase 8: Timelapse
+
+- **The game records your city as it grows.** Every 2 game days, at midday, it takes a small snapshot from a camera that circles the city. The snapshots stay evenly spaced however long you play, capped at 240.
+- **Timelapse button** (the clapperboard in the top bar, or Menu › City › Timelapse): play the growth back in 15, 30 or 60 seconds, with a title card showing the city's name, the years covered and its final population, then **Export .webm**. Browsers that can't record video get the frames as images instead.
+- Snapshots aren't saved with the city: a city you load starts a new timelapse.
+
 ## Phase 7: Citizen feed written by Claude
 
 - **A new setting, off by default:** Menu › More settings › *Citizen feed written by Claude*. Once a game season the city's residents post 5–10 lines about this city: rents in named neighborhoods, the tech boom or bust, what's on, the traffic, permit fights and the fog. The posts arrive one by one over the season and carry an **AI** label in the Feed tab.

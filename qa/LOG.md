@@ -112,6 +112,16 @@ Times are UTC. Newest entries at the bottom.
 - 2026-12-09 04:26 A stale webhook (01:54, base commit e8e4810) asked to merge `main`; every phase branch already contains it and every PR is mergeable, so nothing to do.
 
 - 2026-12-09 04:28 **Correction.** From the end of Phase 2 to Phase 6 I wrote these timestamps from estimates, not the clock, and they ran up to 1.5 hours ahead (Phase 6 was logged at 05:05–05:30 but committed at 03:48–04:05). Every entry from Phase 2 item 3 on now matches the commit times (`git log`). From here on, times come from `date -u`.
+## Phase 8: timelapse export
+
+- 2026-12-09 04:29 `murmur/phase-8-timelapse` from `origin/main`, then merged `origin/murmur/phase-7-ai-feed`. No conflicts.
+- 2026-12-09 04:32 **Design call: snapshots are images, not replayed city state.** The brief asks for "camera-locked snapshots" played back "with a fixed orbit camera". Rebuilding past cities in 3D would mean replaying every building and road; images from a locked camera that orbits as days pass give the same playback for a fraction of the cost. The snapshot is the middle 16:9 of a normal frame, so post-processing applies.
+- 2026-12-09 04:34 The owner merged the whole stack (Kdog128/sf7x7#18 to #28) into `main`. Per the standing instruction, I didn't watch CI or the deploy. Phase 8 now sits directly on `main`, and its PR targets `main`.
+- 2026-12-09 04:36 Committed `js/timelapse.js`, the dialog and `tests/timelapse.test.mjs` (4 tests: schedule, cap and even thinning, playback timing, title card).
+- 2026-12-09 04:40 First 20-year run: Market Street stops growing after 5 years, its zoned land full (known: `qa/BASELINE.md` item 3), so most of the timelapse was a still city. The example now uses a scripted player that zones districts in years 0, 6 and 12. The first try put the third district in the Sunset, 5 km away, and the orbit framed mostly empty, hazy land; it now goes in the Mission. 4,940 to 23,770 residents, 40 snapshots.
+- 2026-12-09 04:50 Fixes from the captures: foggy middays washed snapshots out (a snapshot now waits up to two days for clear weather). On phones the new top-bar button pushed the collapse button off screen (the Phase 2 bug again), so at ≤480 px the button hides and the dialog is reached from Menu › City › Timelapse. The image-sequence links were unreadable (now chips).
+- 2026-12-09 04:55 Snapshot cost on the 20-year city: 766 ms vs a 333 ms frame on Low, 1,165 vs 671 ms on High (SwiftShader), once every 2 game days. Recording transcoded from 60 MB to 7 MB (VP9, every frame kept) and inspected frame by frame (576 distinct frames). Seven pieces of evidence uploaded. Wrote `qa/TIMELAPSE.md`, a CHANGELOG entry and two ideas.
+
 ## Phases 12–16: parallel track (agent `proceed-with-request`)
 
 The owner sent the Phase 12–16 brief to a new agent while the builder (`sf7x7-deep-work`) was still on Phase 1, so these phases run as a second stacked track. Each is its own branch and PR.

@@ -3,15 +3,19 @@
 // Then: the dialog on a phone, the top bar before/after (the new button), the image-sequence fallback when the
 // browser has no MediaRecorder, and the cost of one snapshot on Low and High graphics.
 //   node qa/timelapse-shots.mjs [--before http://localhost:3001] [--after http://localhost:3000] [--out qa/screenshots/phase-8]
-//                               [--city market] [--years 20] [--only record,phone,bar,fallback,cost]
+//                               [--city market] [--years 20] [--plan grid@0,downtown@6,sprawl@12|none]   (sprawl goes to the Mission, next to the rest) [--only record,phone,bar,fallback,cost]
+// The 20-year runs use a scripted player (qa/patterns.mjs) that zones a new district every few years, as a player
+// would; without one a starter city fills its zoned land in a few years and stops growing.
 import { launch, openPage, ready, advance, shot, problems, saveConsole } from './capture.mjs';
+import { applyPattern } from './patterns.mjs';
 import { join } from 'node:path';
 import { mkdirSync, readdirSync, renameSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 
 const o = Object.fromEntries(process.argv.slice(2).reduce((a, v, k, all) => (v.startsWith('--') ? [...a, [v.slice(2), all[k + 1]]] : a), []));
 const out = o.out || 'qa/screenshots/phase-8', B = { before: o.before || 'http://localhost:3001', after: o.after || 'http://localhost:3000' };
-const city = o.city || 'market', years = +(o.years || 20), only = new Set((o.only || 'record,phone,bar,fallback,cost').split(','));
+const city = o.city || 'market', years = +(o.years || 20),
+  plan = o.plan === 'none' ? {} : Object.fromEntries((o.plan || 'grid@0,downtown@6,sprawl@12').split(',').map((p) => p.split('@')).map(([n, y]) => [+y, n])), only = new Set((o.only || 'record,phone,bar,fallback,cost').split(','));
 mkdirSync(join(out, 'frames'), { recursive: true });
 const browser = await launch(), f = (n) => join(out, 'frames', n);
 async function open(base, opts = {}, init = null) {
@@ -20,9 +24,16 @@ async function open(base, opts = {}, init = null) {
   await r.page.evaluate(() => { const g = window.game; g.city.cfg.tips = false; document.getElementById('tip').hidden = true; g.setSpeed(0); g.setWeather('clear'); });
   return r;
 }
-// grow the city: a year (4 game days) at a time, rendering once a year so the recording shows it growing
-const grow = (page, n) => page.evaluate(async (n) => { for (let y = 0; y < n; y++) { window.advanceDays(4); await new Promise((r) => setTimeout(r, 60)); } }, n);
-const dialog = async (page) => { await page.click('#tlBtn'); await page.waitForTimeout(600); };   // the dialog fades in on real time
+// grow the city: a year (4 game days) at a time, rendering once a year so the recording shows it growing; the
+// scripted player zones its next district in the years the plan names
+async function grow(page, n, withPlan = true) {
+  for (let y = 0; y < n; y++) {
+    if (withPlan && plan[y]) await applyPattern(page, plan[y], plan[y] === 'sprawl' ? { at: [-122.418, 37.757] } : {});
+    await page.evaluate(async () => { window.advanceDays(4); await new Promise((r) => setTimeout(r, 60)); });
+  }
+}
+// the top-bar button, or Menu > City > Timelapse on a phone; the dialog fades in on real time
+const dialog = async (page) => { if (await page.isVisible('#tlBtn')) await page.click('#tlBtn'); else { await page.click('#menuBtn'); await page.waitForTimeout(500); await page.click('#tlMenuBtn'); } await page.waitForTimeout(600); };
 const shots = (page) => page.evaluate(() => window.game.timelapse.tl.shots.filter((s) => s.blob).length);
 
 // 1. the recording and the example export
@@ -31,7 +42,7 @@ if (only.has('record')) {
   const { page, context, logs } = await open(B.after, { video: dir });
   await advance(page, 300); await page.waitForTimeout(1500);
   await grow(page, years); await advance(page, 300); await page.waitForTimeout(1500);
-  console.log(JSON.stringify({ snapshots: await shots(page), ...(await page.evaluate(() => ({ every: window.game.timelapse.tl.every, pop: window.game.city.hoodStats.reduce((a, h) => a + h.pop, 0) }))) }));
+  console.log(JSON.stringify(await page.evaluate(() => { const tl = window.game.timelapse.tl; return { snapshots: tl.shots.length, every: tl.every, pops: tl.shots.map((s) => s.pop) }; })));
   await dialog(page); await page.waitForTimeout(1500); await shot(page, join(out, '02-dialog.png'));
   await page.click('#tlLen [data-v="15"]'); await page.click('#tlPlay'); await page.waitForTimeout(7000); await shot(page, join(out, '03-playing.png'));
   await page.waitForFunction(() => !document.getElementById('tlPlay').disabled, null, { timeout: 60000 }); await page.waitForTimeout(800);
@@ -48,7 +59,7 @@ if (only.has('record')) {
 // 2. the dialog on a phone (a short record, enough to show the layout)
 if (only.has('phone')) {
   const { page, context } = await open(B.after, { viewport: 'mobile' });
-  await grow(page, 3); await dialog(page); await page.waitForTimeout(1200); await shot(page, join(out, '04-dialog-phone.png'));
+  await grow(page, 3, false); await dialog(page); await page.waitForTimeout(1200); await shot(page, join(out, '04-dialog-phone.png'));
   await context.close();
 }
 
@@ -62,7 +73,7 @@ if (only.has('bar')) {
 // 4. no MediaRecorder: the dialog offers the frames instead
 if (only.has('fallback')) {
   const { page, context, logs } = await open(B.after, {}, () => { delete window.MediaRecorder; });
-  await grow(page, 3); await dialog(page); await page.click('#tlExport');
+  await grow(page, 3, false); await dialog(page); await page.click('#tlExport');
   await page.waitForFunction(() => !document.getElementById('tlFrames').hidden, null, { timeout: 60000 }); await page.waitForTimeout(800);
   console.log(JSON.stringify({ fallback: await page.evaluate(() => ({ label: document.getElementById('tlExport').textContent, links: document.querySelectorAll('#tlFrames a').length, status: document.getElementById('tlStatus').textContent })) }));
   await shot(page, join(out, '06-fallback-frames.png')); saveConsole(out, logs, 'no MediaRecorder'); await context.close();

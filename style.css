@@ -132,7 +132,11 @@ input[type='range'] { width: 100%; accent-color: var(--accent); height: 24px; }
 .modal-card.wide { width: min(720px, 100%); display: grid; gap: var(--space-3); }
 .tl-canvas { width: 100%; aspect-ratio: 16 / 9; height: auto; border-radius: var(--radius-sm); background: #14120f; display: block; }
 .tl-acts .btn { flex: 1; }
-.tl-frames { display: flex; flex-wrap: wrap; gap: var(--space-1); max-height: 7rem; overflow-y: auto; font-size: var(--text-xs); }
+.tl-frames { display: flex; flex-wrap: wrap; gap: var(--space-1); max-height: 7rem; overflow-y: auto; }
+.tl-frames a { font-size: var(--text-xs); font-variant-numeric: tabular-nums; color: var(--text); text-decoration: none; padding: 2px var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.tl-frames a:hover { background: oklch(1 0 0 / 0.08); }
+/* on a phone the clock row is full, so the Timelapse button lives in the menu (Menu > City) */
+@media (max-width: 480px) { #tlBtn { display: none; } }
 .modal h2 { font-family: var(--font-display); font-size: var(--text-xl); font-weight: 600; }
 .modal section { margin-top: var(--space-5); display: grid; gap: var(--space-3); }
 .modal h3 { font-size: var(--text-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
