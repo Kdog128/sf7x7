@@ -55,7 +55,7 @@ export function makePanels(game, { $, esc, toast, icons, refresh }) {
     return h;
   }
   const dateOf = (p) => `${SEASONS[(p.d - 1) % 4]} ${p.y}`;
-  const feed = () => (city.feed.length ? city.feed.map((p) => `<article class="post k-${p.kind}"><header><b>@${esc(p.who)}${p.kind === 'ai' ? '<em class="tag-ai">AI</em>' : ''}</b><span>${dateOf(p)}</span></header><p>${esc(p.text)}</p></article>`).join('') : '<p class="note">Nobody has posted yet. Give them a city to talk about.</p>');
+  const feed = () => (city.feed.length ? city.feed.map((p) => `<article class="post k-${esc(p.kind)}"><header><b>@${esc(p.who)}${p.kind === 'ai' ? '<em class="tag-ai">AI</em>' : ''}</b><span>${dateOf(p)}</span></header><p>${esc(p.text)}</p></article>`).join('') : '<p class="note">Nobody has posted yet. Give them a city to talk about.</p>');
   function techTab() {
     const act = tech.startups.filter((s) => s.status === 'active' || s.status === 'public'), list = (techAll ? tech.startups.slice().reverse() : act.slice().sort((a, b) => b.val - a.val)).slice(0, 80), ST = { acquired: 'Acquired', closed: 'Closed', public: 'Public' };
     let h = `<h3>Economy</h3>${row('Now', waveLabel())}${row('Heat', (city.heat >= 0 ? '+' : '') + Math.round(city.heat * 100))}${row('Startups', act.length)}${row('IPOs', tech.ipos)}`;
