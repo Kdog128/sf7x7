@@ -59,6 +59,19 @@ Times are UTC. Newest entries at the bottom.
 - 2026-12-09 02:38 Item 5 (phone top bar) done: `16063fe`. At 720 px and below the clock row spans the width, and City and Menu sit beside the ticker. Both are now tappable at 390 px; desktop is unchanged (PSNR 40.3 dB).
 - 2026-12-09 02:45 Wrote `qa/BUGS.md` and uploaded four pairs (`qa/evidence/phase-2.json`). Opened the Phase 2 PR.
 
+
+## Phase 3: test suite
+
+- 2026-12-09 02:52 `murmur/phase-3-tests` from `origin/main`, then merged `origin/murmur/phase-2-bugs` and `origin/main`. No conflicts.
+- 2026-12-09 02:55 All game modules load in Node with a resolve hook for `three` (`tests/setup.mjs` + `tests/three-loader.mjs`). `tests/harness.mjs` wires a headless game like `main.js`. On the Compressed map a game initializes in about 60 ms.
+- 2026-12-09 03:00 Moved zoning out of `makeTools` into `js/zoning.js` so it can be tested (`7c53666`), and moved `bezier` to `roads.js`.
+- 2026-12-09 03:02 **Bug found by tests:** a zoning brush of size 1 painted up to four cells (the whole 2×2 box). Fixed in its own commit (`32a21b7`).
+- 2026-12-09 03:05 Investigating the upgrade test turned up three design facts, not bugs: residential demand falls to zero without jobs; light homes upgrade only when 40% of the land around them is built; a fully zoned mixed district freezes once its leftover frontier cells are all slivers (the Phase 0 "growth stalls" finding, reproduced headless). Upgrades are tested in a mixed 4×3 block district.
+- 2026-12-09 03:08 **Bug found by tests:** a tech boom raised land value by the same +0.099 next to offices and 1.1 km away. Fixed in its own commit (`89ac025`): land value now follows office and tech jobs nearby (blurred about 400 m), `heat × (0.05 + 0.2 × nearness)`.
+- 2026-12-09 03:10 Legacy save fixtures (`tests/fixtures/`, made by `make-fixtures.mjs` in the exact v1 and first-v2 shapes). The real-map bounds haven't changed since v1, so the v1 shape loads; the legacy test boots on the real-scale map.
+- 2026-12-09 03:12 `npm test`: 56 tests, 0.7 s. `qa/smoke.mjs`: all four starter cities pass (street, zone and bulldoze with real input, clean console).
+- 2026-12-09 03:20 Two labeled pairs uploaded (1-cell brush, boom land value). Opened the Phase 3 PR.
+
 ## Phases 12–16: parallel track (agent `proceed-with-request`)
 
 The owner sent the Phase 12–16 brief to a new agent while the builder (`sf7x7-deep-work`) was still on Phase 1, so these phases run as a second stacked track. Each is its own branch and PR.

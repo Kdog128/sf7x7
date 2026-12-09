@@ -2,7 +2,7 @@
 
 You're taking over a long-running task on **Kdog128/sf7x7** from another coding agent. This file is meant to be everything you need. Read all of it before you act. Then keep `qa/LOG.md` (timestamped entries for every start, finish, blocker, plan change and judgment call) and **this file** current at the end of every step, and push both, so the next agent can take over from you the same way.
 
-Last updated: 2026-12-09 02:45 UTC, by `sf7x7-deep-work` (Claude): Phase 2 done, starting Phase 3.
+Last updated: 2026-12-09 03:20 UTC, by `sf7x7-deep-work` (Claude): Phase 3 done, starting Phase 4.
 
 ---
 
@@ -13,8 +13,8 @@ Last updated: 2026-12-09 02:45 UTC, by `sf7x7-deep-work` (Claude): Phase 2 done,
 | 0 Baseline audit | `murmur/phase-0-baseline` | https://github.com/Kdog128/sf7x7/pull/15 | **Merged** into `main` (`4e448d2`) by the owner. |
 | 1 Performance | `murmur/phase-1-perf` | https://github.com/Kdog128/sf7x7/pull/18 (base `main`) | Done, PR open. Report: `qa/PERF.md`. |
 | 2 Known bugs | `murmur/phase-2-bugs` | https://github.com/Kdog128/sf7x7/pull/21 (base `murmur/phase-1-perf`) | Done, PR open. Report: `qa/BUGS.md`. |
-| 3 Test suite | `murmur/phase-3-tests` | — | **In progress** (see section 5) |
-| 4 Untested paths and balance | `murmur/phase-4-coverage-balance` | — | not started |
+| 3 Test suite | `murmur/phase-3-tests` | PR_P3 (base `murmur/phase-2-bugs`) | Done, PR open. `npm test` (56 tests, ~1 s), `npm run qa:smoke`. |
+| 4 Untested paths and balance | `murmur/phase-4-coverage-balance` | — | **In progress** (see section 5) |
 | 5 Permit queue and NIMBY | `murmur/phase-5-permits` | — | not started |
 | 6 Microclimates | `murmur/phase-6-microclimates` | — | not started |
 | 7 Claude citizen feed | `murmur/phase-7-ai-feed` | — | not started |
@@ -24,7 +24,7 @@ Last updated: 2026-12-09 02:45 UTC, by `sf7x7-deep-work` (Claude): Phase 2 done,
 | 11 Placement and snapping (added by the owner) | `murmur/phase-11-placement` | — | not started |
 | 12–16 (added by the owner) | `murmur/phase-12-smartfill` … `murmur/phase-16-landmarks` | Kdog128/sf7x7#17 (Phase 12, merged) | **Not this track.** Owned by the parallel agent `proceed-with-request`; its handoff and the verbatim 12–16 brief are the second half of this file. |
 
-**Exact next action:** create `murmur/phase-3-tests` (from `origin/main`, then merge `origin/murmur/phase-2-bugs` and `origin/main`), then work through section 5 (Phase 3).
+**Exact next action:** create `murmur/phase-4-coverage-balance` (from `origin/main`, then merge `origin/murmur/phase-3-tests` and `origin/main`), then work through section 5 (Phase 4).
 
 ---
 
@@ -301,28 +301,17 @@ Judgment calls already made (keep them unless you have a reason; if you change o
 
 ---
 
-## 5. Current phase: Phase 3 (test suite)
+## 5. Current phase: Phase 4 (untested paths and balance)
 
-Branch `murmur/phase-3-tests`: from `origin/main`, then merge `origin/murmur/phase-2-bugs` and `origin/main`, logging conflicts. Open the PR with **base `murmur/phase-2-bugs`** (or the newest unmerged earlier phase branch).
+Branch `murmur/phase-4-coverage-balance`: from `origin/main`, then merge `origin/murmur/phase-3-tests` and `origin/main`. PR base: `murmur/phase-3-tests` (or the newest unmerged earlier phase branch). Write results to `qa/PHASE4.md`. Per the owner's screenshot rules, the brief's "screenshot every step" becomes: screenshots only where something visible changed (labeled pairs), with logs and numbers for the playthroughs. Keep the step screenshots local and summarize them in `PHASE4.md`.
 
-State of testing now: `package.json` already has `"test": "node --test tests/*.test.mjs"` (added by the parallel Phase 12, with `tests/plan.test.mjs` and `tests/design-api.test.mjs`) plus the original `tests/build-scroll.test.mjs`. 25 tests pass. Game modules import the bare specifier `three`, so Node needs a resolve hook mapping `three` → `vendor/three/three.module.min.js` and `three/addons/` → `vendor/three/` (for example `tests/setup.mjs`, which calls `module.register()` for a small loader, and `node --import ./tests/setup.mjs --test ...`). Keep the existing tests passing.
+1. **1999 era start** (`?era=1999`): check the building styles for the year (`sim.styleFor`, `sim.fc` floors cap), which teams exist in 1999 (`culture.teams`; the gating years are in `progress.md`), and that the dot-com wave runs (`tech.js` `scheduleByYear`). Check the facts.
+2. **Olympics end to end**: bid (`startBid`, culture.js) → vote → hosting (stage 4, the "games" event) → aftermath. Script it with `advanceDays`.
+3. **Hand-drawn cable car and ferry lines** with the Transit tool (real clicks), **remove a line** (the × chip), **undo the removal**.
+4. **Budget balance**: 3 × 20-year runs with `qa/patterns.mjs` patterns `downtown`, `sprawl`, `transit` (fastforward.mjs `--pattern`, `--money budget`). Chart the treasury over time (read the dataviz skill before making charts; render SVG to PNG with Playwright, then upload). Tune upkeep and taxes in `js/city.js` (`dailyEconomy`) so money is tight but fair, rerun, and show the new curves. Old saves must still load (no format change expected). Add or adjust a unit test for the economy.
+5. **Sound**: the audio engine starts on the first input; each action sound fires (`js/audio.js`, `game.audio.cue`). Measure with an `AnalyserNode` as `progress.md` describes.
 
-Plan (one test file per area; no browser needed where possible):
-1. `npm test` covers everything (update the script).
-2. Unit tests:
-   - growth sim (`js/sim.js`): demand, `tierOf` for all 9 tiers, lot fitting (`tryPlace` via `stepSim` on a zoned strip), upgrades
-   - roads (`js/roads.js`, `Roads`): snapping, intersection splitting, automatic bridges over water, curves
-   - zoning: brush, block fill, rectangle and de-zone (`js/tools.js` paint functions may need small exports, or drive them through the world arrays)
-   - traffic (`js/traffic.js`): routing on a hand-built network, capacity by road type, lights vs stop signs, congestion raising travel time
-   - saves (`js/save.js`): v1, v2 and current round trips, junction overrides, turned structure angles, a bad file rejected with a clear error
-   - undo/redo (`js/undo.js`) for roads, zones, bulldoze and fills
-   - tech waves (`js/tech.js`): a boom raises land value near offices, a bust reverses it
-   - Mock the cloud RPC layer where a test touches it. Some modules need a light `game` stub (`ui`, `undo`, `roads`, `life`).
-3. `qa/smoke.mjs`: Playwright boots each starter city, does one road, one zone and one bulldoze with real input, checks the console is empty, and saves screenshots (local; uploads only if something changes visibly).
-4. Fix bugs the tests find, as separate commits.
-5. `tests/README.md`.
-
-Then: update `qa/LOG.md` and this file, open the PR, start Phase 4.
+Then: update `qa/LOG.md` and this file, open the PR, start Phase 5.
 
 ## 6. Open problems and findings for later phases
 
