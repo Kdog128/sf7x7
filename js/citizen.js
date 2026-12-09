@@ -61,7 +61,7 @@ export function makeCitizen(game) {
     for (const b of buildings.values()) { if (!b.sp || !CAT[b.sp]) continue; const c = CAT[b.sp], d = Math.hypot(at(b)[0] - hx, at(b)[1] - hz); if (d < 1800 && (c.fx.venue || c.cat === 'landmark' || (c.rect && c.green) || b.sp === 'plaza')) near.push([rank(c) * 5000 + d, b]); }
     P.favs = near.sort((a, b) => a[0] - b[0]).map(([, b]) => b).filter((b) => { const n = spotName(b); if (seen.has(n)) return false; seen.add(n); return true; }).slice(0, 3).map((b) => b.id);
   }
-  const spotName = (b) => b.vname || (CAT[b.sp].cat === 'landmark' ? CAT[b.sp].name : `the ${CAT[b.sp].name.toLowerCase()} in ${hoodOf(b)}`);
+  const spotName = (b) => (CAT[b.sp].fx.venue && b.vname) || (CAT[b.sp].cat === 'landmark' ? CAT[b.sp].name : `the ${CAT[b.sp].name.toLowerCase()} in ${hoodOf(b)}`);
   function create(home) {
     const r = rng((home.id * 2654435761 + sim.day * 97) >>> 0);
     P = { first: FIRST[Math.floor(r() * FIRST.length)], last: LAST[Math.floor(r() * LAST.length)], age: 22 + Math.floor(r() * 38), since: yearOf(), home: home.id, mood: 0.6, history: [], warn: 0, nightlife: r() < 0.55, seed: Math.floor(r() * 1e9) };
@@ -180,7 +180,7 @@ export function makeCitizen(game) {
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function render(leg) {
     if (!P) { card.hidden = true; return; }
-    const home = B(P.home), work = B(P.work), favs = P.favs.map(B).filter(Boolean).map((b) => b.vname || CAT[b.sp].name);
+    const home = B(P.home), work = B(P.work), favs = P.favs.map(B).filter(Boolean).map(spotName);
     card.innerHTML = `<button class="icon close" data-c="stop" aria-label="Stop following"><i data-lucide="x"></i></button>
       <h2>${esc(P.first)} ${esc(P.last)}</h2><div class="kind"><span class="dot"></span>${Math.floor(P.age)} · ${esc(P.job)} at ${esc(P.employer)}</div>
       <p class="life-now"><b>${hours(game.cycle ? sim.time : game.fixedHour)}</b> ${esc(cap(leg ? leg.label : 'at home'))}</p>

@@ -2,7 +2,7 @@
 
 This file is the takeover prompt for **Phases 12–16** of the 7x7 deep-work task on **Kdog128/sf7x7**. Phases 0–11 belong to the builder agent `sf7x7-deep-work`, whose own `qa/HANDOFF.md` lives on its `murmur/phase-*` branches. When the two tracks meet in a forward merge, keep both: the builder's file first, then this one as its "Phases 12–16" section. Read all of it before you act, then keep `qa/LOG.md`, `CHANGELOG.md` and this file current at the end of every step, and push them.
 
-Last updated: 2026-12-09 01:50 UTC, by `proceed-with-request` (Claude), at the end of Phase 13.
+Last updated: 2026-12-09 02:40 UTC, by `proceed-with-request` (Claude), at the end of Phase 14.
 
 ---
 
@@ -11,19 +11,19 @@ Last updated: 2026-12-09 01:50 UTC, by `proceed-with-request` (Claude), at the e
 | Phase | Branch | Base | PR | State |
 |---|---|---|---|---|
 | 12 Smart-fill 2.0 and AI auto-design | `murmur/phase-12-smartfill` | `main` | https://github.com/Kdog128/sf7x7/pull/17 | **Done**, PR open |
-| 13 Play 7x7 from Claude over MCP | `murmur/phase-13-mcp` | phase 12 | see the PR list (title starts "Phase 13") | **Done**, PR open |
-| 14 Follow a citizen | `murmur/phase-14-citizen` | phase 13 | — | next |
-| 15 BART and transit overhaul | `murmur/phase-15-transit` | phase 14 | — | not started |
+| 13 Play 7x7 from Claude over MCP | `murmur/phase-13-mcp` | phase 12 | https://github.com/Kdog128/sf7x7/pull/19 | **Done**, PR open |
+| 14 Follow a citizen | `murmur/phase-14-citizen` | phase 13 | see the PR list (title starts "Phase 14") | **Done**, PR open |
+| 15 BART and transit overhaul | `murmur/phase-15-transit` | phase 14 | — | next |
 | 16 Bay Area landmarks and the 1915 World's Fair | `murmur/phase-16-landmarks` | phase 15 | — | not started |
 
-**Exact next action:** create `murmur/phase-14-citizen` from `murmur/phase-13-mcp` (merge `origin/main` into it first and log any conflict), then build Phase 14 as described in the brief below.
+**Exact next action:** create `murmur/phase-15-transit` from `murmur/phase-14-citizen` (merge `origin/main` into it first and log any conflict), then build Phase 15 as described in the brief below.
 
 ## 2. Why this track is separate, and the base it uses
 
 The owner sent this brief to a new agent while the builder was still on Phase 1, and no Phase 11 exists yet. "Merged forward from the previous phase and `main`" can't be done literally, so Phase 12 branched from `main` (`78015f4`) and each later phase branches from the one before it, with `main` merged in at the start of each phase. When the builder's phases land on `main`, merge `main` forward through 12 → 16. Files both tracks are likely to touch:
 
 - `js/ui.js`, `js/tools.js`, `js/main.js`, `index.html`, `style.css` (every phase adds UI)
-- `js/save.js` and `js/city.js` (Phase 5 permits and Phase 14/15/16 state both bump the save version; resolve by taking the higher number and chaining migrations)
+- `js/save.js` and `js/city.js` (Phase 14 already bumped the save version to 3 for `city.follow`; the builder's Phase 5 permits will also bump it. Resolve by taking the next free number and keeping both fields)
 - `package.json` (Phase 3 adds `npm test`; Phase 12 already added `"test": "node --test tests/*.test.mjs"`)
 - `qa/LOG.md` (both append; keep both in time order), `CHANGELOG.md` and `qa/HANDOFF.md` (both may create them; concatenate)
 - `api/` (Phase 7 adds `api/feed.js`; Phase 12 replaced `api/detail.js` with `api/design.js`)
@@ -125,6 +125,14 @@ From the builder's original brief (the "same ground rules" the brief refers to) 
 - `js/mcp.js`: Menu › Claude panel and the tools. AI steps are labelled "AI …"; feed posts use kind `ai` (tagged in `panels.js`). `undo.peek()` added.
 - `docs/MCP.md`: how to connect and the example session. Tests: `tests/mcp.test.mjs`. End to end: `qa/mcp-e2e.mjs` (live relay, scripted client).
 - Not verified: a real Claude session; `api/mcp.js` on a Vercel deployment (needs Node 22 for `WebSocket`).
+
+## 6c. Phase 14: what was built (done)
+
+- `js/citizen.js`: the followed person (day plan on the game clock, routes from `life.route` and transit stops, reactions, seasonal life, marker, camera, life card `#lifeCard`). `js/citizen-rules.js`: the pure rules (jobs and pay, commute mode, rent and moving, careers, mood), tested in `tests/citizen.test.mjs`.
+- Entry points: "Follow a resident" in a home's details (`ui.js`), More › Follow someone. `culture.quake` records `culture.lastQuake` (bridges close for two days at magnitude 6.2+). `city.follow` is saved; **save version is now 3**.
+- `game.feedVoice(person, text)` is an empty hook: Phase 7's AI feed can rewrite citizen posts in their voice.
+- Check: `qa/citizen-check.mjs` (12 checks in the real game, all passing).
+- Not verified: a bridge closure on a real cross-bay commute (needs Oakland open and a cross-bay route; the rule is in `planDay` and only the no-transit fallback text was read, not seen in play).
 
 ## 7. Open problems and notes for the next phases
 

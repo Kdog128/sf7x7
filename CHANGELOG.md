@@ -2,6 +2,16 @@
 
 Player-facing changes, newest first. Each phase ships in its own PR; see `qa/LOG.md` for how the work was done and `qa/HANDOFF.md` for what is open.
 
+## Phase 14: Follow a citizen
+
+- **Follow someone:** **Follow a resident** in any home's details, or **More › Follow someone**, picks a person who lives there. Each has a name, age, job and employer, pay, home and rent, workplace, how they commute, favourite spots and a mood.
+- **Their day plays out** on the game clock: asleep, the commute, work, lunch nearby, an evening at a favourite venue, a park or a festival, home. A gold marker and beam show where they are, and the camera follows (untick **Camera follows** to look around). Drives and walks use the same road routing the traffic model uses; transit riders take the real line from stop to stop.
+- **They react:** fog on the commute, a jammed drive (from the traffic model's congestion), a bridge closed for two days after a strong earthquake (they switch to transit or work from home) and festivals (they leave work early).
+- **Their life responds to the city** each season: rent rises in a boom; two seasons above 45% of their pay and they're priced out to the cheapest clearly cheaper neighbourhood (the Sunset, Excelsior or Oakland first), or take roommates if there's nothing cheaper. Their startup going public promotes them with a raise; it closing or being bought costs them the job until they find another.
+- **Life card** with their history over the years, and posts in the feed under their own handle. `game.feedVoice` is the hook for the AI feed (Phase 7) to rewrite them in their voice.
+- **Cheap:** only the followed person is simulated in detail. Everyone else stays statistical, and the day plan is computed once per game day.
+- **Save version 3** stores the followed person. Version 1 and 2 files load as before, with nobody followed.
+
 ## Phase 13: Play 7x7 from Claude over MCP
 
 - **Menu › Claude** shows a pairing code and the server address to give Claude (or any MCP client). Claude can always look; it builds only after you tick **Allow AI building**.
