@@ -148,3 +148,15 @@ test('saved ids stay unique, and a map-sized rectangle (a golf course) survives 
   assert.equal(permits.queue.find((a) => a.id === 10).i, g.i + 10, 'id 10 is the second application, renumbered');
   assert.equal(permits.queue.find((a) => a.id === 7).i, g.i, 'and 7 stays with the first');
 });
+
+test('a save with a huge queue loads quickly: at most 200 applications, and held lots no bigger than the map', () => {
+  const game = makeGame(); city.cfg.permits = true; sim.rand = () => 0.99;
+  const lot = towerLot(); for (let k = 0; k < lot.d; k++) for (let i = 0; i < lot.w; i++) W.zone[(lot.j + k) * W.GX + lot.i + i] = 6;
+  sim.permit(lot, 5, 12345, null); const d = JSON.parse(JSON.stringify(serialize(game))), g = d.permits.queue[0];
+  d.permits.queue = Array.from({ length: 50000 }, (_, k) => ({ ...g, i: 0, j: 0, w: W.GX, d: W.GZ, id: k + 1 }));
+  let t0 = Date.now(); deserialize(game, d); assert.ok(Date.now() - t0 < 3000, `full-map flood loads in ${Date.now() - t0} ms`);
+  assert.equal(permits.queue.length, 1, 'one full-map lot fills the map; the rest are ignored');
+  d.permits.queue = Array.from({ length: 50000 }, (_, k) => ({ ...g, i: (k * 7) % (W.GX - 4), j: g.j, id: k + 1 }));
+  t0 = Date.now(); deserialize(game, d); assert.ok(Date.now() - t0 < 3000);
+  assert.equal(permits.queue.length, 200);
+});

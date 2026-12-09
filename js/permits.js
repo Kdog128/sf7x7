@@ -203,6 +203,7 @@ export function resetPermits() { for (const a of permits.queue) if (!a.upgrade) 
 export const serializePermits = () => ({ queue: permits.queue, nextId: permits.nextId, capital: permits.capital, cool: permits.cool });
 // A saved application rebuilt from known fields only, each typed and bounded: a save file or a shared cloud city is
 // untrusted, and these values reach the Permits tab's HTML and the lot loops (hold, footCells). Null when unusable.
+const MAX_QUEUE = 200;
 const int = (v, lo, hi, dflt = lo) => (Number.isInteger(v) && v >= lo && v <= hi ? v : dflt);
 const fin = (v, lo, hi, dflt = lo) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt);
 function cleanApp(a) {
@@ -225,7 +226,10 @@ function cleanApp(a) {
 export function loadPermits(d) {
   resetPermits(); if (!d || !Array.isArray(d.queue)) return;
   permits.nextId = d.nextId | 0 || 1; permits.capital = +d.capital || 0; permits.cool = d.cool && typeof d.cool === 'object' ? d.cool : {};
-  const apps = d.queue.map(cleanApp).filter(Boolean), seen = new Set();
+  // bounded work: real queues hold a few dozen applications, and held lots never overlap, so their area together fits
+  // the map once; a save beyond either limit is crafted, and the rest of its queue is ignored
+  const apps = [], seen = new Set(); let area = 0;
+  for (const raw of d.queue.slice(0, MAX_QUEUE)) { const a = cleanApp(raw); if (!a) continue; if (!a.upgrade && (area += a.w * a.d) > GX * GZ) break; apps.push(a); }
   // ids must be unique (fast-track and withdraw find an application by id): keep the first holder of each saved id,
   // then number the rest after the highest one in use
   for (const a of apps) { if (a.id && seen.has(a.id)) a.id = 0; if (a.id) seen.add(a.id); }
