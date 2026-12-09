@@ -1,0 +1,15 @@
+# Changelog
+
+Player-facing changes, newest first. Each phase ships in its own PR; see `qa/LOG.md` for how the work was done and `qa/HANDOFF.md` for what is open.
+
+## Phase 12: Smart-fill 2.0 and AI auto-design
+
+- **Design mode in Build › Smart-fill.** Describe a place ("cozy plaza with a café feel", "Dolores Park on a Saturday"), drag over an area, and get a designed space instead of scattered props: zones (plaza, lawn, garden, grove, café, playground, market, lookout), paths from every street entrance, a focal point (fountain, bandstand or kiosk), seating that faces the focal point or the view, rows of trees along the edges and lamps along the paths.
+- **Preview before it's built.** A design arrives as a preview with its cost and anything that was left out (and why). Accept it, Re-roll for a different design, or change Density and Style to re-lay the same plan. Accepting charges for it once and makes it one undo step. Esc cancels, Enter accepts.
+- **The agent plans, the game places.** With `ANTHROPIC_API_KEY` set, Claude returns a layout plan in a fixed JSON schema (`api/design.js`, structured outputs). The game checks every placement: inside the area, no overlaps, reachable from a street, nothing on the cells next to the road except street trees, lamps and planters, and flat enough ground for fountains, kiosks, bandstands and playgrounds.
+- **Built-in planner.** Without a key, after the per-session cap (12 Claude designs) or with `?designmock=1`, a rule-based planner reads the prompt and the site and produces the same kind of plan, so Smart-fill works everywhere. The old item scatter stays as the Scatter tab.
+- **Neighborhood styles.** Mission palms and murals, Marina lawns, North Beach café tables, Chinatown lanterns, Sunset lawns, downtown paving and palms. Picked from the neighborhood, or set in the preview.
+- **Big requests.** "a waterfront park from the Ferry Building to Pier 39" designs the waterfront between two named places in segments, as one preview. "Dolores Park on a Saturday" with the Design button designs the street block the place is in.
+- **New decor**, also placeable by hand in Parks and decor: paving, lawn and path tiles (drag a rectangle), palm tree, café table, café kiosk, bandstand, playground, mural wall, lantern post. Ground tiles follow the terrain, so lawns on slopes stay smooth.
+- **Fixes:** the old Smart-fill placed nothing for prompts that only matched "plaza" and then said the area had no empty land. `api/detail.js` was CommonJS in an ES-module package, so it could not have loaded on Vercel; it is replaced by `api/design.js`.
+- **Cost guardrails** in `api/design.js`: per address (30 an hour), per game session (20) and per instance per day (`DESIGN_DAILY_CAP`, default 300), a cache per area and prompt, and `DESIGN_MOCK=1` for previews and tests without a key.

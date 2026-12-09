@@ -1,8 +1,9 @@
-// Local and v0 preview server. The game is plain static files, so this only serves them.
+// Local and v0 preview server. Serves the static files, and runs api/<name>.js the way Vercel would for /api/<name>.
 // Usage: npm run dev   (PORT defaults to 3000)
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const ROOT = resolve('.');
 const PORT = Number(process.env.PORT) || 3000;
@@ -17,6 +18,8 @@ const TYPES = {
 createServer(async (req, res) => {
   try {
     let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    const api = path.match(/^\/api\/([a-z-]+)$/);
+    if (api) { const f = join(ROOT, 'api', `${api[1]}.js`); if (await stat(f).catch(() => null)) return (await import(pathToFileURL(f))).default(req, res); res.writeHead(404).end('Not found'); return; }
     if (path.endsWith('/')) path += 'index.html';
     const file = normalize(join(ROOT, path));
     if (!file.startsWith(ROOT)) { res.writeHead(403).end('Forbidden'); return; }
