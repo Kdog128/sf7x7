@@ -178,6 +178,7 @@ Times are UTC. Newest entries at the bottom.
   The Numeric Safety failure on #35 was for `65957e8`, before the NaN fix (`5797683`). 95 tests pass on the fix branch and 103 on Phase 11.
 - 2026-12-09 07:55 Kdog128/sf7x7#37 (`0a3409c`): loading now reads at most 200 saved applications and stops once held lots would cover more than the map, so a crafted 50,000-entry queue loads in about 0.1 s instead of freezing the tab. Thread resolved. 96 tests pass on that branch.
 - 2026-12-09 08:05 Kdog128/sf7x7#37 (`1ed483c`): the 200-application load limit is now enforced when applications are filed (growth stops 20 short; a landmark on a full queue is refused before charging), so a real save never loses one. Older saves keep paid landmark applications first. Turned lots whose box hangs over the map edge now survive a reload. 98 tests, smoke ok, both threads resolved.
+- 2026-12-09 08:15 Kdog128/sf7x7#37 (`4b2338b`): the queue cap blocked by-right homes (By-right housing policy) when the queue was nearly full; it now applies only to growth that would wait for review. 98 tests pass. Thread resolved.
 ## Phases 12–16: parallel track (agent `proceed-with-request`)
 
 The owner sent the Phase 12–16 brief to a new agent while the builder (`sf7x7-deep-work`) was still on Phase 1, so these phases run as a second stacked track. Each is its own branch and PR.
