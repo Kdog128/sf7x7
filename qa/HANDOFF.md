@@ -20,7 +20,7 @@ Last updated: 2026-12-09 06:25 UTC, by `sf7x7-deep-work` (Claude): Phase 10 done
 | 7 Claude citizen feed | `murmur/phase-7-ai-feed` | https://github.com/Kdog128/sf7x7/pull/28 (base `murmur/phase-6-microclimates`) | **Merged** into `main` by the owner (2026-12-09 04:34, the whole stack at once). Notes: `qa/AIFEED.md`. |
 | 8 Timelapse export | `murmur/phase-8-timelapse` | https://github.com/Kdog128/sf7x7/pull/33 (base `main`) | Done, PR open. Notes: `qa/TIMELAPSE.md`. |
 | 9 Final QA and report | `murmur/phase-9-final-qa` | https://github.com/Kdog128/sf7x7/pull/34 (base `murmur/phase-8-timelapse`) | Done, PR open. `qa/FINAL_REPORT.md`, `qa/COMPARE.md`. |
-| 10 Visual pass (added by the owner) | `murmur/phase-10-visual` | PHASE10PR (base `murmur/phase-9-final-qa`) | Done, PR open. Notes: `qa/VISUAL.md`. |
+| 10 Visual pass (added by the owner) | `murmur/phase-10-visual` | https://github.com/Kdog128/sf7x7/pull/35 (base `murmur/phase-9-final-qa`) | Done, PR open. Notes: `qa/VISUAL.md`. |
 | 11 Placement and snapping (added by the owner) | `murmur/phase-11-placement` | — | **In progress** (see section 5) |
 | 12–16 (added by the owner) | `murmur/phase-12-smartfill` … `murmur/phase-16-landmarks` | Kdog128/sf7x7#17 (Phase 12, merged) | **Not this track.** Owned by the parallel agent `proceed-with-request`; its handoff and the verbatim 12–16 brief are the second half of this file. |
 
