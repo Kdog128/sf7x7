@@ -120,10 +120,17 @@ const game = {
     const P = { low: [1, false, 'low'], medium: [1.25, true, 'medium'], high: [1.75, true, 'high'], ultra: [2, true, 'ultra'], auto: [2, true, 'high'] }[name] || [2, true, 'high'];
     maxPR = Math.min(dpr, P[0]); pixelRatio = maxPR; game.setShadows(P[1]); game.life.setQuality(P[2]); game.fx = name !== 'low' && !NOFX; slow = 0; resize();
   },
-  setCam(mode, snap = false) { game.camMode = mode; const r = rig; if (mode === 'top') r.set(r.gTarget.x, r.gTarget.z, r.gDist, r.gYaw, 1.553, snap); else if (mode === 'street') { // stand on the nearest street and look along it
+  setCam(mode, snap = false) { game.camMode = mode; const r = rig; if (mode === 'top') r.set(r.gTarget.x, r.gTarget.z, r.gDist, r.gYaw, 1.553, snap); else if (mode === 'street') {
+      // stand just behind where the nearest street meets another, a little over the crowns, and look along it: mid-block
+      // at 8 m the camera stood among the street trees and lamp heads (Phase 0 audit item 4); junctions have neither
       const n = roads.nearestSeg(r.gTarget.x, r.gTarget.z, 500); let x = r.gTarget.x, z = r.gTarget.z, yaw = r.gYaw;
-      if (n) { const p = n.seg.pts, c = n.seg.cum; let k = 1; while (k < c.length - 1 && c[k] < n.s) k++; const t = (n.s - c[k - 1]) / Math.max(c[k] - c[k - 1], 0.01), dx = p[k * 2] - p[k * 2 - 2], dz = p[k * 2 + 1] - p[k * 2 - 1]; x = p[k * 2 - 2] + dx * t; z = p[k * 2 - 1] + dz * t; yaw = Math.atan2(dx, dz); }
-      r.set(x, z, 55, yaw, 0.14, snap);
+      if (n) {
+        const p = n.seg.pts, L = p.length, D = 55 * Math.cos(0.2), back = 12;
+        const ends = [[p[0], p[1], p[2], p[3]], [p[L - 2], p[L - 1], p[L - 4], p[L - 3]]].map(([ex, ez, ix, iz]) => ({ ex, ez, ux: ix - ex, uz: iz - ez, j: roads.degree(ex, ez) >= 3, d: Math.hypot(ex - r.gTarget.x, ez - r.gTarget.z) }));
+        const e = ends.sort((a, b) => b.j - a.j || a.d - b.d)[0], ul = Math.hypot(e.ux, e.uz) || 1;
+        x = e.ex + (e.ux / ul) * (D - back); z = e.ez + (e.uz / ul) * (D - back); yaw = Math.atan2(-e.ux, -e.uz);   // the camera stands just behind the junction
+      }
+      r.set(x, z, 55, yaw, 0.2, snap);   // eye about 11 m up, just over the street trees' crowns
     } else r.set(r.gTarget.x, r.gTarget.z, Math.max(r.gDist, 400), r.gYaw, 0.66, snap); },
 };
 game.undo = makeUndo(roads);
