@@ -114,3 +114,20 @@ test('saves keep the queue and its held lots; old saves load with reviews off', 
   assert.equal(permits.queue.length, 0); assert.equal(city.cfg.permits, false, 'a v2 save has reviews off');
   void context;
 });
+
+test('a crafted save cannot inject markup into the Permits tab or hang the load', () => {
+  const game = makeGame(); city.cfg.permits = true; sim.rand = () => 0.99;
+  const lot = towerLot(); for (let k = 0; k < lot.d; k++) for (let i = 0; i < lot.w; i++) W.zone[(lot.j + k) * W.GX + lot.i + i] = 6;
+  sim.permit(lot, 5, 12345, null); const d = JSON.parse(JSON.stringify(serialize(game))), good = d.permits.queue[0];
+  d.permits.queue = [
+    { ...good, left: '<img src=x onerror=alert(1)>', id: '1" onmouseover="alert(1)', hood: 'x'.repeat(500), appeal: '<b>', hearing: '<i>', odds: 'NaN', turn: { yaw: 0, cx: 0, cz: 0, mw: 1e12, md: 1e12 } },
+    { ...good, i: good.i + 20, w: 1e12, d: 1e12 },                 // would loop 1e24 times in hold()
+    { ...good, i: 1.5 }, { ...good, kind: 'build', key: '__proto__' }, { ...good, kind: 'evil' }, null, 'x',
+  ];
+  const t0 = Date.now(); deserialize(game, d); assert.ok(Date.now() - t0 < 2000, 'loads quickly');
+  assert.equal(permits.queue.length, 1, 'only the well-formed application stays');
+  const a = permits.queue[0];
+  assert.equal(a.left, 0); assert.ok(Number.isInteger(a.id) && a.id >= 1); assert.equal(a.hood.length, 60);
+  assert.equal(a.appeal, undefined); assert.equal(a.hearing, 0); assert.equal(a.odds, 0); assert.ok(a.turn.mw <= 64 && a.turn.md <= 64);
+  assert.ok(permits.nextId > a.id, 'new filings get fresh ids');
+});
