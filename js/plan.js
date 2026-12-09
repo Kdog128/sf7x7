@@ -26,6 +26,7 @@ export const PLAN_SCHEMA = obj({
   focal: obj({ kind: str(FOCALS), x: int, y: int }),
   seating: obj({ faces: str(FACES), amount: str(AMOUNTS) }),
   edgeTrees: obj({ sides: { type: 'array', items: str(SIDES) }, spacing: int }),
+  trees: str(AMOUNTS),
   lampSpacing: int,
   style: str(STYLES),
   density: { type: 'number' },
@@ -51,7 +52,7 @@ export function validatePlan(raw, site) {
   const num = (v, lo, hi, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? clamp(n, lo, hi) : d; };
   const pick = (v, list, d) => { if (list.includes(v)) return v; if (v != null) fixes.push(`unknown value ${String(v).slice(0, 20)}`); return d; };
   const pt = (p) => (Array.isArray(p) && p.length === 2 ? [num(p[0], 0, W - 1, 0), num(p[1], 0, H - 1, 0)] : null);
-  const zones = (Array.isArray(o.zones) ? o.zones : []).slice(0, 12).filter((z) => z && typeof z === 'object').map((z) => {
+  const zones = (Array.isArray(o.zones) ? o.zones : []).slice(0, 24).filter((z) => z && typeof z === 'object').map((z) => {
     const x = num(z.x, 0, W - 1, 0), y = num(z.y, 0, H - 1, 0);
     return { kind: pick(z.kind, ZONE_KINDS, 'lawn'), x, y, w: num(z.w, 1, W - x, 1), h: num(z.h, 1, H - y, 1) };
   });
@@ -62,6 +63,7 @@ export function validatePlan(raw, site) {
     focal: { kind: pick(f.kind, FOCALS, 'none'), x: num(f.x, 0, W - 1, W >> 1), y: num(f.y, 0, H - 1, H >> 1) },
     seating: { faces: pick(s.faces, FACES, 'path'), amount: pick(s.amount, AMOUNTS, 'some') },
     edgeTrees: { sides: [...new Set((Array.isArray(e.sides) ? e.sides : []).filter((q) => SIDES.includes(q)))], spacing: num(e.spacing, 2, 6, 3) },
+    trees: pick(o.trees, AMOUNTS, 'some'),
     lampSpacing: o.lampSpacing === 0 ? 0 : num(o.lampSpacing, 3, 10, 5),
     style: pick(o.style, STYLES, 'auto'), density: clamp(Number(o.density) || 0.55, 0.1, 1),
   };
@@ -116,7 +118,16 @@ export function localPlan(prompt, site, { seed = 1 } = {}) {
   const I = readPrompt(prompt), S = surveySite(site), r = rng(seed * 7919 + 17), [x0, y0, x1, y1] = S.box, bw = x1 - x0 + 1, bh = y1 - y0 + 1;
   const style = I.style || site.style || 'auto', zones = [], paths = [];
   const roadSides = SIDES.filter((_, f) => S.roads[f] > 1), quietSide = [0, 1, 2, 3].sort((a, b) => S.roads[a] - S.roads[b] || r() - 0.5)[0];
-  const strip = (f, depth, kind) => { const d = Math.max(1, Math.min(depth, f & 1 ? bw - 1 : bh - 1)); return f === 0 ? { kind, x: x0, y: y0, w: bw, h: d } : f === 2 ? { kind, x: x0, y: y1 - d + 1, w: bw, h: d } : f === 1 ? { kind, x: x1 - d + 1, y: y0, w: d, h: bh } : { kind, x: x0, y: y0, w: d, h: bh }; };
+  // the open cells within `depth` of the area's edge on side f, as a few rectangles that follow a slanted street
+  const strip = (f, depth, kind) => {
+    const runs = [], deep = f & 1 ? bw : bh, [t0, t1] = f & 1 ? [y0, y1] : [x0, x1]; let run = null;
+    for (let t = t0; t <= t1; t++) {
+      let e = -1; for (let k = 0; k < deep && e < 0; k++) { const x = f & 1 ? (f === 1 ? x1 - k : x0 + k) : t, y = f & 1 ? t : f === 2 ? y1 - k : y0 + k; if (site.cell[y * site.w + x] === FREE) e = k; }
+      if (e < 0) { run = null; continue; }
+      if (run && Math.abs(run.e0 - e) <= 1 && t - run.a < 6) { run.b = t; run.e0 = Math.min(run.e0, e); run.e1 = Math.max(run.e1, e); } else runs.push((run = { a: t, b: t, e0: e, e1: e }));
+    }
+    return runs.map(({ a, b, e0, e1 }) => { const d = Math.min(deep - e0, depth + e1 - e0); return f === 0 ? { kind, x: a, y: y0 + e0, w: b - a + 1, h: d } : f === 2 ? { kind, x: a, y: y1 - e0 - d + 1, w: b - a + 1, h: d } : f === 1 ? { kind, x: x1 - e0 - d + 1, y: a, w: d, h: b - a + 1 } : { kind, x: x0 + e0, y: a, w: d, h: b - a + 1 }; });
+  };
   let focal = { kind: 'none', x: S.centre[0] - 1, y: S.centre[1] - 1 }, faces = 'path', amount = I.busy ? 'many' : I.quiet ? 'few' : 'some', spacing = I.grove ? 2 : 3, lamps = I.lit ? 4 : 6;
   let concept, sides = roadSides.length ? roadSides : SIDES.slice();
   const small = S.n < 40 || (I.small && S.n < 90);
@@ -132,19 +143,21 @@ export function localPlan(prompt, site, { seed = 1 } = {}) {
   } else if (I.lookout && S.rise > 6) {
     concept = lookout();
   } else if (I.water && site.water) {
-    const f = sideOf(site.water), along = f & 1 ? bh : bw, mid = Math.round(along / 2);
+    const f = sideOf(site.water), along = f & 1 ? bh : bw;
     concept = 'A promenade along the water with seats facing the bay, lamps and a planted edge on the landward side.';
-    zones.push(strip(f, 3, 'lookout'), strip((f + 2) & 3, 2, 'grove'), { kind: 'lawn', x: x0, y: y0, w: bw, h: bh });
-    const e = f === 0 ? y0 + 1 : f === 2 ? y1 - 1 : f === 1 ? x1 - 1 : x0 + 1;
-    paths.push(f & 1 ? { from: [e, y0], to: [e, y1] } : { from: [x0, e], to: [x1, e] });
-    if (I.cafe && along > 12) focal = { kind: 'kiosk', x: f & 1 ? e - 3 : x0 + mid, y: f & 1 ? y0 + mid : e - 3 };
+    zones.push(...strip(f, 3, 'lookout'), ...strip((f + 2) & 3, 2, 'grove'), { kind: 'lawn', x: x0, y: y0, w: bw, h: bh });
+    // the promenade runs between the two ends of the water's edge
+    const [wx, wy] = DIRS[f], edge = [];
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const a = x + wx * 2, b = y + wy * 2; if (site.cell[y * site.w + x] === FREE && (a < 0 || b < 0 || a >= site.w || b >= site.h || site.cell[b * site.w + a] !== FREE)) edge.push([x - wx, y - wy]); }
+    if (edge.length > 1) { edge.sort((p, q) => (f & 1 ? p[1] - q[1] : p[0] - q[0])); paths.push({ from: edge[0], to: edge[edge.length - 1] }); }
+    const m = edge[edge.length >> 1]; if (I.cafe && along > 12 && m) focal = { kind: 'kiosk', x: m[0] - wx * 3, y: m[1] - wy * 3 };
     faces = 'view'; amount = I.quiet ? 'some' : 'many'; lamps = 4; sides = [SIDES[(f + 2) & 3]];
   } else if (I.lookout || (I.view && !I.park && !I.plaza && S.rise > 4)) {
     concept = lookout();
   } else if (I.plaza || I.cafe || I.market) {
     const front = [0, 1, 2, 3].sort((a, b) => S.roads[b] - S.roads[a] || r() - 0.5)[0];
     concept = I.cafe ? 'A paved plaza around a fountain, café tables and a kiosk along the busy street edge, trees framing it.' : 'A paved square around a fountain, framed by trees, seats facing the middle.';
-    if (I.cafe || KIT[style]?.cafe) zones.push(strip(front, 3, 'cafe'));
+    if (I.cafe || KIT[style]?.cafe) zones.push(...strip(front, 3, 'cafe'));
     if (I.market) zones.push({ kind: 'market', x: x0 + Math.round(bw / 4), y: y0 + Math.round(bh / 3), w: Math.max(3, Math.round(bw / 2)), h: Math.max(3, Math.round(bh / 3)) });
     zones.push({ kind: 'plaza', x: x0, y: y0, w: bw, h: bh });
     focal = { kind: I.noFountain ? 'none' : I.music ? 'stage' : 'fountain', x: S.centre[0] - 1, y: S.centre[1] - 1 }; faces = 'focal'; lamps = I.lit ? 3 : 4;
@@ -152,7 +165,7 @@ export function localPlan(prompt, site, { seed = 1 } = {}) {
     concept = `A neighborhood park: open lawn${I.play ? ', a playground by the entrance' : ''}${I.grove || bw * bh > 200 ? ', a grove on the quiet side' : ''} and paths from every street.`;
     if (I.play) { const cx = r() < 0.5 ? x0 + 1 : Math.max(x0, x1 - 4), cy = r() < 0.5 ? y0 + 1 : Math.max(y0, y1 - 4); zones.push({ kind: 'play', x: cx, y: cy, w: 4, h: 4 }); }
     if (I.garden) zones.push({ kind: 'garden', x: S.centre[0] - 2, y: S.centre[1] + 2, w: 4, h: 3 });
-    if (I.grove || bw * bh > 200) zones.push(strip(quietSide, Math.round((quietSide & 1 ? bw : bh) * 0.28), 'grove'));
+    if (I.grove || bw * bh > 200) zones.push(...strip(quietSide, Math.round((quietSide & 1 ? bw : bh) * 0.28), 'grove'));
     zones.push({ kind: 'lawn', x: x0, y: y0, w: bw, h: bh });
     if (I.music) focal = { kind: 'stage', x: S.centre[0] - 1, y: S.centre[1] - 1 };
     else if (!I.noFountain && (I.fountain || (S.n > 120 && !I.quiet))) focal = { kind: 'fountain', x: S.centre[0] - 1, y: S.centre[1] - 1 };
@@ -161,7 +174,7 @@ export function localPlan(prompt, site, { seed = 1 } = {}) {
   if (I.view && faces !== 'view' && site.view && !(I.plaza || I.cafe)) faces = 'view';
   return {
     concept, zones, paths, focal, seating: { faces, amount: I.noBench ? 'none' : amount },
-    edgeTrees: { sides: I.noTree ? [] : sides, spacing }, lampSpacing: I.noLamp ? 0 : lamps, style, density: I.busy ? 0.75 : I.quiet ? 0.4 : 0.55,
+    edgeTrees: { sides: I.noTree ? [] : sides, spacing }, trees: I.noTree ? 'none' : I.grove ? 'many' : I.plaza || I.cafe ? 'few' : 'some', lampSpacing: I.noLamp ? 0 : lamps, style, density: I.busy ? 0.75 : I.quiet ? 0.4 : 0.55,
   };
 }
 
@@ -204,15 +217,20 @@ export function layout(plan, site, { density = 0.55, seed = 1, style = null, max
   const zoneKind = (x, y) => (inside(x, y) && zoneOf[id(x, y)] >= 0 ? plan.zones[zoneOf[id(x, y)]].kind : null);
   const pathKey = (x, y) => (PAVED.has(zoneKind(x, y)) ? 'paving' : 'path');
 
-  // 2. entrances: the middle of each run of open cells along a street, and every 12 cells on long runs
-  const entrances = [], seen = new Uint8Array(N);
+  // 2. entrances: open cells along a street, grouped into frontages by the side the street lies on (judged from the
+  // 8 cells around, so the staircase of a slanted street stays one frontage), one entrance per 12 cells of frontage
+  const side = new Int8Array(N).fill(-1), entrances = [];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    if (seen[id(x, y)] || !open(x, y)) continue;
-    const f = DIRS.findIndex(([dx, dy]) => isRoad(x + dx, y + dy)); if (f < 0) continue;
-    const [ax, ay] = DIRS[(f + 1) & 3], run = [];
-    for (let a = x, b = y; open(a, b) && isRoad(a + DIRS[f][0], b + DIRS[f][1]) && !seen[id(a, b)]; a += ax, b += ay) { seen[id(a, b)] = 1; run.push([a, b]); }
-    if (run.length < 3) continue;
-    const step = 12, n = Math.max(1, Math.round(run.length / step)); for (let k = 0; k < n; k++) entrances.push(run[Math.floor(((k + 0.5) * run.length) / n)]);
+    if (!open(x, y) || !kerb(x, y)) continue; let vx = 0, vy = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && isRoad(x + dx, y + dy)) { const l = Math.hypot(dx, dy); vx += dx / l; vy += dy / l; }
+    side[id(x, y)] = faceTo(vx, vy);
+  }
+  for (let o = 0; o < N; o++) {
+    if (side[o] < 0) continue; const f = side[o], run = [o], ax = f & 1 ? 0 : 1; side[o] = -1;
+    for (let k = 0; k < run.length; k++) { const x = run[k] % W, y = (run[k] - x) / W; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const a = x + dx, b = y + dy; if (inside(a, b) && side[id(a, b)] === f) { side[id(a, b)] = -1; run.push(id(a, b)); } } }
+    if (run.length < 2) continue;
+    run.sort((p, q) => (ax ? p % W - q % W : p - q)); const n = Math.max(1, Math.round(run.length / 12));
+    for (let k = 0; k < n; k++) { const e = run[Math.floor(((k + 0.5) * run.length) / n)]; entrances.push([e % W, Math.floor(e / W)]); }
   }
   entrances.splice(8);
   // 3. focal point, nearest fitting spot to the planned one, ringed with paving
@@ -232,8 +250,8 @@ export function layout(plan, site, { density = 0.55, seed = 1, style = null, max
   // 4. paths: planned routes, then one from every entrance into the network
   const net = new Set(focal ? focal.ring.map(([x, y]) => id(x, y)) : []), pathCells = [];
   const lay = (o) => { if (!net.has(o)) { net.add(o); const x = o % W, y = (o - x) / W; if (!used[o]) { put(pathKey(x, y), x, y, 1, 1, 2, 1); pathCells.push([x, y]); } } };
-  const route = (from, goal) => { // cheapest walk over open land, turns and slopes cost extra; goal(o) says where it may end
-    const best = new Float32Array(N * 4).fill(1e9), prev = new Int32Array(N * 4).fill(-1), heap = [];
+  const route = (from, goal) => { // cheapest walk over open land: paved zones are cheaper, turns, slopes and the kerb cost extra; goal(o) says where it may end
+    const best = new Float64Array(N * 4).fill(1e9), prev = new Int32Array(N * 4).fill(-1), heap = [];
     const push = (s, c) => { heap.push([c, s]); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
     const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, rr = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (rr < heap.length && heap[rr][0] < heap[m][0]) m = rr; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
     const o0 = id(from[0], from[1]); for (let f = 0; f < 4; f++) { best[o0 * 4 + f] = 0; push(o0 * 4 + f, 0); }
@@ -244,7 +262,7 @@ export function layout(plan, site, { density = 0.55, seed = 1, style = null, max
       for (let g = 0; g < 4; g++) {
         const a = x + DIRS[g][0], b = y + DIRS[g][1]; if (!inside(a, b)) continue; const p = id(a, b), onNet = net.has(p);
         if (!onNet && !open(a, b) && !goal(p)) continue;
-        const nc = c + (onNet ? 0.3 : 1) + (g !== f ? 0.6 : 0) + Math.abs(ht[p] - ht[o]) * 0.4 + (kerb(a, b) ? 2 : 0), ns = p * 4 + g;
+        const nc = c + (onNet ? 0.3 : PAVED.has(zoneKind(a, b)) ? 0.5 : 1) + (g !== f ? 0.35 : 0) + Math.abs(ht[p] - ht[o]) * 0.4 + (kerb(a, b) ? 2 : 0), ns = p * 4 + g;
         if (nc < best[ns]) { best[ns] = nc; prev[ns] = s; push(ns, nc); }
       }
     }
@@ -258,18 +276,21 @@ export function layout(plan, site, { density = 0.55, seed = 1, style = null, max
     if (!net.size) { lay(o); continue; }
     const ro = route(e, (p) => net.has(p)); if (ro) ro.forEach(lay); else lay(o);
   }
-  // 5. big zone pieces: a playground, kiosks that open onto the space
-  const centreOf = (z) => [z.x + z.w / 2 - 0.5, z.y + z.h / 2 - 0.5], target = focal ? [focal.x, focal.y] : null;
+  // 5. big zone pieces: a playground per play zone; kiosks along café and market zones, opening onto the space
+  const target = focal ? [focal.x, focal.y] : S.centre;
   plan.zones.forEach((z) => {
-    const [cx, cy] = centreOf(z);
-    if (z.kind === 'play') { let done = false; for (let rad = 0; rad < 4 && !done; rad++) for (let dy = -rad; dy <= rad && !done; dy++) for (let dx = -rad; dx <= rad && !done; dx++) done = put('play', Math.round(cx - 1) + dx, Math.round(cy - 1) + dy, 3, 3, 2); if (!done) skip('playground: no flat 3x3 spot'); }
-    if (z.kind === 'cafe' || z.kind === 'market') {
-      const look = target || [W / 2, H / 2], n = z.kind === 'cafe' ? 1 : Math.max(1, Math.floor(Math.max(z.w, z.h) / 4));
-      for (let k = 0, placed = 0; k < 40 && placed < n; k++) { const x = z.x + Math.floor(r() * Math.max(1, z.w - 1)), y = z.y + Math.floor(r() * Math.max(1, z.h - 1)); if (put('kiosk', x, y, 2, 2, faceTo(look[0] - x - 0.5, look[1] - y - 0.5))) placed++; }
-    }
+    if (z.kind !== 'play') return; const cx = Math.round(z.x + z.w / 2 - 1.5), cy = Math.round(z.y + z.h / 2 - 1.5); let done = false;
+    for (let rad = 0; rad < 4 && !done; rad++) for (let dy = -rad; dy <= rad && !done; dy++) for (let dx = -rad; dx <= rad && !done; dx++) done = put('play', cx + dx, cy + dy, 3, 3, 2);
+    if (!done) skip('playground: no flat 3x3 spot');
   });
+  for (const kind of ['cafe', 'market']) {
+    const spots = []; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (zoneKind(x, y) === kind && zoneKind(x + 1, y + 1) === kind) spots.push([Math.hypot(x + 0.5 - target[0], y + 0.5 - target[1]) + r() * 2, x, y]);
+    if (!spots.length) continue;
+    let n = Math.max(1, Math.round(spots.length / (kind === 'cafe' ? 30 : 8))); spots.sort((a, b) => a[0] - b[0]);
+    for (const [, x, y] of spots) { if (n <= 0) break; if (put('kiosk', x, y, 2, 2, faceTo(target[0] - x - 0.5, target[1] - y - 0.5))) n--; }
+  }
   // 6. rows of trees along the chosen sides
-  const kitTree = (k) => (kit.alt && k % 3 === 2 ? kit.alt : kit.tree), nearEntrance = (x, y) => entrances.some((e) => Math.abs(e[0] - x) + Math.abs(e[1] - y) <= 1);
+  const kitTree = (k) => (kit.alt && k % 3 === 2 ? kit.alt : kit.tree), shade = kit.alt || kit.tree, nearEntrance = (x, y) => entrances.some((e) => Math.abs(e[0] - x) + Math.abs(e[1] - y) <= 1);
   plan.edgeTrees.sides.forEach((sd) => {
     const f = SIDES.indexOf(sd), along = f & 1 ? H : W, off = Math.floor(r() * plan.edgeTrees.spacing);
     for (let t = 0, k = 0; t < along; t++) {
@@ -304,15 +325,16 @@ export function layout(plan, site, { density = 0.55, seed = 1, style = null, max
   }
   if (seats > 0 && want) skip(`benches: ${benches.length} of ${benches.length + seats} fit`);
   // 9. what each zone grows: café tables, groves, gardens, scattered shade, murals in the Mission
+  const shadeK = { none: 0, few: 0.5, some: 1, many: 1.6 }[plan.trees];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     if (!open(x, y)) continue; const zk = zoneKind(x, y), u = r(), nearPath = pathNb(x, y) >= 0;
     if (zk === 'cafe' && !kerb(x, y) && (x + y) % 2 === 0 && u < 0.45 + 0.45 * density) put('cafe', x, y);
     else if (zk === 'plaza' && kit.cafe && !kerb(x, y) && nearPath && u < 0.12 * density) put('cafe', x, y);
     else if (zk === 'plaza' && (x * 7 + y * 3) % 11 === 0 && u < density) put('planter', x, y);
-    else if (zk === 'grove' && !nearPath && u < 0.3 + 0.45 * density) put(kitTree(x + y), x, y);
+    else if (zk === 'grove' && !nearPath && u < (0.3 + 0.45 * density) * Math.min(1.3, shadeK)) put(shade, x, y);
     else if (zk === 'garden' && (x * 7 + y * 3) % 3 === 0 && u < 0.4 + 0.4 * density) put('planter', x, y);
-    else if (zk === 'lawn' && !nearPath && u < 0.03 + 0.09 * density) put(kitTree(x * 3 + y), x, y);
-    else if (!zk && u < 0.04 + 0.12 * density) put(kitTree(x + y * 5), x, y);
+    else if (zk === 'lawn' && !nearPath && u < (0.03 + 0.09 * density) * shadeK) put(shade, x, y);
+    else if (!zk && u < (0.04 + 0.12 * density) * shadeK) put(shade, x, y);
   }
   if (kit.mural) for (let y = 0, n = 0; y < H && n < Math.max(1, Math.round(S.n / 160)); y++) for (let x = 0; x < W; x++) {
     if (!open(x, y)) continue; const f = DIRS.findIndex(([dx, dy]) => inside(x + dx, y + dy) && cell[id(x + dx, y + dy)] === BUILT);

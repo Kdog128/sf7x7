@@ -21,11 +21,12 @@ Plan fields:
 - focal: what the space centres on: fountain (2x2 cells), stage (a 3x3 bandstand), kiosk (2x2), or none. x, y is its top-left cell, on open and fairly flat land.
 - seating: what benches face, focal (the fountain or stage), view (open water or downhill), path or street, and how many: none, few, some or many.
 - edgeTrees: the sides (n, e, s, w) that get a row of trees, and the spacing in cells (2 to 6).
+- trees: how much shade is scattered through lawns and groves: none, few, some or many.
 - lampSpacing: cells between lamps along paths (3 to 10), or 0 for no lamps.
 - style: mission (palms, murals), marina (lawns), northbeach (café tables, paving), chinatown (lanterns), sunset (hardy trees, lawns), downtown (paving, palms), or auto for the neighbourhood the game reports.
 - density: 0.1 sparse to 1 packed. The player's density slider has the final say, so treat it as a suggestion.
 
-Design like a good urban designer: paths connect the entrances and lead somewhere; seating faces activity or a view; the cells next to roads stay clear except for street trees and lamps; quiet requests get fewer, smaller things and busy ones more seating and open lawn; follow the neighbourhood's character; and respect anything the player rules out ("no benches" means seating amount none).`;
+Design like a good urban designer: paths connect the entrances and lead somewhere; seating faces activity or a view; the cells next to roads stay clear except for street trees and lamps; quiet requests get fewer, smaller things and busy ones more seating and open lawn; follow the neighbourhood's character; and respect anything the player rules out ("no benches" means seating amount none, "no trees" means no edge rows and trees none).`;
 
 export function userMessage(prompt, s, variant, segment) {
   return [

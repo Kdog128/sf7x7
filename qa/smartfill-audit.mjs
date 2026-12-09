@@ -81,6 +81,7 @@ export async function runCase(browser, c, { out, mode, n, logs }) {
     await page.click('#designBar [data-d="accept"]');
   }
   await advance(page, 1200);
+  await page.evaluate(() => window.game.tools.setTool('inspect'));   // hides the options bar for the result shot
   await frame(page, c);
   files.push(await shot(page, join(out, `${String(n).padStart(2, '0')}-${c.k}-${mode}.png`)));
   const items = await tally(page, c.rect), canUndo = await page.evaluate(() => window.game.undo.canUndo());

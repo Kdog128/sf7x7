@@ -36,16 +36,14 @@ export function makeDesigner(game) {
       if (!inGrid(i, j)) { cell[k] = OUT; continue; }
       const cx = MAP.minX + (i + 0.5) * CELL, cz = MAP.minZ + (j + 0.5) * CELL, inner = i >= i0 && i <= i1 && j >= j0 && j <= j1 && (!mask || mask(cx, cz));
       ht[k] = Math.max(heightAt(cx, cz), 0);
-      cell[k] = road[o] ? ROAD : bid[o] ? BUILT : ht[k] < 0.5 ? WATER : !inner || lockedAt(cx, cz) ? OUT : land[o] ? FREE : STEEP;
+      const dry = Math.min(heightAt(cx - 4, cz - 4), heightAt(cx + 4, cz - 4), heightAt(cx - 4, cz + 4), heightAt(cx + 4, cz + 4)) > 0.6;   // the whole cell, not just its centre
+      cell[k] = road[o] ? ROAD : bid[o] ? BUILT : ht[k] < 0.5 ? WATER : !inner || lockedAt(cx, cz) ? OUT : land[o] && dry ? FREE : STEEP;
     }
     const cx = MAP.minX + ((i0 + i1 + 1) / 2) * CELL, cz = MAP.minZ + ((j0 + j1 + 1) / 2) * CELL, half = (Math.hypot(i1 - i0, j1 - j0) / 2) * CELL, name = hoodName(hoodAt(cx, cz));
     // open water within about 120 m of the area, else the clearly lower side as the view
-    let water = null, view = null, low = 1e9; const h0 = heightAt(cx, cz);
-    for (let a = 0; a < 16; a++) {
-      const dx = Math.cos((a / 16) * Math.PI * 2), dz = Math.sin((a / 16) * Math.PI * 2);
-      for (let d = half * 0.5; d < half + 120 && !water; d += 16) if (heightAt(cx + dx * d, cz + dz * d) < 0.3) water = [dx, dz];
-      const hh = heightAt(cx + dx * (half + 200 * K), cz + dz * (half + 200 * K)); if (hh < low) { low = hh; view = [dx, dz]; }
-    }
+    let water = null, view = null, low = 1e9; const h0 = heightAt(cx, cz), dirs = Array.from({ length: 16 }, (_, a) => [Math.cos((a / 8) * Math.PI), Math.sin((a / 8) * Math.PI)]);
+    for (let d = 8; d < half + 120 && !water; d += 8) for (const [dx, dz] of dirs) if (heightAt(cx + dx * d, cz + dz * d) < 0.3) { water = [dx, dz]; break; }
+    for (const [dx, dz] of dirs) { const hh = heightAt(cx + dx * (half + 200 * K), cz + dz * (half + 200 * K)); if (hh < low) { low = hh; view = [dx, dz]; } }
     if (!water && h0 - low < 8) view = null;
     return { w, h, cell, ht, i0: i0 - 1, j0: j0 - 1, style: HOOD_STYLE[name] || 'auto', name, water, view: water || view };
   }
@@ -78,7 +76,8 @@ export function makeDesigner(game) {
   // ---- preview: placed for free, taken back or kept as one undo step --------------------------------
   function lay() {
     P.placed = []; P.zones = new Map(); P.skipped = {}; P.box = [1e9, 1e9, -1e9, -1e9];
-    P.sites.forEach((site, k) => {
+    P.sites.forEach((site0, k) => {
+      const cell = site0.cell.map((c, q) => (c === FREE && bid[(site0.j0 + Math.floor(q / site0.w)) * GX + site0.i0 + (q % site0.w)] ? BUILT : c)), site = { ...site0, cell };   // earlier segments' items are in the way now
       const L = layout(P.plans[k].plan, site, { density: P.density, seed: P.seed + k, style: P.style === 'auto' ? null : P.style });
       for (const [r, n] of Object.entries(L.skipped)) P.skipped[r] = (P.skipped[r] || 0) + n;
       for (const it of L.items) {
@@ -176,9 +175,10 @@ export function makeDesigner(game) {
 
   return {
     get pending() { return !!P && !P.busy; }, fromDrag, fromWords, accept, cancel,
-    // gold outline of the area being designed, drawn by the tools' hover pass
-    outline(u) { if (!P || !P.sites.length) return false; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const s of P.sites) { x0 = Math.min(x0, MAP.minX + (s.i0 + 1) * CELL); z0 = Math.min(z0, MAP.minZ + (s.j0 + 1) * CELL); x1 = Math.max(x1, MAP.minX + (s.i0 + s.w - 1) * CELL); z1 = Math.max(z1, MAP.minZ + (s.j0 + s.h - 1) * CELL); } u.uPrevCol.value.set('#dcb466'); u.uRect.value.set(x0, z0, x1, z1); u.uRectOn.value = 1; return true; },
+    // gold tint over the area being designed (single areas; a long stretch would tint half the map)
+    outline(u) { if (!P || P.sites.length !== 1) return false; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const s of P.sites) { x0 = Math.min(x0, MAP.minX + (s.i0 + 1) * CELL); z0 = Math.min(z0, MAP.minZ + (s.j0 + 1) * CELL); x1 = Math.max(x1, MAP.minX + (s.i0 + s.w - 1) * CELL); z1 = Math.max(z1, MAP.minZ + (s.j0 + s.h - 1) * CELL); } u.uPrevCol.value.set('#dcb466'); u.uRect.value.set(x0, z0, x1, z1); u.uRectOn.value = 1; return true; },
     status: () => (P ? { busy: !!P.busy, items: P.placed.length, cost: Math.round(P.cost), sources: P.plans.map((p) => p.source), segments: P.sites.length, skipped: P.skipped } : null),
     usage: () => ({ calls, cap: CAP, offline, capped, mock }),
+    siteAt: (i0, j0, i1, j1) => encodeSite(siteOf(i0, j0, i1, j1)),   // the area as the model sees it (tests, MCP)
   };
 }
