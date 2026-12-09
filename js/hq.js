@@ -1,4 +1,4 @@
-// High and Ultra graphics extras: ambient occlusion (js/post.js ao()), softer, larger sun shadows, an environment map
+// High and Ultra graphics extras: ambient occlusion (js/post.js ao()), softer (wider PCF), larger sun shadows, an environment map
 // of the sky for the building glass, the facade detail in js/buildings.js (the HQ define: wall materials, window
 // frames and depth, weathering, a shade per building) and the near detail geometry (js/detail.js). Low and Medium
 // never build any of it, so they look and cost what they did before.
@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 
 export function makeHQ({ renderer, scene, sky, buildings }) {
-  const buildingMat = buildings.mat;
+  const buildingMat = buildings.mat, radius0 = sky.sun.shadow.radius;
   let on = false, post = null, pmrem = null, envRT = null, envScene = null, envMat = null, acc = 0;
   const seen = { zen: new THREE.Color(-1, 0, 0), hor: new THREE.Color() };
   // the sky as a small gradient sphere: zenith, horizon and ground, from the live sky colours
@@ -35,7 +35,7 @@ export function makeHQ({ renderer, scene, sky, buildings }) {
     set(v) {
       if (v === on) return; on = v;
       if (post) post.ao(on);
-      renderer.shadowMap.type = on ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; renderer.shadowMap.needsUpdate = true;
+      sky.sun.shadow.radius = on ? 3 : radius0;   // PCF with a wider filter (r183 has no separate soft PCF type)
       buildingMat.defines = on ? { HQ: '' } : {}; buildingMat.envMapIntensity = 0.55;
       if (on) buildEnv(); else { buildingMat.envMap = null; if (envRT) { envRT.dispose(); envRT = null; } }
       buildings.setDetail(on); recompile();
