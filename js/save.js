@@ -1,5 +1,6 @@
 // Save / load. Quick slots live in memory for this tab; cloud saves and files are the durable paths.
-// Versions: 1 the first format; 2 adds the city, tech and culture state; 3 adds city.follow (the followed citizen).
+// Versions: 1 the first format; 2 adds the city, tech and culture state; 3 adds city.follow (the followed citizen);
+// 4 adds culture.expo (the World's Fair).
 // Older files load as they are: what they lack starts empty (loadCity only copies keys that are present).
 import { MAP, MAPMODE, terra, setEdits, areas } from './terrain.js';
 import { GX, GZ, CELL, zone, buildings, stats, refreshOverlay, addBuilding, updateLand, state as W } from './world.js';
@@ -25,7 +26,7 @@ export function serialize(game) {
   }
   const r = game.rig, t = []; for (const [o, h] of terra.edits) t.push(o, Math.round(h * 100) / 100);
   return {
-    app: '7x7', v: 3, map: MAPMODE, savedAt: new Date().toISOString(), grid: [GX, GZ], day: sim.day, time: +sim.time.toFixed(3), growth: sim.growth, speed: game.speed, year0: sim.year0,
+    app: '7x7', v: 4, map: MAPMODE, savedAt: new Date().toISOString(), grid: [GX, GZ], day: sim.day, time: +sim.time.toFixed(3), growth: sim.growth, speed: game.speed, year0: sim.year0,
     pop: stats.pop, cam: [Math.round(r.gTarget.x), Math.round(r.gTarget.z), Math.round(r.gDist), +r.gYaw.toFixed(3), +r.gPitch.toFixed(3)],
     areas: { open: [...areas.open], all: areas.all }, roads: game.roads.serialize(), zones: rle, buildings: b, nextId: W.nextId, terra: t, city: serializeCity(), tech: serializeTech(), culture: serializeCulture(),
   };

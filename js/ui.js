@@ -1,6 +1,6 @@
 // DOM heads-up display: stats, demand bars, clock, toolbar, tool options, info panel, menu and the start screen.
 import { ZONES, TIERS, stats, tierOf, buildings, removeBuilding, CELL } from './world.js';
-import { MAPMODE } from './terrain.js';
+import { MAPMODE, HAS_AREAS, areas } from './terrain.js';
 import { sim, yearOf } from './sim.js';
 import { ROAD_TYPES } from './roads.js';
 import { ext } from './buildings.js';
@@ -12,7 +12,7 @@ import { culture, artistById, FAME, fameTier, ROOM, roomTier, venueRank, LEAGUES
 import { LINE_TYPES } from './life.js';
 import { unlocked, unlockNote } from './transit.js';
 const LINE_COLORS = ['#c2572f', '#3f7fb8', '#3f9c8c', '#b8862c', '#8a5fc8', '#b84a6a', '#5f9c4a', '#2f8fc8', '#a8443a'];
-import { costOf, ERAS, turnStructure } from './place.js';
+import { costOf, ERAS, turnStructure, lockWhy } from './place.js';
 import { PRESETS, PRESET_KEYS, EXAMPLES } from './presets.js';
 import { cloud, syncCode, setSyncCode, isPersisted } from './cloud.js';
 import { makePanels } from './panels.js';
@@ -42,7 +42,7 @@ export function makeUI(game) {
   const buildStrip = (key, label, content, classes = '') => `<div class="build-strip"><div class="build-scroll ${classes}" data-build-scroll="${key}" role="group" aria-label="${label}">${content}</div><span class="scroll-fade scroll-fade-left" aria-hidden="true" hidden></span><span class="scroll-fade scroll-fade-right" aria-hidden="true" hidden></span></div>`;
   let clearBuildScroll = [];
   function renderOptions(force) {
-    const t = T(), key = [t.tool, t.roadType, t.roadMode, t.clip ? t.clip.segs.length : 0, t.zoneId, t.zoneMode, t.snapGrid, t.snapAngle, t.buildCat, t.buildKey, t.lineType, t.lineDraft ? t.lineDraft.length : 0, city.lines.length, t.lineSel, t.lineEdit, t.extendId, city.lines.map((l) => `${l.color}${l.vehicles}`).join(), t.terraMode, t.lockMode, t.circuitMode, t.circuitDraft ? t.circuitDraft.length : 0, !!culture.f1.pts, t.hoodId, city.cfg.parody, olyUnlocked(), t.fillMode, JSON.stringify(t.fill.items)].join('|');
+    const t = T(), key = [t.tool, t.roadType, t.roadMode, t.clip ? t.clip.segs.length : 0, t.zoneId, t.zoneMode, t.snapGrid, t.snapAngle, t.buildCat, t.buildKey, t.lineType, t.lineDraft ? t.lineDraft.length : 0, city.lines.length, t.lineSel, t.lineEdit, t.extendId, city.lines.map((l) => `${l.color}${l.vehicles}`).join(), t.terraMode, t.lockMode, t.circuitMode, t.circuitDraft ? t.circuitDraft.length : 0, !!culture.f1.pts, t.hoodId, city.cfg.parody, olyUnlocked(), culture.expo.stage, areas.sig, t.fillMode, JSON.stringify(t.fill.items)].join('|');
     if (key === optKey && !force) return; optKey = key;
     const el = $('options'); let h = '';
     const sameTab = el.dataset.buildTab === t.buildCat && t.tool === 'build';
@@ -76,8 +76,8 @@ export function makeUI(game) {
           ? `<div class="grp"><input type="text" id="fillPrompt" placeholder="Describe it: cozy plaza with a café feel" value="${esc(t.fill.prompt)}" aria-label="Describe the place you want" /><button class="btn sm" data-act="design" title="Design a named place or stretch without dragging">Design</button></div>${dens}<span class="hint">Drag over an area, or name a stretch: from the Ferry Building to Pier 39.</span>`
           : `<div class="grp">${[['tree', 'Trees'], ['bench', 'Benches'], ['lamp', 'Lamps'], ['planter', 'Planters'], ['fountain', 'Fountains'], ['plaza', 'Plazas']].map(([k, l]) => `<label class="check"><input type="checkbox" data-fill="${k}" ${t.fill.items[k] ? 'checked' : ''}/> ${l}</label>`).join('')}</div>${dens}<span class="hint">Then drag over an area.</span>`;
       } else {
-        const list = CATALOG.filter((c) => c.cat === t.buildCat && !c.hidden);
-        h += buildStrip('items', 'Build items', `${list.map((c) => chip('buildKey', c.k, t.buildKey === c.k, nm(c.name), money(costOf(c.k, 1, 1)) + (c.per ? '/cell' : ''), c.needs === 'olympics' && !olyUnlocked(), c.needs ? 'Win the Olympic bid to unlock' : '')).join('')}${t.buildCat === 'sport' ? chip('buildKey', 'circuit', t.buildKey === 'circuit', 'Street circuit') : ''}`, 'grp items');
+        const list = CATALOG.filter((c) => c.cat === t.buildCat && !c.hidden && !(c.area && !HAS_AREAS));   // nearby-city landmarks only on the regional map
+        h += buildStrip('items', 'Build items', `${list.map((c) => chip('buildKey', c.k, t.buildKey === c.k, nm(c.name), money(costOf(c.k, 1, 1)) + (c.per ? '/cell' : ''), !!lockWhy(c), lockWhy(c))).join('')}${t.buildCat === 'sport' ? chip('buildKey', 'circuit', t.buildKey === 'circuit', 'Street circuit') : ''}`, 'grp items');
         const c = CAT[t.buildKey];
         if (t.buildKey === 'circuit') h += `<div class="grp">${seg('circuitMode', t.circuitMode, [['prebuilt', 'Prebuilt', 'Click to drop a ready-made loop'], ['draw', 'Draw', 'Click each corner, then press Enter']])}${t.circuitDraft ? '<button class="btn sm" data-act="finish">Close the loop</button>' : ''}${culture.f1.pts ? '<button class="btn sm" data-act="race">Race now</button><button class="btn sm ghost" data-act="nocircuit">Remove</button>' : ''}</div>`;
         else if (c && c.rect) h += '<span class="hint">Drag a rectangle.</span>';

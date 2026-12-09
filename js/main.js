@@ -15,6 +15,8 @@ import { hex2lin, smoothstep } from './util.js';
 import './structures.js';
 import './blocks.js';
 import './decor.js';
+import { makeSummit } from './bayarea.js';
+import { makeExpo } from './expo.js';
 import { city, initCity, resetCity2, stepCity, recompute, dailyEconomy, markDirty, heatTex, heatScale, paintOverlay, priceIndex, post, transitFx } from './city.js';
 import { tech, initTech, resetTech, techDay, pulse } from './tech.js';
 import { culture, initCulture, resetCulture, cultureDay, stepCulture, stepTips, onAdded as cultureAdded, onRemoved as cultureRemoved } from './culture.js';
@@ -65,7 +67,7 @@ const game = {
   setShadows(on) { if (renderer.shadowMap.enabled === on) return; renderer.shadowMap.enabled = on; sky.sun.castShadow = on; scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); },
   modalOpen: () => game.mode === 'title' || game.ui.menuOpen(),
   // nearby cities: keys = the open ones, all = everything open. Re-reads which land can be built on.
-  setAreas(keys, all) { if (!HAS_AREAS) return; const was = areas.sig; areas.open = new Set(['sf', ...(keys || [])]); areas.all = !!all; areas.sig = AREAS.map((a, i) => (areaOpen(i) ? 1 : 0)).join(''); if (was === areas.sig) return; city.cfg.areas = all ? 'open' : 'grow'; terrain.uniforms.uLock.value = AREAS.map((a, i) => (areaOpen(i) ? 0 : 1)); refreshAreas(); },
+  setAreas(keys, all) { if (!HAS_AREAS) return; const was = areas.sig; areas.open = new Set(['sf', ...(keys || [])]); areas.all = !!all; areas.sig = AREAS.map((a, i) => (areaOpen(i) ? 1 : 0)).join(''); if (was === areas.sig) return; city.cfg.areas = all ? 'open' : 'grow'; terrain.uniforms.uLock.value = AREAS.map((a, i) => (areaOpen(i) ? 0 : 1)); refreshAreas(); if (game.summit) game.summit.refresh(); },
   openAllAreas() { game.setAreas([...areas.open], true); game.ui.toast('Every nearby city is open for building', 'gold'); game.ui.refresh(true); markDirty(); },
   checkAreas() { // once a day: open the next city when enough people live here
     if (!HAS_AREAS || areas.all || game.readOnly) return;
@@ -143,13 +145,14 @@ W.hooks.added = (b) => { game.life.onAdded(b); cultureAdded(b); markDirty(); };
 W.hooks.removed = (b) => { cultureRemoved(b); markDirty(); };
 sim.onDay = () => {
   let len = 0; for (const s of roads.segs.values()) len += s.len;
-  game.transit.simulate(); recompute(); dailyEconomy(len); techDay(); cultureDay(); pulse(); game.checkAreas(); game.citizen.season();
+  game.transit.simulate(); recompute(); dailyEconomy(len); techDay(); cultureDay(); game.expo.day(); pulse(); game.checkAreas(); game.citizen.season();
   if (city.cfg.money === 'budget' && city.treasury < 0 && sim.day % 2 === 0) game.ui.toast('The treasury is in the red', 'warn');
 };
 game.ui = makeUI(game);
 game.designer = makeDesigner(game);
 game.mcp = makeMcp(game);
 game.citizen = makeCitizen(game);
+game.expo = makeExpo(game); game.summit = makeSummit(game);
 
 // ---- demo district: a downtown grid on the real north-east corner of the city -------------------
 

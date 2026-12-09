@@ -97,6 +97,7 @@ export function makePanels(game, { $, esc, toast, icons, refresh }) {
     else if (o.stage === 1) h += `<p class="note">Bid filed. The vote is in ${SEASONS[(o.day - 1) % 4].toLowerCase()} ${sim.year0 + Math.floor((o.day - 1) / 4)}.</p>`;
     else if (o.stage === 2) h += `<p class="note">The Games open in summer ${sim.year0 + Math.floor((o.day - 1) / 4)}. ${[...buildings.values()].some((b) => b.sp === 'olympic') ? 'The Olympic park is ready.' : 'Build the Olympic park under Build, Sports before then.'}</p>`;
     else h += '<p class="note">San Francisco has hosted the Games.</p>';
+    h += game.expo.panel(esc, ro);
     if (!ro) h += `<h3>Disasters</h3><p class="note">Only when you ask for them.</p><div class="row"><button class="btn sm" data-a="firetool">Start a fire</button><button class="btn sm danger" data-a="quake">Earthquake, magnitude ${game.tools.state.quakeMag.toFixed(1)}</button></div>${slider('mag', 'Magnitude', game.tools.state.quakeMag, 5, 8.2, 0.1, game.tools.state.quakeMag.toFixed(1))}`;
     return h;
   }
@@ -148,6 +149,7 @@ export function makePanels(game, { $, esc, toast, icons, refresh }) {
     else if (a === 'race') { if (raceNow()) { fly(culture.f1.pts[0], culture.f1.pts[1], 1200); toast('Race weekend starts now'); } }
     else if (a === 'circuit') { T.buildCat = 'sport'; T.buildKey = 'circuit'; game.tools.setTool('build'); toggle(false); return; }
     else if (a === 'bid') startBid();
+    else if (a === 'expo-bid') game.expo.bid();
     else if (a === 'firetool') { game.tools.setTool('disaster'); toggle(false); return; }
     else if (a === 'quake') { quake(T.quakeMag); if (game.audio) game.audio.quake(T.quakeMag); }
     else if (a === 'goev') { const [x, z] = v.split(',').map(Number); fly(x, z, 1100); }
