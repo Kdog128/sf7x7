@@ -15,7 +15,7 @@ Last updated: 2026-12-09 05:00 UTC, by `sf7x7-deep-work` (Claude): Phase 5 done,
 | 2 Known bugs | `murmur/phase-2-bugs` | https://github.com/Kdog128/sf7x7/pull/21 (base `murmur/phase-1-perf`) | Done, PR open. Report: `qa/BUGS.md`. |
 | 3 Test suite | `murmur/phase-3-tests` | https://github.com/Kdog128/sf7x7/pull/22 (base `murmur/phase-2-bugs`) | Done, PR open. `npm test` (56 tests, ~1 s), `npm run qa:smoke`. |
 | 4 Untested paths and balance | `murmur/phase-4-coverage-balance` | https://github.com/Kdog128/sf7x7/pull/24 (base `murmur/phase-3-tests`) | Done, PR open. Report: `qa/PHASE4.md`. |
-| 5 Permit queue and NIMBY | `murmur/phase-5-permits` | PR_P5 (base `murmur/phase-4-coverage-balance`) | Done, PR open. Notes: `qa/PERMITS.md`. Save v3. |
+| 5 Permit queue and NIMBY | `murmur/phase-5-permits` | https://github.com/Kdog128/sf7x7/pull/25 (base `murmur/phase-4-coverage-balance`) | Done, PR open. Notes: `qa/PERMITS.md`. Save v3. |
 | 6 Microclimates | `murmur/phase-6-microclimates` | — | **In progress** (see section 5) |
 | 7 Claude citizen feed | `murmur/phase-7-ai-feed` | — | not started |
 | 8 Timelapse export | `murmur/phase-8-timelapse` | — | not started |
