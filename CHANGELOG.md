@@ -2,6 +2,14 @@
 
 Player-facing changes, newest first. Each phase ships in its own PR; see `qa/LOG.md` for how the work was done and `qa/HANDOFF.md` for what is open.
 
+## Phase 7: Citizen feed written by Claude
+
+- **A new setting, off by default:** Menu › More settings › *Citizen feed written by Claude*. Once a game season the city's residents post 5–10 lines about this city: rents in named neighborhoods, the tech boom or bust, what's on, the traffic, permit fights and the fog. The posts arrive one by one over the season and carry an **AI** label in the Feed tab.
+- **Falls back quietly.** Without `ANTHROPIC_API_KEY` on the server, or when a call fails, is refused or hits a limit, the season gets the usual built-in post and the console stays clean. The note under the setting says what happened.
+- **Rules for the writer:** PG-13, no real private people, and names of places and teams only as the game gives them. With parody names on (always in shared cities), real names in any feed post show as their parodies.
+- `api/feed.js`: structured output in a fixed schema. Caps per address (60 an hour), per game session (200) and per instance per day (`FEED_DAILY_CAP`, default 2000), plus a cache. `FEED_MODEL` picks the model (default `claude-opus-5-5`) and `FEED_MOCK=1` serves canned posts.
+- `?feedmock=1` shows the feature without a server: canned posts picked from the city (a boom, a bust, a festival).
+
 ## Phase 12: Smart-fill 2.0 and AI auto-design
 
 - **Design mode in Build › Smart-fill.** Describe a place ("cozy plaza with a café feel", "Dolores Park on a Saturday"), drag over an area, and get a designed space instead of scattered props: zones (plaza, lawn, garden, grove, café, playground, market, lookout), paths from every street entrance, a focal point (fountain, bandstand or kiosk), seating that faces the focal point or the view, rows of trees along the edges and lamps along the paths.

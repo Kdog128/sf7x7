@@ -19,6 +19,7 @@ Headless Chromium with software WebGL (SwiftShader), driven by Playwright. Start
 | `balance-chart.mjs` | Phase 4: treasury over time for the balance runs, before and after tuning (`qa/balance/treasury.html`). |
 | `play-permits.mjs`, `permits-pairs.mjs`, `permits-lot-pairs.mjs` | Phase 5: the permit queue played through, and its before/after pairs. |
 | `climate-shots.mjs` | Phase 6: the Microclimate overlay, one Sunset street at 8am, 1pm and 6pm, and the Sunset vs the Mission at 6pm (`qa/MICROCLIMATE.md`). |
+| `feed-shots.mjs` | Phase 7: the feed during a boom, a bust and a festival (template vs `?feedmock=1`), the menu setting, the phone view, a no-key run that must leave the console empty, and a recording (`qa/AIFEED.md`). `--only feeds,menu,nokey,video`. |
 
 For repeatable shots the scripts seed `Math.random`, hold the weather clear, fix the hour and step the frame clock with `window.advanceTime` instead of real time. Every run appends its browser console to `qa/logs/<folder>-console.txt` (committed). If `pngquant` is installed, PNGs are shrunk with it.
 

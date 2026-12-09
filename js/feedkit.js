@@ -106,7 +106,7 @@ const POOLS = {
     ['garden_gwen', 'life', (c) => `Community garden plots just opened in ${short(c.happy)}. The waitlist is only two years. Basically tomorrow.`],
   ],
 };
-const take = (list, n, k) => Array.from({ length: Math.min(n, list.length) }, (_, i) => list[(k + i) % list.length]);
+const take = (list, n, k) => Array.from({ length: Math.min(n, list.length) }, (_, i) => list[(k * n + i) % list.length]);   // each season its own window
 export function mockPosts(s) {
   const by = (k) => s.hoods.slice().sort((a, b) => b[k] - a[k]), c = { s, dear: by('rent')[0], happy: by('sat')[0], wave: s.wave.name || 'The boom' };
   const k = s.year * 4 + Math.max(0, SEASONS.indexOf(s.season)), foggy = by('fog')[0], sunny = by('fog').at(-1), mood = moodOf(s);
