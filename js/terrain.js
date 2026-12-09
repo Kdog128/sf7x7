@@ -303,6 +303,12 @@ function groundColor(x, z, h, d, slope, out) {
   return out;
 }
 
+// Nearby cities that are not open yet read as a grey survey map: the area of a point (same lines as areaAt, in
+// real-world metres) and the grey hatch. Shared by the map and the distant backdrop, so locked land does not stop
+// at the map edge in a straight line.
+const SURVEY_GLSL = `
+      int areaOf(vec2 rr) { return rr.x > 8400.0 ? (rr.y < -8400.0 ? 4 : 3) : rr.y > 6900.0 ? ((rr.y > 10800.0 || rr.x > 1800.0) ? 2 : 1) : (rr.y < -4800.0 && rr.x < 4500.0 && !(rr.x > 1000.0 && rr.y > -6700.0)) ? 5 : 0; }
+      vec3 survey(vec3 c, vec3 wp, float k) { float gl = dot(c, vec3(0.3, 0.5, 0.2)), hat = smoothstep(0.38, 0.5, abs(fract((wp.x + wp.z) / 96.0) - 0.5)); return mix(c, vec3(gl * 0.95, gl * 0.97, gl) * (0.8 - 0.09 * hat), 0.8 * k); }`;
 export function buildTerrain(scene, zoneTex, GX, GZ) {
   const uniforms = {
     uZoneTex: { value: zoneTex }, uMapMin: { value: new THREE.Vector2(MAP.minX, MAP.minZ) },
@@ -320,6 +326,7 @@ export function buildTerrain(scene, zoneTex, GX, GZ) {
       varying vec3 vWp;
       uniform sampler2D uZoneTex; uniform vec2 uMapMin, uMapSize, uCells; uniform vec3 uZoneCols[13]; uniform sampler2D uHeatTex; uniform float uHeat; uniform vec2 uHeatScale;
       uniform float uShowEmpty, uShowDev, uGrid, uRectOn; uniform vec4 uBrush, uRect; uniform vec3 uPrevCol; uniform float uLock[6]; uniform float uK;
+      ${SURVEY_GLSL}
       float th(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float tn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
         return mix(mix(th(i), th(i+vec2(1,0)), f.x), mix(th(i+vec2(0,1)), th(i+vec2(1,1)), f.x), f.y); }`)
@@ -330,9 +337,8 @@ export function buildTerrain(scene, zoneTex, GX, GZ) {
         vec2 cc = (vWp.xz - uMapMin) / uMapSize;
         if (cc.x > 0.0 && cc.x < 1.0 && cc.y > 0.0 && cc.y < 1.0 && vWp.y > 0.2) {
           vec2 rr = vWp.xz / uK; // areas that are not open yet read as a grey survey map
-          int ar = rr.x > 8400.0 ? (rr.y < -8400.0 ? 4 : 3) : rr.y > 6900.0 ? ((rr.y > 10800.0 || rr.x > 1800.0) ? 2 : 1) : (rr.y < -4800.0 && rr.x < 4500.0 && !(rr.x > 1000.0 && rr.y > -6700.0)) ? 5 : 0;
-          float lk = uLock[ar];
-          if (lk > 0.0) { float gl = dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2)), hat = smoothstep(0.38, 0.5, abs(fract((vWp.x + vWp.z) / 96.0) - 0.5)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(gl * 0.95, gl * 0.97, gl) * (0.8 - 0.09 * hat), 0.8 * lk); }
+          float lk = uLock[areaOf(rr)];
+          if (lk > 0.0) diffuseColor.rgb = survey(diffuseColor.rgb, vWp, lk);
           float v = floor(texture2D(uZoneTex, cc).r * 255.0 + 0.5);
           float zone = mod(v, 16.0); float flags = floor(v / 16.0);
           float paved = mod(flags, 2.0), dev = mod(floor(flags / 2.0), 2.0);
@@ -470,7 +476,21 @@ export function buildTerrain(scene, zoneTex, GX, GZ) {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     geo.setIndex(idx); geo.computeVertexNormals();
-    const far = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+    const farMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+    // a locked nearby city stays grey past the map edge, fading back to natural colour 1.5 to 6 km out
+    if (HAS_AREAS) farMat.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, { uLock: uniforms.uLock, uK: uniforms.uK, uMapMin: uniforms.uMapMin, uMapSize: uniforms.uMapSize });
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vWp; uniform float uLock[6]; uniform float uK; uniform vec2 uMapMin, uMapSize;${SURVEY_GLSL}`).replace('#include <color_fragment>', `#include <color_fragment>
+      if (vWp.y > 0.2) {
+        vec2 lo = uMapMin, hi = uMapMin + uMapSize;
+        float beyond = max(max(lo.x - vWp.x, vWp.x - hi.x), max(lo.y - vWp.z, vWp.z - hi.y));
+        float lk = uLock[areaOf(vWp.xz / uK)] * (1.0 - smoothstep(1500.0, 6000.0, beyond));
+        if (lk > 0.0) diffuseColor.rgb = survey(diffuseColor.rgb, vWp, lk);
+      }`);
+    };
+    const far = new THREE.Mesh(geo, farMat);
     far.matrixAutoUpdate = false; far.position.y = -0.4; far.updateMatrix();
     group.add(far);
   }
