@@ -24,7 +24,7 @@ Last updated: 2026-12-09 07:05 UTC, by `sf7x7-deep-work` (Claude): Phase 11 done
 | 11 Placement and snapping (added by the owner) | `murmur/phase-11-placement` | https://github.com/Kdog128/sf7x7/pull/36 (base `murmur/phase-10-visual`) | Done, PR open. Notes: `qa/PLACEMENT.md`. |
 | 12–16 (added by the owner) | `murmur/phase-12-smartfill` … `murmur/phase-16-landmarks` | Kdog128/sf7x7#17 (Phase 12, merged) | **Not this track.** Owned by the parallel agent `proceed-with-request`; its handoff and the verbatim 12–16 brief are the second half of this file. |
 
-**Exact next action:** every builder phase (0–11) has a PR. Nothing is left to build on this track. Answer review comments and CI failures on the open PRs (Kdog128/sf7x7#33, #34, #35, #36) when they arrive. After a merge, a stacked PR may need its base branch merged in; resolve and log any conflicts. Don't start Phases 12–16: they belong to the parallel agent.
+**Exact next action:** every builder phase (0–11) has a PR. Nothing is left to build on this track. Answer review comments and CI failures on the open PRs (Kdog128/sf7x7#33, #34, #35, #36, #37) when they arrive. After a merge, a stacked PR may need its base branch merged in; resolve and log any conflicts. Don't start Phases 12–16: they belong to the parallel agent.
 
 ---
 
@@ -304,6 +304,7 @@ Judgment calls already made (keep them unless you have a reason; if you change o
 ## 5. Current state: every builder phase is done
 
 - Phases 0–7: merged into `main`.
+- **Security fix:** Kdog128/sf7x7#37 (base `main`, independent of the stack). It validates saved permit applications, after Macroscope's security review on #25: markup in `left`/`id` reached the Permits tab's HTML, and a huge `w`/`d` hung the load. Both review threads on #25 are answered and resolved.
 - Phases 8–11: open PRs, stacked in order: Kdog128/sf7x7#33 (base `main`) → #34 → #35 → #36. Merge them in that order. Retarget each to `main` before merging, as `qa/MERGE_LOG.md` describes.
 - The parallel track (Phases 12–16) has Kdog128/sf7x7#32 to integrate its stack with `main`. Its save v4 must include Phase 5's permit queue (v3); see `qa/FINAL_REPORT.md`.
 
