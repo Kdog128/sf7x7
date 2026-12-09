@@ -7,7 +7,7 @@ import { clamp, lerp, smoothstep, fbm, noise2, pointInRing, hex2lin, hash2 } fro
 // 'real' (the 7x7 mile city at true size) or 'compact' (half scale).
 export const MAPMODE = ['region', 'real', 'compact'].includes(globalThis.__MAP7) ? globalThis.__MAP7 : 'region';
 export const K = MAPMODE === 'compact' ? 0.5 : MAPMODE === 'region' ? 0.6 : 1;
-const HS = K === 1 ? 1 : Math.sqrt(K) * 1.05; // hills keep some of their height when the map shrinks
+export const HS = K === 1 ? 1 : Math.sqrt(K) * 1.05; // hills keep some of their height when the map shrinks
 export const MAP = MAPMODE === 'compact' ? { minX: -4560, maxX: 4080, minZ: -4560, maxZ: 3600, G: 24 }
   : MAPMODE === 'region' ? { minX: -5760, maxX: 11520, minZ: -7440, maxZ: 8400, G: 24 }
   : { minX: -9120, maxX: 8160, minZ: -9120, maxZ: 7200, G: 24 };

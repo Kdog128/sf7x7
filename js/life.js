@@ -9,6 +9,7 @@ import { sim, yearOf, seasonOf } from './sim.js';
 import { city, grid, sample, STOP_R, bpos } from './city.js';
 import { culture } from './culture.js';
 import { clamp, smoothstep, hash2 } from './util.js';
+import { fogTexture, fogAt, marine, reach } from './climate.js';
 
 const nkey = (x, z) => Math.round(x * 10) + '_' + Math.round(z * 10);
 const QUALITY = { low: { cars: 250, peds: 0, parts: 700, rain: 900, shadow: 1024 }, medium: { cars: 700, peds: 200, parts: 1600, rain: 1800, shadow: 2048 }, high: { cars: 1200, peds: 450, parts: 2600, rain: 2600, shadow: 2048 }, ultra: { cars: 2000, peds: 800, parts: 4000, rain: 3600, shadow: 4096 } };
@@ -266,11 +267,12 @@ export function makeLife(game) {
   }
 
   // ---- weather --------------------------------------------------------------------------------------
-  const fogU = { uTime: { value: 0 }, uAmt: { value: 0 }, uCol: { value: new THREE.Color(1, 1, 1) }, uWest: { value: MAP.minX }, uSpan: { value: MAP.maxX - MAP.minX } };
+  // weather fog (uAmt) covers everything; the daily marine layer (uMarine) follows the microclimate field and the hour (climate.js)
+  const fogU = { uTime: { value: 0 }, uAmt: { value: 0 }, uCol: { value: new THREE.Color(1, 1, 1) }, uWest: { value: MAP.minX }, uSpan: { value: MAP.maxX - MAP.minX }, uField: { value: fogTexture() }, uMin: { value: new THREE.Vector2(MAP.minX, MAP.minZ) }, uSize: { value: new THREE.Vector2(MAP.maxX - MAP.minX, MAP.maxZ - MAP.minZ) }, uMarine: { value: 0 }, uReach: { value: 0.7 } };
   const fogMat = new THREE.ShaderMaterial({
     uniforms: fogU, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
     vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `varying vec3 vW; uniform float uTime, uAmt, uWest, uSpan; uniform vec3 uCol;
+    fragmentShader: `varying vec3 vW; uniform float uTime, uAmt, uWest, uSpan, uMarine, uReach; uniform vec3 uCol; uniform sampler2D uField; uniform vec2 uMin, uSize;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
       float fbm(vec2 p){ return 0.5 * n(p) + 0.27 * n(p * 2.1 + 7.0) + 0.15 * n(p * 4.3 - 3.0) + 0.08 * n(p * 8.7); }
@@ -281,7 +283,9 @@ export function makeLife(game) {
         float a = smoothstep(0.62 - cover * 0.42, 1.02 - cover * 0.3, fbm(p) + cover * 0.16);
         float edge = smoothstep(0.0, 4000.0, 30000.0 - length(vW.xz - cameraPosition.xz));
         edge *= smoothstep(160.0, 1500.0, length(vW - cameraPosition));       // thin out next to the camera so close views stay readable
-        gl_FragColor = vec4(uCol * (0.9 + 0.2 * fbm(p * 3.0 + 4.0)), a * 0.25 * edge * smoothstep(0.0, 0.08, uAmt));
+        vec2 fc = (vW.xz - uMin) / uSize; float f = (fc.x < 0.0 || fc.y < 0.0 || fc.x > 1.0 || fc.y > 1.0) ? step(fc.x, 0.0) : texture2D(uField, fc).r;   // off the map: the ocean to the west is foggy
+        float m = uMarine * smoothstep(uReach, uReach + 0.18, f), am = m * smoothstep(0.3, 0.72, fbm(p) * 0.7 + m * 0.55);
+        gl_FragColor = vec4(uCol * (0.9 + 0.2 * fbm(p * 3.0 + 4.0)), max(a * smoothstep(0.0, 0.08, uAmt), am) * 0.25 * edge);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -317,8 +321,11 @@ export function makeLife(game) {
     const tf = cfg.fog ? w.tFog * cfg.fogAmt : 0, tr = cfg.rain ? w.tRain * cfg.rainAmt : 0, k = 1 - Math.exp(-dt * 0.25);
     w.fog += (tf - w.fog) * k; w.rain += (tr - w.rain) * k; if (tf === 0 && w.fog < 0.003) w.fog = 0; if (tr === 0 && w.rain < 0.003) w.rain = 0;
     if (sim.day !== sunsetDay) { sunsetDay = sim.day; game.sky.wx.sunset = cfg.sunsets ? 0.25 + hash2(sim.day, 77) * 0.75 : 0; }
-    game.sky.wx.fog = w.fog; game.sky.wx.rain = w.rain;
-    const on = w.fog > 0.01; for (const m of fogLayers) m.visible = on;
+    // the marine layer: on with automatic weather and fog allowed; it rolls in by the hour and season over the foggy parts of town
+    const mAmt = cfg.fog && cfg.wxAuto ? marine(seasonOf()) * cfg.fogAmt : 0, hour = game.viewHour(), rch = reach(hour);
+    fogU.uMarine.value = mAmt; fogU.uReach.value = rch;
+    game.sky.wx.fog = Math.max(w.fog, 0.7 * mAmt * smoothstep(rch, rch + 0.18, fogAt(rig.target.x, rig.target.z))); game.sky.wx.rain = w.rain;   // haze when the camera is inside the bank
+    const on = w.fog > 0.01 || mAmt > 0.02; for (const m of fogLayers) m.visible = on;
     if (on) { fogU.uAmt.value = w.fog; fogU.uTime.value = game.clock; fogU.uCol.value.copy(game.sky.hor).lerp(col.set(0xffffff), 0.35).multiplyScalar(0.55 + 0.45 * (1 - game.sky.night)); }
     rain.visible = w.rain > 0.02;
     if (rain.visible) { rainU.uAmt.value = w.rain; rainU.uTime.value = game.clock; rainU.uSize.value = clamp(rig.dist * 0.9, 120, 5000); rainU.uCam.value.copy(camera.position).lerp(rig.target, 0.5); rainGeo.setDrawRange(0, Math.min(RN, Q.rain) * 2); rainU.uCol.value.copy(game.sky.hor).lerp(col.set(0xffffff), 0.5); }

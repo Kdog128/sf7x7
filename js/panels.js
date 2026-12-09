@@ -11,7 +11,7 @@ import { HAS_AREAS, AREAS, areaOpen, ll, MAP } from './terrain.js';
 
 const TABS = [['economy', 'Economy'], ['hoods', 'Neighborhoods'], ['permits', 'Permits'], ['feed', 'Feed'], ['tech', 'Startups'], ['night', 'Nightlife'], ['sports', 'Sports'], ['events', 'Events'], ['graphs', 'Graphs'], ['ach', 'Awards']];
 const lotX = (a) => MAP.minX + (a.i + a.w / 2) * CELL, lotZ = (a) => MAP.minZ + (a.j + a.d / 2) * CELL;   // centre of a permit application's lot
-const RAMPS = { lv: '#963c32,#cdaa50,#5a965f', sat: '#963c32,#cdaa50,#5a965f', dens: '#46465a,#785aaa,#d7a0d7', traffic: '#5a965f,#cdaa50,#aa3c32', noise: '#5a965f,#cdaa50,#aa3c32', transit: '#3c4650,#3c78be,#96cdeb', svc: '#464646,#328c8c,#96dccd' };
+const RAMPS = { fog: '#ecbe46,#c4c2ba,#5876a8', lv: '#963c32,#cdaa50,#5a965f', sat: '#963c32,#cdaa50,#5a965f', dens: '#46465a,#785aaa,#d7a0d7', traffic: '#5a965f,#cdaa50,#aa3c32', noise: '#5a965f,#cdaa50,#aa3c32', transit: '#3c4650,#3c78be,#96cdeb', svc: '#464646,#328c8c,#96dccd' };
 
 export function makePanels(game, { $, esc, toast, icons, refresh }) {
   let tab = 'economy', open = false, acc = 0, showLabels = false, techAll = false, labelEls = new Map(), labelKey = '', openHood = 0;

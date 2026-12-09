@@ -8,13 +8,14 @@ import { ROAD_TYPES, cumLen } from './roads.js';
 import { CAT, styleFor, businessName } from './structures.js';
 import { ext } from './buildings.js';
 import { HOOD } from './data/hoods.js';
+import { fogCell } from './climate.js';
 import { clamp, smoothstep, rng } from './util.js';
 
 export const LC = 8, LW = Math.ceil(GX / LC), LH = Math.ceil(GZ / LC), LS = LC * CELL; // coarse cell = 64 m
 const N = LW * LH, f32 = () => new Float32Array(N);
 export const trafficFx = { grid: null, noise: null, commute: 0, ready: false };   // set by traffic.js: congestion and noise per coarse cell, average commute
 export const moodFx = { list: null, wide: null };   // set by mood.js: resident reactions to new structures
-export const grid = { mood: f32(), dens: f32(), act: f32(), off: f32(), offAct: f32(), noise: f32(), amen: f32(), edu: f32(), health: f32(), police: f32(), fire: f32(), transit: f32(), cap: f32(), traffic: f32(), lv: f32(), sat: f32(), water: f32(), isLand: new Uint8Array(N), hood: new Uint8Array(N) };
+export const grid = { mood: f32(), dens: f32(), act: f32(), off: f32(), offAct: f32(), shop: f32(), resd: f32(), apt: f32(), noise: f32(), amen: f32(), edu: f32(), health: f32(), police: f32(), fire: f32(), transit: f32(), cap: f32(), traffic: f32(), lv: f32(), sat: f32(), water: f32(), isLand: new Uint8Array(N), hood: new Uint8Array(N) };
 export const lidx = (x, z) => clamp(Math.floor((x - MAP.minX) / LS), 0, LW - 1) + clamp(Math.floor((z - MAP.minZ) / LS), 0, LH - 1) * LW;
 export const sample = (g, x, z) => g[lidx(x, z)];
 const bx = (b) => MAP.minX + (b.i + b.w / 2) * CELL, bz = (b) => MAP.minZ + (b.j + b.d / 2) * CELL;
@@ -144,12 +145,14 @@ export const STOP_R = { bus: 260, cable: 260, metro: 650, ferry: 520 };
 export const extraNoise = []; // transient sources from events: [x, z, radius, strength]
 export function recompute() {
   const g = grid, f = fx(), night = sim.time > 20 || sim.time < 3 ? 1 : 0.35;
-  for (const k of ['dens', 'off', 'noise', 'amen', 'edu', 'health', 'police', 'fire', 'transit', 'cap']) g[k].fill(0);
+  for (const k of ['dens', 'off', 'shop', 'resd', 'apt', 'noise', 'amen', 'edu', 'health', 'police', 'fire', 'transit', 'cap']) g[k].fill(0);
   let tour = 0;
   for (const b of buildings.values()) {
     const x = bx(b), z = bz(b), c = lidx(x, z);
     g.dens[c] += (b.res || 0) + (b.jobs || 0) * 0.6;
     if (!b.sp && (b.zone === 5 || b.zone === 6 || b.zone === 9)) g.off[c] += b.jobs || 0;   // office and tech jobs: where a tech wave lands
+    if (!b.sp && (b.zone === 3 || b.zone === 4 || b.zone === 10)) g.shop[c] += b.jobs || 0;   // cafes, bars and shops: they like the sun
+    if (!b.sp && b.res) { g.resd[c] += b.res; if (b.zone === 2 || b.zone === 11) g.apt[c] += b.res; }   // apartment dwellers mind the fog more
     if (b.sp) {
       const cat = CAT[b.sp]; if (!cat) continue; const e = cat.fx;
       if (e.amen) stamp(g.amen, x, z, e.amen[0] * (cat.rect ? 0.5 + Math.sqrt(b.w * b.d) / 14 : 1), e.amen[1] * f.amenMul, true);
@@ -182,9 +185,10 @@ export function recompute() {
     if (simT && trafficFx.noise && trafficFx.noise[c]) g.noise[c] += trafficFx.noise[c] * f.noiseMul;
     const svc = (g.edu[c] + g.health[c] + g.police[c] + g.fire[c]) / 4, noise = Math.min(1, g.noise[c]), amen = Math.min(1, g.amen[c]);
     g.traffic[c] = traffic;
-    g.lv[c] = useLv ? clamp(0.18 + 0.3 * act + 0.22 * amen + 0.16 * svc + 0.12 * tr + g.water[c] - 0.3 * noise - (simT ? 0.12 * Math.min(1, traffic) : 0) + city.heat * (0.05 + 0.2 * (1 - Math.exp(-g.offAct[c] / 3))), 0, 1) : 0.5;   // a boom (heat > 0) lifts land value most near office jobs, a bust (heat < 0) takes it back
+    const fog = fogCell(c), sunny = (1 - fog) * Math.min(1, (g.shop[c] / (g.dens[c] + 1)) * 1.6), aptShare = g.resd[c] > 0 ? g.apt[c] / g.resd[c] : 0;   // microclimate (climate.js)
+    g.lv[c] = useLv ? clamp(0.18 + 0.3 * act + 0.22 * amen + 0.16 * svc + 0.12 * tr + g.water[c] - 0.3 * noise - (simT ? 0.12 * Math.min(1, traffic) : 0) + city.heat * (0.05 + 0.2 * (1 - Math.exp(-g.offAct[c] / 3))) - 0.06 * fog + 0.05 * sunny, 0, 1) : 0.5;   // a boom (heat > 0) lifts land value most near office jobs, a bust (heat < 0) takes it back
     const ht = city.hoodTax[g.hood[c]] || 0;
-    g.sat[c] = clamp(0.52 + 0.24 * svc + 0.14 * amen + 0.1 * tr - 0.34 * noise - (simT ? 0.2 * Math.min(1, traffic) : 0) - ht * 0.015 + cityWide + g.mood[c], 0, 1);
+    g.sat[c] = clamp(0.52 + 0.24 * svc + 0.14 * amen + 0.1 * tr - 0.34 * noise - (simT ? 0.2 * Math.min(1, traffic) : 0) - ht * 0.015 + cityWide + g.mood[c] - 0.05 * fog * aptShare, 0, 1);
     const w = g.dens[c]; if (w > 0) { wSat += g.sat[c] * w; wPop += w; wLv += g.lv[c] * w; wTr += traffic * w; wNoise += noise * w; wTransit += Math.min(1, tr) * w; const h = stats2[g.hood[c]]; if (h) { h.sat += g.sat[c] * w; h.lv += g.lv[c] * w; h.w += w; } }
     wAct += act;
   }
@@ -240,9 +244,9 @@ export const heatTex = new THREE.DataTexture(heat, LW, LH, THREE.RGBAFormat, THR
 heatTex.magFilter = heatTex.minFilter = THREE.LinearFilter; heatTex.generateMipmaps = false;
 export const heatScale = new THREE.Vector2(GX / (LW * LC), GZ / (LH * LC));
 const ramp = (stops) => (v) => { v = clamp(v, 0, 1) * (stops.length - 1); const k = Math.min(stops.length - 2, Math.floor(v)), t = v - k, a = stops[k], b = stops[k + 1]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; };
-const R = { good: ramp([[150, 60, 50], [205, 170, 80], [90, 150, 95]]), bad: ramp([[90, 150, 95], [205, 170, 80], [170, 60, 50]]), purple: ramp([[70, 70, 90], [120, 90, 170], [215, 160, 215]]), blue: ramp([[60, 70, 80], [60, 120, 190], [150, 205, 235]]), teal: ramp([[70, 70, 70], [50, 140, 140], [150, 220, 205]]) };
-export const OVERLAYS = [['none', 'None'], ['lv', 'Land value'], ['dens', 'Density'], ['traffic', 'Traffic'], ['transit', 'Transit'], ['noise', 'Noise'], ['svc', 'Service coverage'], ['sat', 'Satisfaction'], ['hood', 'Neighborhoods']];
-export const OVERLAY_NOTE = { lv: 'Low to high', dens: 'Residents and jobs', traffic: 'How full each road is, free to jammed', transit: 'Reach of stops', noise: 'Quiet to loud', svc: 'Schools, health, police, fire', sat: 'Unhappy to happy', hood: 'One color per neighborhood' };
+const R = { fog: ramp([[236, 190, 70], [196, 194, 186], [88, 118, 168]]), good: ramp([[150, 60, 50], [205, 170, 80], [90, 150, 95]]), bad: ramp([[90, 150, 95], [205, 170, 80], [170, 60, 50]]), purple: ramp([[70, 70, 90], [120, 90, 170], [215, 160, 215]]), blue: ramp([[60, 70, 80], [60, 120, 190], [150, 205, 235]]), teal: ramp([[70, 70, 70], [50, 140, 140], [150, 220, 205]]) };
+export const OVERLAYS = [['none', 'None'], ['lv', 'Land value'], ['dens', 'Density'], ['traffic', 'Traffic'], ['transit', 'Transit'], ['noise', 'Noise'], ['svc', 'Service coverage'], ['sat', 'Satisfaction'], ['hood', 'Neighborhoods'], ['fog', 'Microclimate']];
+export const OVERLAY_NOTE = { lv: 'Low to high', dens: 'Residents and jobs', traffic: 'How full each road is, free to jammed', transit: 'Reach of stops', noise: 'Quiet to loud', svc: 'Schools, health, police, fire', sat: 'Unhappy to happy', hood: 'One color per neighborhood', fog: 'Sunny to foggy: how often Karl rolls in' };
 export function paintOverlay(kind) {
   const g = grid;
   for (let c = 0; c < N; c++) {
@@ -251,6 +255,7 @@ export function paintOverlay(kind) {
       if (kind === 'lv') { col = R.good(g.lv[c]); a = 190; } else if (kind === 'dens') { const v = Math.min(1, g.act[c] / 700); col = R.purple(v); a = 60 + 150 * Math.min(1, v * 3); }
       else if (kind === 'traffic') { const v = Math.min(1, g.traffic[c]); col = R.bad(v); a = trafficFx.ready && city.cfg.traffic === 'sim' ? 55 : g.cap[c] > 0 || g.act[c] > 5 ? 200 : 50; } else if (kind === 'transit') { const v = Math.min(1, g.transit[c]); col = R.blue(v); a = 70 + 140 * v; }
       else if (kind === 'noise') { const v = Math.min(1, g.noise[c]); col = R.bad(v); a = 60 + 160 * v; } else if (kind === 'svc') { const v = (g.edu[c] + g.health[c] + g.police[c] + g.fire[c]) / 4; col = R.teal(v); a = 70 + 140 * v; }
+      else if (kind === 'fog') { col = R.fog(Math.min(1, fogCell(c) / 0.7)); a = 205; }   // the foggiest land is about 0.7
       else if (kind === 'sat') { col = R.good(g.sat[c]); a = g.dens[c] > 0 || g.act[c] > 3 ? 200 : 60; }
       else if (kind === 'hood') { const h = g.hood[c]; if (h) { const hue = (h * 0.381966) % 1, q = (n) => { const k = (n + hue * 6) % 6; return 0.5 - 0.15 * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }; col = [q(1) * 255, q(3) * 255, q(5) * 255]; a = 150; } }
     }
