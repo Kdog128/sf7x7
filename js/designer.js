@@ -129,12 +129,26 @@ export function makeDesigner(game) {
     if ((i1 - i0 + 1) * (j1 - j0 + 1) > 40000) return game.ui.toast('Pick a smaller area', 'warn'), false;
     return start(boxes(i0, j0, i1, j1), prompt, density);
   }
-  // "a waterfront park from the Ferry Building to Pier 39": a corridor in segments; "Dolores Park on a Saturday": the open land there
+  // the street block around a point: every non-road land cell reachable without crossing a road, at most SEG + 8 cells across
+  function blockAt(x, z) {
+    const i = toI(x), j = toJ(z), lim = (SEG + 8) >> 1, cells = new Set(), q = [];
+    const ok = (a, b) => inGrid(a, b) && Math.abs(a - i) <= lim && Math.abs(b - j) <= lim && !road[b * GX + a] && heightAt(MAP.minX + (a + 0.5) * CELL, MAP.minZ + (b + 0.5) * CELL) > 0.5;
+    if (ok(i, j)) { cells.add(j * GX + i); q.push([i, j]); }
+    while (q.length) { const [a, b] = q.pop(); for (const [da, db] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (ok(a + da, b + db) && !cells.has((b + db) * GX + a + da)) { cells.add((b + db) * GX + a + da); q.push([a + da, b + db]); } }
+    let i0 = GX, j0 = GZ, i1 = -1, j1 = -1; for (const o of cells) { const a = o % GX, b = (o - a) / GX; i0 = Math.min(i0, a); j0 = Math.min(j0, b); i1 = Math.max(i1, a); j1 = Math.max(j1, b); }
+    return cells.size ? { rect: [i0, j0, i1, j1], mask: (cx, cz) => cells.has(toJ(cz) * GX + toI(cx)) } : null;
+  }
+  // "a waterfront park from the Ferry Building to Pier 39": a corridor in segments; "Dolores Park on a Saturday": the block it is in
   function fromWords(prompt, density) {
     const t = prompt.toLowerCase(), names = placeIn(t);
     if (!names.length) return game.ui.toast('Drag over an area to design it, or name a stretch: "from the Ferry Building to Pier 39"'), false;
-    const I = readPrompt(prompt), [ax, az] = ll(...PLACES[names[0]]), route = names.length > 1 && /\bfrom\b/.test(t);
-    const [bx, bz] = route ? ll(...PLACES[names[1]]) : [ax, az], len = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.min(10, Math.ceil(len / (SEG * 0.6 * CELL)))), pad = route ? (I.water ? 20 : 10) : 16, rects = [];
+    const I = readPrompt(prompt), [ax, az] = ll(...PLACES[names[0]]);
+    if (!(names.length > 1 && /\bfrom\b/.test(t))) {
+      const B = blockAt(ax, az); if (!B) return game.ui.toast(`${names[0].replace(/\b\w/g, (c) => c.toUpperCase())} is in the water on this map`, 'warn'), false;
+      game.rig.set(ax, az, 420, game.rig.gYaw, 0.8);
+      return start([B.rect], prompt, density, B.mask);
+    }
+    const [bx, bz] = ll(...PLACES[names[1]]), len = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.min(10, Math.ceil(len / (SEG * 0.6 * CELL)))), pad = I.water ? 20 : 10, rects = [];
     for (let k = 0; k < n; k++) {
       const x0 = ax + ((bx - ax) * k) / n, z0 = az + ((bz - az) * k) / n, x1 = ax + ((bx - ax) * (k + 1)) / n, z1 = az + ((bz - az) * (k + 1)) / n;
       rects.push([Math.max(0, toI(Math.min(x0, x1)) - pad), Math.max(0, toJ(Math.min(z0, z1)) - pad), Math.min(GX - 1, toI(Math.max(x0, x1)) + pad), Math.min(GZ - 1, toJ(Math.max(z0, z1)) + pad)]);

@@ -308,7 +308,7 @@ export function layout(plan, site, { density = 0.55, seed = 1, style = null, max
   // 8. seating that faces the focal point, the view, the path or the street
   const want = { none: 0, few: 3, some: 7, many: 13 }[plan.seating.amount];
   let seats = Math.round(want * (0.5 + density) * clamp(Math.sqrt(S.n / 180), 0.6, 2.4));
-  const faces = plan.seating.faces === 'view' && !site.view ? (focal ? 'focal' : 'path') : plan.seating.faces === 'focal' && !focal ? 'path' : plan.seating.faces;
+  const faces = plan.seating.faces === 'view' && !site.view ? (focal ? 'focal' : 'path') : plan.seating.faces === 'focal' && !focal ? (site.view ? 'view' : 'path') : plan.seating.faces;
   const cands = [], benches = [], [scx, scy] = [W / 2, H / 2];
   const pathNb = (x, y) => DIRS.findIndex(([dx, dy]) => inside(x + dx, y + dy) && net.has(id(x + dx, y + dy)));
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
