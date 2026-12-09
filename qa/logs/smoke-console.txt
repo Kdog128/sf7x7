@@ -4,3 +4,9 @@
 ---- sunset
 ---- northbeach
 
+==== smoke.mjs  (2026-12-09T03:38:08.376Z) ====
+---- market
+---- mission
+---- sunset
+---- northbeach
+

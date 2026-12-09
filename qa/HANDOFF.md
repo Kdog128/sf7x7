@@ -2,7 +2,7 @@
 
 You're taking over a long-running task on **Kdog128/sf7x7** from another coding agent. This file is meant to be everything you need. Read all of it before you act. Then keep `qa/LOG.md` (timestamped entries for every start, finish, blocker, plan change and judgment call) and **this file** current at the end of every step, and push both, so the next agent can take over from you the same way.
 
-Last updated: 2026-12-09 04:00 UTC, by `sf7x7-deep-work` (Claude): Phase 4 done, starting Phase 5.
+Last updated: 2026-12-09 05:00 UTC, by `sf7x7-deep-work` (Claude): Phase 5 done, starting Phase 6.
 
 ---
 
@@ -15,8 +15,8 @@ Last updated: 2026-12-09 04:00 UTC, by `sf7x7-deep-work` (Claude): Phase 4 done,
 | 2 Known bugs | `murmur/phase-2-bugs` | https://github.com/Kdog128/sf7x7/pull/21 (base `murmur/phase-1-perf`) | Done, PR open. Report: `qa/BUGS.md`. |
 | 3 Test suite | `murmur/phase-3-tests` | https://github.com/Kdog128/sf7x7/pull/22 (base `murmur/phase-2-bugs`) | Done, PR open. `npm test` (56 tests, ~1 s), `npm run qa:smoke`. |
 | 4 Untested paths and balance | `murmur/phase-4-coverage-balance` | https://github.com/Kdog128/sf7x7/pull/24 (base `murmur/phase-3-tests`) | Done, PR open. Report: `qa/PHASE4.md`. |
-| 5 Permit queue and NIMBY | `murmur/phase-5-permits` | — | **In progress** (see section 5) |
-| 6 Microclimates | `murmur/phase-6-microclimates` | — | not started |
+| 5 Permit queue and NIMBY | `murmur/phase-5-permits` | PR_P5 (base `murmur/phase-4-coverage-balance`) | Done, PR open. Notes: `qa/PERMITS.md`. Save v3. |
+| 6 Microclimates | `murmur/phase-6-microclimates` | — | **In progress** (see section 5) |
 | 7 Claude citizen feed | `murmur/phase-7-ai-feed` | — | not started |
 | 8 Timelapse export | `murmur/phase-8-timelapse` | — | not started |
 | 9 Final QA and report | `murmur/phase-9-final-qa` | — | not started |
@@ -24,7 +24,7 @@ Last updated: 2026-12-09 04:00 UTC, by `sf7x7-deep-work` (Claude): Phase 4 done,
 | 11 Placement and snapping (added by the owner) | `murmur/phase-11-placement` | — | not started |
 | 12–16 (added by the owner) | `murmur/phase-12-smartfill` … `murmur/phase-16-landmarks` | Kdog128/sf7x7#17 (Phase 12, merged) | **Not this track.** Owned by the parallel agent `proceed-with-request`; its handoff and the verbatim 12–16 brief are the second half of this file. |
 
-**Exact next action:** create `murmur/phase-5-permits` (from `origin/main`, then merge `origin/murmur/phase-4-coverage-balance` and `origin/main`), then build Phase 5 as in section 5.
+**Exact next action:** create `murmur/phase-6-microclimates` (from `origin/main`, then merge `origin/murmur/phase-5-permits` and `origin/main`), then build Phase 6 as in section 5.
 
 ---
 
@@ -301,24 +301,24 @@ Judgment calls already made (keep them unless you have a reason; if you change o
 
 ---
 
-## 5. Current phase: Phase 5 (permit queue and NIMBY hearings)
+## 5. Current phase: Phase 6 (microclimates)
 
-Branch `murmur/phase-5-permits`: from `origin/main`, then merge `origin/murmur/phase-4-coverage-balance` and `origin/main`. PR base: `murmur/phase-4-coverage-balance`. The brief is in section 3 (Phase 5). Design notes for whoever builds it:
-- **New module `js/permits.js`** (no file over 700 lines). It owns `permits = { on, queue: [], nextId, capital }` and is wired into `main.js` (day tick) and saves.
-- **What enters the queue:**
-  - player-placed landmarks and venues (`place()` in `js/place.js`, `CAT[key].cat` landmark, night or sport)
-  - growth buildings over the height threshold (default 8 floors, configurable): in `js/sim.js` `stepSim`, a spawn or upgrade whose `design()` gives `floors > threshold` becomes an application instead of being built.
-  - The application holds the lot (mark the cells so growth doesn't take them) and shows a "Proposed" sign (instanced mesh or sprite).
-- **Review days:** base by height, plus neighborhood (`hoodName`), historic district (locked buildings nearby: `b.locked`), the height-limit policy, and `By-right housing` / `Design review` policies (`POLICIES` in `js/city.js`).
-- **Appeal odds:** higher next to locked buildings, Victorians (`st === 1`) and light zones; lower in SoMa, the Financial District and industrial areas. An appeal adds a hearing and delay, and may deny.
-- **Fast-track:** money in Budget mode, political capital in Sandbox (Unlimited) mode, with a local satisfaction hit (`js/mood.js` has local mood stamps).
-- **UI:** a Permits tab in the City panel (`js/panels.js` TABS) with status, days left, appeal state, Fast-track and Withdraw. Setup-screen option and a menu toggle; off by default for existing saves.
-- **Feed posts** in SF voice for filings, appeals, hearings, approvals and denials (`post()` from `js/city.js`; respect parody names via `nm()`).
-- **Saves:** add `permits` to `serialize`, bump `v` to 3, keep v1 and v2 loading (`tests/save-legacy.test.mjs`). The parallel track may also bump: take the higher number and chain migrations.
-- **Tests:** review timing and appeal odds (`tests/permits.test.mjs`).
-- **Screenshots** (owner rules: labeled pairs for visible changes): the queue UI, a Proposed lot, an appeal in the feed, a fast-tracked tower going up.
+Branch `murmur/phase-6-microclimates`: from `origin/main`, then merge `origin/murmur/phase-5-permits` and `origin/main`. PR base: `murmur/phase-5-permits`. The brief is in section 3 (Phase 6). Design notes:
+- **New module `js/climate.js`:** a static fog-frequency field on the city's 64 m grid (`LW × LH` in `js/city.js`).
+  - Highest by the ocean (west edge: Sunset, Richmond), lowest in the Mission, Potrero and Dogpatch.
+  - Hills shelter what lies east of them: march west from each cell and accumulate terrain height above it (`heightAt`). Twin Peaks (`HILLS` in `js/terrain.js`) should leave the Mission sunny.
+  - Use real geography through `ll()` (the Pacific is west).
+- **Effects:**
+  - land value slightly down with fog (`city.js recompute`, the `g.lv` line), and satisfaction down for some resident types
+  - sunny cells boost cafés, rooftop bars and outdoor events: shops (`zone 3, 4, 10, 11`), `CAT` night venues and festivals
+  - festival and Grand Prix weather is worse in foggy places (`culture.js`: `startEvent`, `raceNow`)
+- **Overlay:** add `['fog', 'Microclimate']` to `OVERLAYS` in `js/city.js`, plus a ramp in `panels.js` RAMPS and a legend note (`OVERLAY_NOTE`).
+- **Visual fog bank** (`js/life.js` around line 285: four fog plane layers with `fogMat`): make its density follow the field and the time of day. It rolls in from the west in the afternoon and burns off in the morning; the shader samples the field as a texture.
+- **Saves:** the field is computed, not saved. Any new state means v3 + migration (Phase 5 already made v3).
+- **Tests:** the field (Sunset foggier than the Mission; east of Twin Peaks sheltered), and the effects on land value and events.
+- **Screenshots** (owner rules: labeled pairs): the overlay; the same street at 8am, 1pm and 6pm; the Sunset vs the Mission at the same moment.
 
-Then: update `qa/LOG.md` and this file, open the PR, start Phase 6.
+Then: update `qa/LOG.md` and this file, open the PR, start Phase 7.
 
 ## 6. Open problems and findings for later phases
 

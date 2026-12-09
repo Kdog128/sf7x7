@@ -82,6 +82,14 @@ Times are UTC. Newest entries at the bottom.
 - 2026-12-09 04:25 Sound. Main-thread RMS sampling missed the short sounds (SwiftShader frames block the thread), so I switched to an audio-thread tap with per-pitch energy. Every sound fires and stands out except the warning (a quiet 220 Hz square inside the traffic band). Retuned it to 587 → 440 Hz.
 - 2026-12-09 04:35 Wrote `qa/PHASE4.md`, uploaded the pairs and the chart, opened the Phase 4 PR.
 
+## Phase 5: permit queue and NIMBY hearings
+
+- 2026-12-09 04:40 `murmur/phase-5-permits` from `origin/main`, then merged `origin/murmur/phase-4-coverage-balance` and `origin/main`. No conflicts.
+- 2026-12-09 04:45 Built `js/permits.js` and wired it into sim, place, undo, save (v3), main, panels, ui and index. Design choices: applications hold their lot with a new `world.held` array (one line each in `sim.refreshCells`, the lot fitter and `checkPlace`) rather than placeholder buildings; upgrades keep the old building until approval; a denied lot gets nothing tall for 2 years; three new policies (By-right housing, Design review, Height limits). Reviews are on by default for new games and off for existing saves.
+- 2026-12-09 04:50 `tests/permits.test.mjs` (8 tests). Writing them exposed a loophole: during the post-denial cool-down a tall tower could still be built straight away, because the cool-down check came before the height check. Reordered.
+- 2026-12-09 04:55 Browser playthrough. Market Street never grows past 8 floors (the tier cap), so growth applications are a big-city mechanic. On the cloud city (v2 save, so reviews start off), switched on in the menu: about 9 applications (9–37 floors) in one game day, appeals in the feed, fast-track with political capital. Fixed on the way: Salesforce Tower's appeal odds hit the 85% cap because the height term counted all 78 floors (now capped at 20 over the line); and a Phase 2 message, so "Build at real site" on an already-built landmark just says so.
+- 2026-12-09 05:00 Evidence. The cloud city's towers hide lots and its timing is random, so the Proposed-lot and fast-track pairs use a controlled arena placement beside Market Street instead. The held lot read poorly (grass and a small sign), so I added a bare-earth pad (overlay bit 64) and a larger merged sign. Four pairs uploaded; `qa/PERMITS.md` written.
+
 ## Phases 12–16: parallel track (agent `proceed-with-request`)
 
 The owner sent the Phase 12–16 brief to a new agent while the builder (`sf7x7-deep-work`) was still on Phase 1, so these phases run as a second stacked track. Each is its own branch and PR.
