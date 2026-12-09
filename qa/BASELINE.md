@@ -6,7 +6,7 @@ How the shots were made: `qa/capture.mjs` (the city × time × camera × viewpor
 
 ## Top 10 observations, most severe first
 
-1. **Critical: cloud saves are down because the Supabase project no longer resolves.** `iaxxvgwivltgevwkkgmi.supabase.co` returns NXDOMAIN from Google and Cloudflare DNS, with the SOA from supabase.co's own nameservers. Supabase removes the record when a project is paused or deleted. Every cloud path fails: the save list in the menu, Save, "Load a saved city", share links (`?city=`), and the "Kdog's Project" example on the start screen (shots 82, 83, 131, 141). The client reports *"Could not reach the save server. Check the connection and try again."*, which blames the player's connection, and every failed call is retried once, so each attempt logs two network errors. The owner needs to restore the project. Code can't fix this.
+1. **Critical at the time of the audit, since fixed by the owner: cloud saves were down because the Supabase project didn't resolve.** During the audit, `iaxxvgwivltgevwkkgmi.supabase.co` returned NXDOMAIN from Google and Cloudflare DNS (Supabase removes the record while a project is paused). Every cloud path failed: the save list in the menu, Save, "Load a saved city", share links (`?city=`), and the "Kdog's Project" example (shots 82, 83, 131, 141). The owner restored the project at 2026-12-09 00:06 UTC. Rechecked straight away: the CORS preflight answers 200 with `Access-Control-Allow-Origin: *`, the list loads for a fresh sync code, and the example loads in about 1 s (shots 158–160). Two client problems remain for Phase 2. First, the error message (*"Could not reach the save server. Check the connection and try again."*) blames the player's connection, whatever the cause. Second, the single blind retry doubles every failed request. A paused project also explains the old "CORS preflight error" in `progress.md`: when a request can't reach a working project, the browser often reports it as a CORS failure. That's a hypothesis, to be tested in Phase 2.
 2. **High: on a phone the Menu and City panel buttons are off-screen.** At 390 px the top bar is 489 px wide. The Menu button sits at x=449 and City panel at x=395 (shot 136). The only ways in are the collapse chevron, which brings back Menu but hides City panel (shot 140), or tapping the feed ticker, which opens the City panel on Feed (shot 139). `progress.md` lists "390 px layout" as verified, so this probably regressed with the "Layout v2" CSS block (the `.top-right` row doesn't wrap or shrink).
 3. **High (gameplay): growth stops once the zoned land is full, and stays stopped.** Market Street left alone in Budget mode goes from 3,858 to 4,116 residents in 5 years, then to 4,122 at year 20 (shots 142–149). With a scripted 10 × 8 block grid (7,496 zoned cells) it reaches 8,516 by year 5 and 8,524 at year 20 (shots 150–157). Residential demand is still +0.51 at year 20. The cause: the 294 "frontier" dark-residential cells left over are 1-cell slivers (99 are blocked behind built lots, 77 behind unzoned cells; only 27 could fit a 2 × 2 lot). The upgrade path is capped by tier (a Town caps buildings at level 3) and by "centrality", the share of dark-zoned buildings within about 230 m. In a mixed district that share stays under 0.15, so 181 of 181 dark-residential buildings stay at level 1. A city that has filled its zoning can't densify its way to the next tier. That may be intended ("zone more"), but a 15-year flat line reads as broken.
 4. **Medium: the street-level camera stands inside street trees and lamp posts.** The camera snaps onto the nearest street at 55 m distance and 0.14 rad pitch, so on some streets trees and a lamp head fill a third of the frame (shot 3, Market Street by day; the other cities land on clearer kerbs, shots 12, 21, 30). It never checks what's on the kerb.
@@ -18,6 +18,8 @@ How the shots were made: `qa/capture.mjs` (the city × time × camera × viewpor
 10. **Low: assorted copy and state nits.** The opening feed post says "Half the windows are lit already" at 13:00. During a fast-forward three event toasts stack at the top centre and sit over the city (shots 144–157). `?map=bay` silently falls back to the region map. The Bay Area map was retired, so links using it now land on a different map without saying so. The Graphs tab is empty at year 0 with no "no history yet" text (shot 115).
 
 ## What works
+
+- Cloud, after the owner restored the project: "Load a saved city" and the menu list read an empty list for a fresh sync code with no error (shots 158, 159). "Kdog's Project" loads from its share link in about 1.1 s with 676,522 residents, 150,852 buildings and 4,174 road segments in 2128 (shot 160). Its saved camera view draws 393 calls and 4.3M triangles in one frame. That's the scale the 2,040-draw reading in `progress.md` came from, so Phase 1 uses it as the heavy case.
 
 - Boot: the loading veil is gone in about 6.5 s on the region map, 3.2 s on the real-scale map. There are no console messages of any kind during boot or the whole matrix (see `console.txt`).
 - All four starter cities open on the region map, at day and at night in both night modes, from all three cameras, at both viewports. Each matches its description (Market Street towers, Dolores Park in the Mission, N Judah through the Sunset, Coit Tower in North Beach).
@@ -34,6 +36,8 @@ How the shots were made: `qa/capture.mjs` (the city × time × camera × viewpor
 Covered in the top 10 above. Also:
 - The 1999 era starts with no errors (year 1999, empty "Street grid" start). The full era check is Phase 4.
 - Highlight beams are drawn through the overlays pop-over (shot 125). They're 3D, so this is expected, but the open pop-over hides the beams on the right.
+- On the start screen, "Import from a file" under the cloud list is centered in the card while everything else is left-aligned (shot 158).
+- A loaded save resumes at its saved speed; the example opens at 4x.
 - At 390 px the zone and build option rows scroll sideways, and the last chip is cut off mid-word ("In…"), which is the only hint that you can scroll (shots 137, 138).
 
 ## Console errors
@@ -46,7 +50,7 @@ There were no errors, warnings or page errors in any run, except the cloud calls
 [error] Failed to load resource: net::ERR_NAME_NOT_RESOLVED                                                         (Chrome's echo of each)
 ```
 
-Each one appears twice per attempt because `cloud.js` retries once after 700 ms.
+Each one appears twice per attempt because `cloud.js` retries once after 700 ms. After the project was restored, the cloud check run (shots 158–160) logged no console messages at all.
 
 ## 20-year fast-forward, Market Street, Budget mode
 
@@ -235,3 +239,6 @@ Year-by-year treasury, grid run: 4,627 · 4,721 · 7,901 · 11,016 · 11,134 · 
 | [155](screenshots/phase-0/155-ff-market-grid-year-10-far.png) | Market Street in Budget mode with the scripted block grid (patterns.mjs grid), year 10, pulled-back view. Compare with the other years: the grid fills by year 5 and then stops changing. |
 | [156](screenshots/phase-0/156-ff-market-grid-year-20-angled.png) | Market Street in Budget mode with the scripted block grid (patterns.mjs grid), year 20, opening camera. Compare with the other years: the grid fills by year 5 and then stops changing. |
 | [157](screenshots/phase-0/157-ff-market-grid-year-20-far.png) | Market Street in Budget mode with the scripted block grid (patterns.mjs grid), year 20, pulled-back view. Compare with the other years: the grid fills by year 5 and then stops changing. |
+| [158](screenshots/phase-0/158-cloud-restored-load-saved.png) | "Load a saved city" after the owner restored the Supabase project: "No cloud saves for this browser yet" for a fresh sync code, no error. Also look at "Import from a file", which is centered while the rest of the card is left-aligned. |
+| [159](screenshots/phase-0/159-cloud-restored-menu.png) | Menu after the restore: "No cloud saves yet" for a fresh sync code, no error. |
+| [160](screenshots/phase-0/160-cloud-restored-example.png) | "Kdog's Project" loaded from the cloud: 676,522 residents in 2128, 150,852 buildings. Its saved camera view draws 393 calls. This is the heavy case for Phase 1. |
