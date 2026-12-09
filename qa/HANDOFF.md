@@ -386,7 +386,7 @@ Last updated: 2026-12-09 04:55 UTC, by `proceed-with-request` (Claude). All five
 | 14 Follow a citizen | `murmur/phase-14-citizen` | phase 13 | https://github.com/Kdog128/sf7x7/pull/20 | **Merged** into the stack (04:36) |
 | 15 BART and transit overhaul | `murmur/phase-15-transit` | phase 14 | https://github.com/Kdog128/sf7x7/pull/23 | **Merged** into the stack (04:36) |
 | 16 Bay Area landmarks and the 1915 World's Fair | `murmur/phase-16-landmarks` | phase 15 | https://github.com/Kdog128/sf7x7/pull/26 | **Merged** into the stack (04:36) |
-| Integration with `main` (the builder's Phases 1–7) | `murmur/w/sf7x7/github/291210863/proceed-with-request` | `main` | see the PR list (title starts "Integrate Phases 13–16") | **PR open** |
+| Integration with `main` (the builder's Phases 1–7) | `murmur/w/sf7x7/github/291210863/proceed-with-request` | `main` | https://github.com/Kdog128/sf7x7/pull/32 | **PR open** |
 
 **Exact next action:** wait for the owner to merge the integration PR. The stacked PRs merged into `murmur/phase-12-smartfill`, not `main` (Kdog128/sf7x7#17 had already merged that branch into `main`). That left `main` without Phases 13–16, so the integration branch merges the stack and `main` (the builder's Phases 1–7) together. Notes from that merge: save versions are now 3 permit queue, 4 `city.follow`, 5 `culture.expo` (`SAVE_V` in `save.js`); the World's Fair grounds skip permit review (`civic`, `permits.js`) because the opening date can't wait; an upzoned redevelopment rezones its lot and then goes through permit review like any other upgrade (`sim.js`).
 
