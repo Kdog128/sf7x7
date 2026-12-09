@@ -587,7 +587,8 @@ export function makeBuildingMaterial() {
             float dHx = dFdx(hgt) * near, dHy = dFdy(hgt) * near;
             vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
             float det = dot(sx, r1);
-            normal = normalize(abs(det) * normal - sign(det) * (dHx * r1 + dHy * r2) * 0.35);
+            vec3 bn = abs(det) * normal - sign(det) * (dHx * r1 + dHy * r2) * 0.35;   // det is 0 edge-on or on degenerate derivatives:
+            if (dot(bn, bn) > 1e-12) normal = normalize(bn);                         // keep the normal then (normalize(0) is NaN)
           }
           #endif
           float r1 = h21(cell + seed * vec2(0.731, 1.371)), r2 = h21(cell.yx * 1.7 + seed), fr = h21(vec2(cell.y * 3.1 + 0.5, seed));
