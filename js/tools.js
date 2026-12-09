@@ -1,9 +1,10 @@
 // Pointer, wheel, touch and keyboard input, plus the four tools: inspect, roads, zones, bulldoze.
 import * as THREE from 'three';
 import { MAP, heightAt, raycastGround, coastDist, lockedAt } from './terrain.js';
-import { CELL, GX, GZ, zone, road, bid, land, buildings, removeBuilding, refreshOverlay, ZONES, toI, toJ, inGrid, state as W } from './world.js';
-import { ROAD_TYPES, previewGeometry, cumLen, nearestOn } from './roads.js';
+import { CELL, GX, GZ, zone, road, bid, land, buildings, removeBuilding, ZONES, toI, toJ, inGrid } from './world.js';
+import { ROAD_TYPES, previewGeometry, cumLen, nearestOn, bezier } from './roads.js';
 import { clamp } from './util.js';
+import { makeZoning } from './zoning.js';
 import { CAT } from './structures.js';
 import { dimsOf, siteOf, checkPlace, place, placeLot, placeAtSite, turnedLot, snapToStreet, smartFill, terraform, pier, costOf, lotCentre } from './place.js';
 import { city, markDirty, paintHood, money, canAfford, spend, priceIndex, nm } from './city.js';
@@ -128,7 +129,6 @@ export function makeTools(game) {
     if (from) { const e = extendTo(from, { x, z }); if (e) return e; }
     return { x, z, on: null };
   }
-  const bezier = (a, c, b) => { const len = Math.hypot(c.x - a.x, c.z - a.z) + Math.hypot(b.x - c.x, b.z - c.z), n = clamp(Math.ceil(len / 9), 6, 60), out = []; for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t; out.push(u * u * a.x + 2 * u * t * c.x + t * t * b.x, u * u * a.z + 2 * u * t * c.z + t * t * b.z); } return out; };
   const onLand = (x, z) => x > MAP.minX + 8 && x < MAP.maxX - 8 && z > MAP.minZ + 8 && z < MAP.maxZ - 8 && heightAt(x, z) >= 0.55 && !lockedAt(x, z);
 
   // ---- block stamps and copy / paste -------------------------------------------------------------------
@@ -219,40 +219,7 @@ export function makeTools(game) {
   }
 
   // ---- zoning ------------------------------------------------------------------------------------
-  let zbox = null;
-  function paintCell(i, j, z) {
-    const o = j * GX + i; if (!land[o] || road[o] || zone[o] === z) return;
-    if (bid[o]) { const b = buildings.get(bid[o]); if (b && (b.sp || b.locked)) return; }
-    undo.logZone(o, zone[o], z); zone[o] = z;
-    if (bid[o]) { const b = buildings.get(bid[o]); if (b && b.zone !== z) undo.logBuilding(removeBuilding(b.id)); }
-    if (i < zbox[0]) zbox[0] = i; if (j < zbox[1]) zbox[1] = j; if (i > zbox[2]) zbox[2] = i; if (j > zbox[3]) zbox[3] = j;
-  }
-  const paintStart = () => { zbox = [1e9, 1e9, -1e9, -1e9]; };
-  function paintEnd() { if (zbox[2] >= zbox[0]) { refreshOverlay(zbox[0], zbox[1], zbox[2], zbox[3]); W.hooks.cellsChanged(zbox[0] - 1, zbox[1] - 1, zbox[2] + 1, zbox[3] + 1); } }
-  function paintDisc(x, z, zid) {
-    const r = T.brush * CELL * 0.5, i0 = Math.max(0, toI(x - r)), i1 = Math.min(GX - 1, toI(x + r)), j0 = Math.max(0, toJ(z - r)), j1 = Math.min(GZ - 1, toJ(z + r));
-    paintStart();
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (Math.hypot(MAP.minX + (i + 0.5) * CELL - x, MAP.minZ + (j + 0.5) * CELL - z) <= r + 0.01 || T.brush === 1) paintCell(i, j, zid);
-    paintEnd();
-  }
-  function paintRect(a, b, zid) {
-    const i0 = clamp(toI(Math.min(a.x, b.x)), 0, GX - 1), i1 = clamp(toI(Math.max(a.x, b.x)), 0, GX - 1), j0 = clamp(toJ(Math.min(a.z, b.z)), 0, GZ - 1), j1 = clamp(toJ(Math.max(a.z, b.z)), 0, GZ - 1);
-    paintStart(); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) paintCell(i, j, zid); paintEnd();
-  }
-  function floodFill(g, zid) {
-    const si = toI(g.x), sj = toJ(g.z); if (!inGrid(si, sj)) return;
-    const s0 = sj * GX + si; if (!land[s0] || road[s0]) return game.ui.toast('Click inside a block, not on a road', 'warn');
-    const seen = new Set([s0]), q = [s0], LIMIT = 9000;
-    for (let h = 0; h < q.length; h++) {
-      const o = q[h], i = o % GX, j = (o - i) / GX;
-      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const ni = i + di, nj = j + dj; if (!inGrid(ni, nj)) continue; const no = nj * GX + ni;
-        if (seen.has(no) || !land[no] || road[no]) continue; seen.add(no); q.push(no);
-        if (q.length > LIMIT) return game.ui.toast('This area is not enclosed by roads', 'warn');
-      }
-    }
-    undo.begin('zone'); paintStart(); for (const o of q) paintCell(o % GX, Math.floor(o / GX), zid); paintEnd(); undo.commit();
-  }
+  const Z = makeZoning(undo);
 
   // ---- bulldoze ----------------------------------------------------------------------------------
   function bulldozeAt(cx, cy, g) {
@@ -395,7 +362,7 @@ export function makeTools(game) {
       if (shut) { game.ui.toast(`${shut.name} opens at ${shut.at.toLocaleString('en-US')} residents`, 'warn'); return; }
       if (T.tool === 'road') drag = T.roadMode === 'copy' && !T.clip ? { ...base, mode: 'crect', a: g } : { ...base, mode: 'click' };
       else if (T.tool === 'zone') {
-        if (T.zoneMode === 'brush') { undo.begin('zone'); paintDisc(g.x, g.z, T.zoneId); drag = { ...base, mode: 'brush', last: g }; }
+        if (T.zoneMode === 'brush') { undo.begin('zone'); Z.disc(g.x, g.z, T.zoneId, T.brush); drag = { ...base, mode: 'brush', last: g }; }
         else if (T.zoneMode === 'rect') drag = { ...base, mode: 'zrect', a: g };
         else drag = { ...base, mode: 'click' };
       } else if (T.tool === 'bulldoze') drag = { ...base, mode: 'brect', a: g };
@@ -427,7 +394,7 @@ export function makeTools(game) {
     else if (drag.mode === 'brush') {
       const g = groundAt(e.clientX, e.clientY); if (!g) return;
       const l = drag.last, n = Math.max(1, Math.ceil(Math.hypot(g.x - l.x, g.z - l.z) / (CELL * 0.75)));
-      for (let k = 1; k <= n; k++) paintDisc(l.x + ((g.x - l.x) * k) / n, l.z + ((g.z - l.z) * k) / n, T.zoneId);
+      for (let k = 1; k <= n; k++) Z.disc(l.x + ((g.x - l.x) * k) / n, l.z + ((g.z - l.z) * k) / n, T.zoneId, T.brush);
       drag.last = g;
     }
   });
@@ -439,7 +406,7 @@ export function makeTools(game) {
     else if (d.mode === 'rotate') { if (!d.moved && T.tool === 'road') { T.chain = null; T.ctrl = null; } }
     else if (d.mode === 'pan') { if (!d.moved && d.click) { T.selected = pickBuilding(e.clientX, e.clientY); if (T.selected || !g) game.ui.showInfo(T.selected); else { const n = roads.nearestSeg(g.x, g.z, clamp(rig.dist * 0.02, 8, 30)); if (n && game.ui.showRoad) { T.roadSel = n.seg.id; game.ui.showRoad(n.seg.id); } else game.ui.showInfo(null); } } }
     else if (d.mode === 'crect') { if (g && d.moved) copyRect(d.a, g); }
-    else if (d.mode === 'zrect') { if (g) { undo.begin('zone'); paintRect(d.a, g, T.zoneId); undo.commit(); } }
+    else if (d.mode === 'zrect') { if (g) { undo.begin('zone'); Z.rect(d.a, g, T.zoneId); undo.commit(); } }
     else if (d.mode === 'brect') { if (d.moved && g && Math.hypot(g.x - d.a.x, g.z - d.a.z) > 6) bulldozeRect(d.a, g); else bulldozeAt(e.clientX, e.clientY, g); }
     else if (d.mode === 'srect') { if (g && d.moved) buildRect(d.a, g); }
     else if (d.mode === 'fillrect') {
@@ -452,7 +419,7 @@ export function makeTools(game) {
       else { const b = pickBuilding(e.clientX, e.clientY); if (b && !b.sp) { if (b.locked) delete b.locked; else b.locked = true; game.ui.toast(b.locked ? 'Locked as historic. It will not be redeveloped.' : 'Unlocked'); } }
     }
     else if (d.mode === 'click' && !d.moved && g) {
-      if (T.tool === 'road') roadClick(g); else if (T.tool === 'zone') floodFill(g, T.zoneId); else if (T.tool === 'build') buildClick(g); else if (T.tool === 'transit') transitClick(g);
+      if (T.tool === 'road') roadClick(g); else if (T.tool === 'zone') { const why = Z.fill(g.x, g.z, T.zoneId); if (why) game.ui.toast(why, 'warn'); } else if (T.tool === 'build') buildClick(g); else if (T.tool === 'transit') transitClick(g);
       else if (T.tool === 'disaster') { const b = pickBuilding(e.clientX, e.clientY); if (b && ignite(b)) game.ui.toast('Fire started'); else game.ui.toast('Click a building to set it alight', 'warn'); }
     }
     game.ui.refresh();
