@@ -26,13 +26,16 @@ export function lineStats({ type, lenM, stops, totalA, vehicles, delay = 1, unde
   return { riders: Math.round(riders), board: board.map(Math.round), headway: +headway.toFixed(1), roundTrip: Math.round(roundTrip), crowd: +crowd.toFixed(2), onTime, bunching, delay: +delay.toFixed(2), under: +under.toFixed(2) };
 }
 
-// Lines read back from a save. Shared cities and files can be crafted, and names, colours and ids end up in HTML, so
-// keep only well-formed lines and fields.
-const HEX = /^#[0-9a-f]{6}$/i, nums = (a) => Array.isArray(a) && a.every(Number.isFinite);
+// Lines read back from a save. Shared cities and files can be crafted: names, colours and ids end up in HTML, and
+// stops drive the track builder and the ridership model, so keep only well-formed lines and fields, within limits far
+// beyond any real city (the owner's 676,000-resident example has 22 lines, at most 26 stops, all within 4.1 km).
+// Every map mode lies within 12 km of the origin. A line's path is rebuilt from its stops after loading (life.js).
+const HEX = /^#[0-9a-f]{6}$/i, MAX_LINES = 200, MAX_STOPS = 200, MAX_XZ = 20000;
+const nums = (a) => Array.isArray(a) && a.every(Number.isFinite), coords = (a) => nums(a) && a.every((v) => Math.abs(v) <= MAX_XZ);
 export function cleanLines(saved) {
   if (!Array.isArray(saved)) return [];
-  return saved.filter((l) => l && Number.isInteger(l.id) && Object.hasOwn(TRANSIT, l.type) && nums(l.stops) && l.stops.length >= 2 && l.stops.length % 2 === 0).map((l) => ({
+  return saved.filter((l) => l && Number.isInteger(l.id) && Object.hasOwn(TRANSIT, l.type) && coords(l.stops) && l.stops.length >= 2 && l.stops.length <= MAX_STOPS * 2 && l.stops.length % 2 === 0).slice(0, MAX_LINES).map((l) => ({
     id: l.id, type: l.type, name: String(l.name ?? 'Line').slice(0, 60), color: HEX.test(l.color) ? l.color : '#8a8f96', stops: l.stops,
-    ...(Number.isFinite(l.vehicles) && { vehicles: Math.max(1, Math.min(40, Math.round(l.vehicles))) }), ...(nums(l.hist) && { hist: l.hist.slice(-80) }), ...(nums(l.path) && { path: l.path }),
+    ...(Number.isFinite(l.vehicles) && { vehicles: Math.max(1, Math.min(40, Math.round(l.vehicles))) }), ...(nums(l.hist) && { hist: l.hist.slice(-80) }),
   }));
 }

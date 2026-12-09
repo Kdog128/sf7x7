@@ -40,11 +40,16 @@ test('BART carries far more per train than a bus, and lines get a sensible fleet
   assert.equal(defaultVehicles({ type: 'bart' }, 24000), 10); assert.equal(defaultVehicles({ type: 'bus' }, 100), 1); assert.equal(defaultVehicles({ type: 'metro' }, 1e9), 24);
 });
 
-test('lines from a save keep only well-formed lines and fields', () => {
+test('lines from a save keep only well-formed lines and fields, within limits', () => {
   const good = { id: 3, type: 'bart', name: 'BART', color: '#2f8fc8', stops: [0, 0, 900, 40], vehicles: 6, hist: [10, 12], path: [0, 0, 900, 40], sim: { riders: 1 } };
-  assert.deepEqual(cleanLines([good]), [{ id: 3, type: 'bart', name: 'BART', color: '#2f8fc8', stops: [0, 0, 900, 40], vehicles: 6, hist: [10, 12], path: [0, 0, 900, 40] }]);
+  assert.deepEqual(cleanLines([good]), [{ id: 3, type: 'bart', name: 'BART', color: '#2f8fc8', stops: [0, 0, 900, 40], vehicles: 6, hist: [10, 12] }]);
   const bad = cleanLines([{ ...good, color: '"><img src=x onerror=alert(1)>', name: 7, vehicles: 'x', hist: ['<b>'] }])[0];
   assert.equal(bad.color, '#8a8f96'); assert.equal(bad.name, '7'); assert.equal('vehicles' in bad, false); assert.equal('hist' in bad, false);
   assert.deepEqual(cleanLines([{ ...good, id: '1" onclick="x' }, { ...good, type: 'rocket' }, { ...good, stops: [0, 'a'] }, null]), []);
   assert.deepEqual(cleanLines('lines'), []);
+  // sizes a crafted file could use to freeze the tab: a stop 1e12 m away, thousands of stops, a huge number of lines
+  assert.deepEqual(cleanLines([{ ...good, stops: [0, 0, 1e12, 0] }]), []);
+  assert.deepEqual(cleanLines([{ ...good, stops: new Array(402).fill(10) }]), []);
+  assert.equal(cleanLines([{ ...good, stops: new Array(400).fill(10) }]).length, 1);
+  assert.equal(cleanLines(Array.from({ length: 1000 }, (_, k) => ({ ...good, id: k }))).length, 200);
 });
