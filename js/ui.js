@@ -6,7 +6,7 @@ import { ROAD_TYPES } from './roads.js';
 import { ext } from './buildings.js';
 import { slots, saveSlot, loadSlot, exportFile, importFile, serialize, metaOf, MAP_NAMES } from './save.js';
 import { CAT, CATALOG, CATS } from './structures.js';
-import { city, nm, money, dateLabel, hoodName, hoodAt, bpos, sample, grid, OVERLAYS, markDirty } from './city.js';
+import { city, nm, money, dateLabel, hoodName, hoodAt, bpos, sample, grid, OVERLAYS, markDirty, roadCost } from './city.js';
 import { tech, waveLabel } from './tech.js';
 import { culture, artistById, FAME, fameTier, ROOM, roomTier, venueRank, LEAGUES, quake, raceNow, setCircuit, olyUnlocked } from './culture.js';
 import { LINE_TYPES } from './life.js';
@@ -40,7 +40,7 @@ export function makeUI(game) {
   const buildStrip = (key, label, content, classes = '') => `<div class="build-strip"><div class="build-scroll ${classes}" data-build-scroll="${key}" role="group" aria-label="${label}">${content}</div><span class="scroll-fade scroll-fade-left" aria-hidden="true" hidden></span><span class="scroll-fade scroll-fade-right" aria-hidden="true" hidden></span></div>`;
   let clearBuildScroll = [];
   function renderOptions(force) {
-    const t = T(), key = [t.tool, t.roadType, t.roadMode, t.clip ? t.clip.segs.length : 0, t.zoneId, t.zoneMode, t.snapGrid, t.snapAngle, t.buildCat, t.buildKey, t.lineType, t.lineDraft ? t.lineDraft.length : 0, city.lines.length, t.terraMode, t.lockMode, t.circuitMode, t.circuitDraft ? t.circuitDraft.length : 0, !!culture.f1.pts, t.hoodId, city.cfg.parody, olyUnlocked(), t.fillMode, JSON.stringify(t.fill.items)].join('|');
+    const t = T(), key = [t.tool, t.roadType, t.roadMode, city.cfg.money, t.clip ? t.clip.segs.length : 0, t.zoneId, t.zoneMode, t.snapGrid, t.snapAngle, t.buildCat, t.buildKey, t.lineType, t.lineDraft ? t.lineDraft.length : 0, city.lines.length, t.terraMode, t.lockMode, t.circuitMode, t.circuitDraft ? t.circuitDraft.length : 0, !!culture.f1.pts, t.hoodId, city.cfg.parody, olyUnlocked(), t.fillMode, JSON.stringify(t.fill.items)].join('|');
     if (key === optKey && !force) return; optKey = key;
     const el = $('options'); let h = '';
     const sameTab = el.dataset.buildTab === t.buildCat && t.tool === 'build';
@@ -55,7 +55,8 @@ export function makeUI(game) {
       const RF = game.traffic.ROAD_FLOW, cap = (k) => { const f = RF[k]; return `${f.lanes} lane${f.lanes > 1 ? 's' : ''} ${f.oneway ? 'one way' : 'each way'}, ${f.mph} mph, about ${fmt(Math.round(f.lanes * f.cap / 50) * 50)} cars an hour${f.oneway ? '' : ' each way'}${f.free ? ', no lights' : ''}`; };
       h = `<div class="grp">${seg('roadType', t.roadType, Object.entries(ROAD_TYPES).map(([k, r]) => [k, r.name, cap(k)]))}</div>
         <div class="grp">${seg('roadMode', t.roadMode, [['straight', 'Straight', 'Click to place points. Right-click or Esc ends the road.'], ['curve', 'Curve', 'Click start, bend point, then end.'], ['blocks', 'Blocks', 'Stamp a grid of city blocks with one click.'], ['copy', 'Copy', 'Drag over roads to copy them, then click to paste.'], ['upgrade', 'Upgrade', 'Click a road to change it to the selected type']])}</div>`;
-      if (t.roadMode === 'upgrade') h += `<span class="hint">Click a road to make it ${ROAD_TYPES[t.roadType].name.toLowerCase()}. ${esc(cap(t.roadType))}. Wider roads clear buildings in the way.</span>`;
+      if (t.roadMode === 'upgrade') h += `<span class="hint">Click a road to make it ${ROAD_TYPES[t.roadType].name.toLowerCase()}. ${esc(cap(t.roadType))}. Wider roads clear buildings in the way.${city.cfg.money === 'budget' ? ' An upgrade costs the difference in building cost.' : ''}</span>`;
+      else if (city.cfg.money === 'budget') h += `<span class="hint">${ROAD_TYPES[t.roadType].name}: ${money(roadCost(t.roadType, [0, 0, 100, 0]))} per 100 m, three times that over water.</span>`;
       const num = (id, v, min, max, step, label) => `<input type="number" id="${id}" min="${min}" max="${max}" step="${step}" value="${v}" aria-label="${label}" />`;
       if (t.roadMode === 'blocks') h += `<div class="grp">${num('blocksX', t.blocksX, 1, 12, 1, 'Blocks across')}<span>by</span>${num('blocksZ', t.blocksZ, 1, 12, 1, 'Blocks down')}<span>blocks of</span>${num('blockW', t.blockW, 48, 400, 8, 'Block width in metres')}<span>by</span>${num('blockH', t.blockH, 48, 400, 8, 'Block length in metres')}<span>m</span></div><div class="grp"><button class="btn sm" data-act="stampRot">Turn (T)</button></div><span class="hint">Click to stamp. It lines up with a road under the cursor.</span>`;
       else if (t.roadMode === 'copy') h += t.clip ? `<div class="grp"><button class="btn sm" data-act="stampRot">Turn (T)</button><button class="btn sm ghost" data-act="noclip">Copy something else</button></div><span class="hint">Click to paste ${t.clip.segs.length} road piece${t.clip.segs.length === 1 ? '' : 's'}.</span>` : '<span class="hint">Drag over the roads you want to copy.</span>';
