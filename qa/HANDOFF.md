@@ -2,7 +2,7 @@
 
 You're taking over a long-running task on **Kdog128/sf7x7** from another coding agent. This file is meant to be everything you need. Read all of it before you act. Then keep `qa/LOG.md` (timestamped entries for every start, finish, blocker, plan change and judgment call) and **this file** current at the end of every step, and push both, so the next agent can take over from you the same way.
 
-Last updated: 2026-12-09 03:20 UTC, by `sf7x7-deep-work` (Claude): Phase 3 done, starting Phase 4.
+Last updated: 2026-12-09 04:00 UTC, by `sf7x7-deep-work` (Claude): Phase 4 done, starting Phase 5.
 
 ---
 
@@ -14,8 +14,8 @@ Last updated: 2026-12-09 03:20 UTC, by `sf7x7-deep-work` (Claude): Phase 3 done,
 | 1 Performance | `murmur/phase-1-perf` | https://github.com/Kdog128/sf7x7/pull/18 (base `main`) | Done, PR open. Report: `qa/PERF.md`. |
 | 2 Known bugs | `murmur/phase-2-bugs` | https://github.com/Kdog128/sf7x7/pull/21 (base `murmur/phase-1-perf`) | Done, PR open. Report: `qa/BUGS.md`. |
 | 3 Test suite | `murmur/phase-3-tests` | https://github.com/Kdog128/sf7x7/pull/22 (base `murmur/phase-2-bugs`) | Done, PR open. `npm test` (56 tests, ~1 s), `npm run qa:smoke`. |
-| 4 Untested paths and balance | `murmur/phase-4-coverage-balance` | — | **In progress** (see section 5) |
-| 5 Permit queue and NIMBY | `murmur/phase-5-permits` | — | not started |
+| 4 Untested paths and balance | `murmur/phase-4-coverage-balance` | PR_P4 (base `murmur/phase-3-tests`) | Done, PR open. Report: `qa/PHASE4.md`. |
+| 5 Permit queue and NIMBY | `murmur/phase-5-permits` | — | **In progress** (see section 5) |
 | 6 Microclimates | `murmur/phase-6-microclimates` | — | not started |
 | 7 Claude citizen feed | `murmur/phase-7-ai-feed` | — | not started |
 | 8 Timelapse export | `murmur/phase-8-timelapse` | — | not started |
@@ -24,7 +24,7 @@ Last updated: 2026-12-09 03:20 UTC, by `sf7x7-deep-work` (Claude): Phase 3 done,
 | 11 Placement and snapping (added by the owner) | `murmur/phase-11-placement` | — | not started |
 | 12–16 (added by the owner) | `murmur/phase-12-smartfill` … `murmur/phase-16-landmarks` | Kdog128/sf7x7#17 (Phase 12, merged) | **Not this track.** Owned by the parallel agent `proceed-with-request`; its handoff and the verbatim 12–16 brief are the second half of this file. |
 
-**Exact next action:** create `murmur/phase-4-coverage-balance` (from `origin/main`, then merge `origin/murmur/phase-3-tests` and `origin/main`), then work through section 5 (Phase 4).
+**Exact next action:** create `murmur/phase-5-permits` (from `origin/main`, then merge `origin/murmur/phase-4-coverage-balance` and `origin/main`), then build Phase 5 as in section 5.
 
 ---
 
@@ -301,17 +301,24 @@ Judgment calls already made (keep them unless you have a reason; if you change o
 
 ---
 
-## 5. Current phase: Phase 4 (untested paths and balance)
+## 5. Current phase: Phase 5 (permit queue and NIMBY hearings)
 
-Branch `murmur/phase-4-coverage-balance`: from `origin/main`, then merge `origin/murmur/phase-3-tests` and `origin/main`. PR base: `murmur/phase-3-tests` (or the newest unmerged earlier phase branch). Write results to `qa/PHASE4.md`. Per the owner's screenshot rules, the brief's "screenshot every step" becomes: screenshots only where something visible changed (labeled pairs), with logs and numbers for the playthroughs. Keep the step screenshots local and summarize them in `PHASE4.md`.
+Branch `murmur/phase-5-permits`: from `origin/main`, then merge `origin/murmur/phase-4-coverage-balance` and `origin/main`. PR base: `murmur/phase-4-coverage-balance`. The brief is in section 3 (Phase 5). Design notes for whoever builds it:
+- **New module `js/permits.js`** (no file over 700 lines). It owns `permits = { on, queue: [], nextId, capital }` and is wired into `main.js` (day tick) and saves.
+- **What enters the queue:**
+  - player-placed landmarks and venues (`place()` in `js/place.js`, `CAT[key].cat` landmark, night or sport)
+  - growth buildings over the height threshold (default 8 floors, configurable): in `js/sim.js` `stepSim`, a spawn or upgrade whose `design()` gives `floors > threshold` becomes an application instead of being built.
+  - The application holds the lot (mark the cells so growth doesn't take them) and shows a "Proposed" sign (instanced mesh or sprite).
+- **Review days:** base by height, plus neighborhood (`hoodName`), historic district (locked buildings nearby: `b.locked`), the height-limit policy, and `By-right housing` / `Design review` policies (`POLICIES` in `js/city.js`).
+- **Appeal odds:** higher next to locked buildings, Victorians (`st === 1`) and light zones; lower in SoMa, the Financial District and industrial areas. An appeal adds a hearing and delay, and may deny.
+- **Fast-track:** money in Budget mode, political capital in Sandbox (Unlimited) mode, with a local satisfaction hit (`js/mood.js` has local mood stamps).
+- **UI:** a Permits tab in the City panel (`js/panels.js` TABS) with status, days left, appeal state, Fast-track and Withdraw. Setup-screen option and a menu toggle; off by default for existing saves.
+- **Feed posts** in SF voice for filings, appeals, hearings, approvals and denials (`post()` from `js/city.js`; respect parody names via `nm()`).
+- **Saves:** add `permits` to `serialize`, bump `v` to 3, keep v1 and v2 loading (`tests/save-legacy.test.mjs`). The parallel track may also bump: take the higher number and chain migrations.
+- **Tests:** review timing and appeal odds (`tests/permits.test.mjs`).
+- **Screenshots** (owner rules: labeled pairs for visible changes): the queue UI, a Proposed lot, an appeal in the feed, a fast-tracked tower going up.
 
-1. **1999 era start** (`?era=1999`): check the building styles for the year (`sim.styleFor`, `sim.fc` floors cap), which teams exist in 1999 (`culture.teams`; the gating years are in `progress.md`), and that the dot-com wave runs (`tech.js` `scheduleByYear`). Check the facts.
-2. **Olympics end to end**: bid (`startBid`, culture.js) → vote → hosting (stage 4, the "games" event) → aftermath. Script it with `advanceDays`.
-3. **Hand-drawn cable car and ferry lines** with the Transit tool (real clicks), **remove a line** (the × chip), **undo the removal**.
-4. **Budget balance**: 3 × 20-year runs with `qa/patterns.mjs` patterns `downtown`, `sprawl`, `transit` (fastforward.mjs `--pattern`, `--money budget`). Chart the treasury over time (read the dataviz skill before making charts; render SVG to PNG with Playwright, then upload). Tune upkeep and taxes in `js/city.js` (`dailyEconomy`) so money is tight but fair, rerun, and show the new curves. Old saves must still load (no format change expected). Add or adjust a unit test for the economy.
-5. **Sound**: the audio engine starts on the first input; each action sound fires (`js/audio.js`, `game.audio.cue`). Measure with an `AnalyserNode` as `progress.md` describes.
-
-Then: update `qa/LOG.md` and this file, open the PR, start Phase 5.
+Then: update `qa/LOG.md` and this file, open the PR, start Phase 6.
 
 ## 6. Open problems and findings for later phases
 

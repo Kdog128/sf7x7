@@ -1,0 +1,9 @@
+==== fastforward.mjs --city market --money budget --pattern downtown --years 0,5,10,20 --out qa/screenshots/phase-4/balance --start 11 --json qa/balance/after-downtown.json (2026-12-09T03:12:45.281Z) ====
+---- fast-forward market budget years 0,5,10,20
+
+==== fastforward.mjs --city market --money budget --pattern sprawl --years 0,5,10,20 --out qa/screenshots/phase-4/balance --start 21 --json qa/balance/after-sprawl.json (2026-12-09T03:13:44.774Z) ====
+---- fast-forward market budget years 0,5,10,20
+
+==== fastforward.mjs --city market --money budget --pattern transit --years 0,5,10,20 --out qa/screenshots/phase-4/balance --start 31 --json qa/balance/after-transit.json (2026-12-09T03:14:44.383Z) ====
+---- fast-forward market budget years 0,5,10,20
+

@@ -17,7 +17,9 @@ export const loadManifest = (phase) => (existsSync(manifestPath(phase)) ? JSON.p
 
 export function upload(dir) {
   const phase = basename(dir), man = loadManifest(phase);
-  const files = readdirSync(dir).filter((f) => MEDIA.test(f)).sort((a, b) => parseInt(a) - parseInt(b) || a.localeCompare(b));
+  const all = readdirSync(dir).filter((f) => MEDIA.test(f));
+  // pair.mjs leaves the single frames beside each labeled pair; only the pair is shared
+  const files = all.filter((f) => !/-(before|after)\.png$/.test(f) || !all.includes(f.replace(/-(before|after)\.png$/, '-pair.png'))).sort((a, b) => parseInt(a) - parseInt(b) || a.localeCompare(b));
   let sent = 0;
   for (const f of files) {
     const sha = createHash('sha256').update(readFileSync(join(dir, f))).digest('hex');

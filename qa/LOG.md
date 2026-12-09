@@ -72,6 +72,16 @@ Times are UTC. Newest entries at the bottom.
 - 2026-12-09 03:12 `npm test`: 56 tests, 0.7 s. `qa/smoke.mjs`: all four starter cities pass (street, zone and bulldoze with real input, clean console).
 - 2026-12-09 03:20 Two labeled pairs uploaded (1-cell brush, boom land value). Opened the Phase 3 PR.
 
+## Phase 4: untested paths and balance
+
+- 2026-12-09 03:22 `murmur/phase-4-coverage-balance` from `origin/main`, then merged `origin/murmur/phase-3-tests` and `origin/main`. No conflicts.
+- 2026-12-09 03:30 1999 era: styles and teams correct. **The Dot-com wave never ran** (the 4,000-resident gate, plus the starter crossing 4,000 only in 2001). Added `eraWave()`: a new city starts in the wave whose years hold its start year. Judgment call: applied to every era for consistency, which means Today starts in the AI wave, as its era note says. Called out in `PHASE4.md`.
+- 2026-12-09 03:45 Olympics end to end on the cloud city. My first try switched the save to Budget mode and couldn't afford the 2128-price bid (my mistake). A paused game doesn't advance with `advanceTime`, so the first wait for the Games missed them. The third run exercised a lost vote, a re-bid and a win, the park, the Games and the aftermath. No game bugs.
+- 2026-12-09 03:55 Transit by hand: cable car and ferry drawn by real clicks, the ferry boats sampled on water (0 of 24 on land), remove, undo and redo correct. **Bug:** undo kept the money spent in Budget mode (lines, structures, Smart-fill designs). Fixed with `logCash` and a refund.
+- 2026-12-09 04:10 Budget balance. Before: $29M–$65M banked, 49–65% margins, no deficits, mostly from uncapped IPO and transfer-tax windfalls; roads free. Tuned in two rounds: road building costs, road upkeep ×6.7, per-resident operations rising with size, windfalls capped. After: $7.5M–$13.5M, 16–24% margins, deficits in busts. Read the dataviz skill and validated the 3-color palette (aqua below 3:1 contrast, so direct labels and a table view). Chart in `qa/balance/treasury.html`. Added the road price to the options bar.
+- 2026-12-09 04:25 Sound. Main-thread RMS sampling missed the short sounds (SwiftShader frames block the thread), so I switched to an audio-thread tap with per-pitch energy. Every sound fires and stands out except the warning (a quiet 220 Hz square inside the traffic band). Retuned it to 587 → 440 Hz.
+- 2026-12-09 04:35 Wrote `qa/PHASE4.md`, uploaded the pairs and the chart, opened the Phase 4 PR.
+
 ## Phases 12–16: parallel track (agent `proceed-with-request`)
 
 The owner sent the Phase 12–16 brief to a new agent while the builder (`sf7x7-deep-work`) was still on Phase 1, so these phases run as a second stacked track. Each is its own branch and PR.
