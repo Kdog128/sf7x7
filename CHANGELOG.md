@@ -17,7 +17,8 @@ Player-facing changes, newest first. Each phase ships in its own PR; see `qa/LOG
   - **The boom:** tourism runs about four times higher while it's on, plus gate takings in Budget mode and visitors posting in the feed.
   - **What stays:** when the fair closes the pavilions come down and the tower stays as the Exposition Tower.
 - **Achievements:** Bay Area tour (build all eight) and World's Fair (host one). "Tour guide" still counts the original 12 landmarks.
-- **Save version 4** stores the World's Fair. Version 1–3 files load as before, with no fair.
+- **Save version 5** stores the World's Fair. Older files load as before, with no fair.
+- **The fairgrounds skip permit review:** the city's own project can't wait for hearings past its opening date. The Bay Area landmarks go through review like every other landmark.
 
 ## Phase 15: BART and transit overhaul
 
@@ -40,7 +41,7 @@ Player-facing changes, newest first. Each phase ships in its own PR; see `qa/LOG
 - **Their life responds to the city** each season: rent rises in a boom; two seasons above 45% of their pay and they're priced out to the cheapest clearly cheaper neighbourhood (the Sunset, Excelsior or Oakland first), or take roommates if there's nothing cheaper. Their startup going public promotes them with a raise; it closing or being bought costs them the job until they find another.
 - **Life card** with their history over the years, and posts in the feed under their own handle. `game.feedVoice` is the hook for the AI feed (Phase 7) to rewrite them in their voice.
 - **Cheap:** only the followed person is simulated in detail. Everyone else stays statistical, and the day plan is computed once per game day.
-- **Save version 3** stores the followed person. Version 1 and 2 files load as before, with nobody followed.
+- **Save version 4** (after the permit queue's version 3) stores the followed person. Older files load as before, with nobody followed.
 
 ## Phase 13: Play 7x7 from Claude over MCP
 
