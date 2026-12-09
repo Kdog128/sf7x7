@@ -21,7 +21,7 @@ function sheet(files, file, w, per = 1) {
   // a short last row gets padded to the full width so the rows can stack
   const fg = `${parts.join(';')};${rows.length > 1 ? `${rows.map((r, k) => (k === rows.length - 1 && files.length % per ? `${r}pad=${(2 * w + 12) * per}:ih:0:0:color=0x14120f[last];` : '')).join('')}${rows.map((r, k) => (k === rows.length - 1 && files.length % per ? '[last]' : r)).join('')}vstack=inputs=${rows.length}` : `${rows[0]}null`}`;
   const res = spawnSync('ffmpeg', ['-loglevel', 'error', '-y', ...inputs, '-filter_complex', fg, '-q:v', '3', join(out, file)], { encoding: 'utf8' });
-  if (res.status) throw new Error(res.stderr); console.log(join(out, file), files.length);
+  if (res.error || res.status !== 0) throw new Error(res.error?.message || res.stderr || `ffmpeg stopped (${res.signal})`); console.log(join(out, file), files.length);   // a signal leaves status null
 }
 let n = 0;
 const pad = () => String(++n).padStart(2, '0');
