@@ -475,3 +475,15 @@ button.link:hover { text-decoration: underline; }
 .design-ctl { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--text-xs); }
 .design-ctl input[type='range'] { width: 88px; accent-color: var(--accent); }
 .design-ctl select { height: 32px; font-size: var(--text-xs); padding: 0 var(--space-2); }
+/* Phone top bar: the clock row alone fills a 390 px screen, so the City panel and Menu buttons sit beside the
+   feed ticker on the second row instead of being pushed off the right edge */
+@media (max-width: 720px) {
+  .top { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .top-right { display: contents; }
+  .top-right .clock { grid-column: 1 / -1; grid-row: 1; justify-self: stretch; min-width: 0; }
+  .top-right.min .clock { justify-self: end; }
+  .ticker { grid-column: 1; grid-row: 2; }
+  #cityBtn { grid-column: 2; grid-row: 2; }
+  #menuBtn { grid-column: 3; grid-row: 2; }
+}
+@media (max-width: 480px) { .clock .icon { width: 34px; } }
