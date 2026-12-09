@@ -174,7 +174,7 @@ function tick(dt) {
   buildingUniforms.uLit.value.set(...litFractions(hour));
   buildingUniforms.uSkyRefl.value.copy(sky.zen).lerp(sky.hor, 0.5);
   { const neon = city.cfg.night === 'neon'; buildingUniforms.uGlow.value.set(neon ? 0.8 : 0.5, neon ? 3.0 : 1.5, neon ? 1.25 : 1.0); sky.neon = neon; }
-  rRender.update(rig.target.x, rig.target.z, 6); bRender.update(rig.target.x, rig.target.z, 7); flushOverlay();
+  rRender.update(rig.target.x, rig.target.z, 6); bRender.update(rig.target.x, rig.target.z, 7, camera.position); flushOverlay();
   game.life.update(dt, simDt); game.audio.update(dt); game.finder.update(dt); { const tt = perf.mark(); game.traffic.update(dt); perf.sim(tt); }
   sky.update(camera, rig.target, rig.dist, game.clock); terrain.updateLOD(camera.position);
   if (game.overlay !== 'none') { ovAcc += dt; if (ovAcc > 1.5) { ovAcc = 0; paintOverlay(game.overlay); } }

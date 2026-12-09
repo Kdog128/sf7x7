@@ -577,10 +577,12 @@ export function makeBuildingMaterial() {
 // Buildings are emitted per chunk and drawn in batched blocks (batch.js). Street furniture from the road
 // renderer uses the same material, so it goes into the same batches as source PROPS.
 export const BUILDINGS = 0, PROPS = 1;
+// street furniture (trees, lamps, benches, signs) is left out of blocks further than this from the eye (metres)
+const FURNITURE_LOD = 2600;
 export class BuildingRenderer {
   constructor(scene) {
     this.scene = scene; this.mat = makeBuildingMaterial(); this.mb = new MeshBuilder();
-    this.batch = new Batcher(scene, this.mat, 2, { castShadow: true, receiveShadow: true }); this.dirty = new Set();
+    this.batch = new Batcher(scene, this.mat, 2, { castShadow: true, receiveShadow: true, lod: { src: PROPS, dist: FURNITURE_LOD } }); this.dirty = new Set();
   }
   get verts() { return this.batch.verts; }
   markDirty(c) { this.dirty.add(c); }
@@ -590,7 +592,7 @@ export class BuildingRenderer {
     this.batch.set(BUILDINGS, c, mb.part());
   }
   // Rebuild dirty chunks nearest the focus first, within a time budget, then the blocks they belong to.
-  update(fx, fz, budgetMs = 7) {
+  update(fx, fz, budgetMs = 7, eye = null) {
     if (this.dirty.size) {
       const t0 = performance.now(), list = [...this.dirty];
       if (list.length > 1) {
@@ -600,7 +602,7 @@ export class BuildingRenderer {
       }
       for (const c of list) { this.rebuild(c); this.dirty.delete(c); if (performance.now() - t0 > budgetMs) break; }
     }
-    this.batch.update(fx, fz, 4);
+    this.batch.update(fx, fz, 4, eye);
   }
   clear() { this.batch.clear(); this.dirty.clear(); }
 }

@@ -315,7 +315,7 @@ export class RoadRenderer {
   constructor(scene, roads, bRender) {
     this.scene = scene; this.roads = roads; this.mat = makeRoadMaterial(); this.props = bRender.batch;
     this.mb = new MeshBuilder(); this.pb = new MeshBuilder();
-    this.batch = new Batcher(scene, this.mat, 1, { receiveShadow: true, renderOrder: 1 }); this.dirty = new Set();
+    this.batch = new Batcher(scene, this.mat, 1, { block: 4, receiveShadow: true, renderOrder: 1 }); this.dirty = new Set();   // roads change rarely: bigger blocks
     roads.onDirty = (c) => this.dirty.add(c);
   }
   clear() { this.batch.clear(); for (let c = 0; c < CXN * CZN; c++) this.props.set(PROPS, c, null); this.dirty.clear(); }
