@@ -38,7 +38,7 @@ const defaults = () => ({
   tax: { R: 9, C: 9, O: 9, I: 9 }, hoodTax: {}, subsidy: { R: false, C: false, O: false, I: false }, policies: {}, custom: [], taxEvents: [],
   sat: 0.6, lvAvg: 0.3, noiseAvg: 0, trafficAvg: 0, transitShare: 0, tourism: 0, rent: 0, heat: 0,
   hist: { pop: [], jobs: [], sat: [], lv: [], cash: [], traffic: [], heat: [] },
-  hoodNames: HOOD.names.slice(), hoodStats: [], lines: [], nextLine: 1, feed: [], moods: [], junctions: {}, wx: { fog: 0, rain: 0, tFog: 0, tRain: 0, manual: 0 },
+  hoodNames: HOOD.names.slice(), hoodStats: [], lines: [], nextLine: 1, feed: [], moods: [], junctions: {}, follow: null, wx: { fog: 0, rain: 0, tFog: 0, tRain: 0, manual: 0 },
 });
 export const city = defaults();
 export function resetCity2(keepCfg = true) { const cfg = city.cfg; Object.assign(city, defaults()); if (keepCfg) city.cfg = cfg; initHoods(); dirty = true; }
@@ -242,12 +242,12 @@ export function paintOverlay(kind) {
 // ---- save ------------------------------------------------------------------------------------------
 export function serializeCity() {
   const rle = []; let v = grid.hood[0], n = 0; for (let c = 0; c < N; c++) { if (grid.hood[c] === v) n++; else { rle.push(v, n); v = grid.hood[c]; n = 1; } } rle.push(v, n);
-  const { cfg, treasury, tax, hoodTax, subsidy, policies, custom, taxEvents, hist, hoodNames, lines, nextLine, feed, heat: h, moods, junctions } = city;
-  return { cfg, treasury: Math.round(treasury), tax, hoodTax, subsidy, policies, custom, taxEvents, hist, hoodNames, hoods: rle, lines, nextLine, feed: feed.slice(0, 40), heat: h, moods: moods || [], junctions: junctions || {} };
+  const { cfg, treasury, tax, hoodTax, subsidy, policies, custom, taxEvents, hist, hoodNames, lines, nextLine, feed, heat: h, moods, junctions, follow } = city;
+  return { cfg, treasury: Math.round(treasury), tax, hoodTax, subsidy, policies, custom, taxEvents, hist, hoodNames, hoods: rle, lines, nextLine, feed: feed.slice(0, 40), heat: h, moods: moods || [], junctions: junctions || {}, follow: follow || null };
 }
 export function loadCity(d) {
   resetCity2(false); if (!d) return;
-  for (const k of ['treasury', 'tax', 'hoodTax', 'subsidy', 'policies', 'custom', 'taxEvents', 'lines', 'nextLine', 'feed', 'heat', 'moods', 'junctions']) if (d[k] != null) city[k] = d[k];
+  for (const k of ['treasury', 'tax', 'hoodTax', 'subsidy', 'policies', 'custom', 'taxEvents', 'lines', 'nextLine', 'feed', 'heat', 'moods', 'junctions', 'follow']) if (d[k] != null) city[k] = d[k];   // follow: save v3 and later
   if (d.cfg) Object.assign(city.cfg, d.cfg); if (d.hist) Object.assign(city.hist, d.hist);
   if (d.hoodNames) city.hoodNames = d.hoodNames;
   if (d.hoods) { let o = 0; for (let k = 0; k < d.hoods.length && o < N; k += 2) { grid.hood.fill(d.hoods[k], o, Math.min(N, o + d.hoods[k + 1])); o += d.hoods[k + 1]; } }

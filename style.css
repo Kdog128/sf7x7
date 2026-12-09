@@ -481,3 +481,15 @@ button.link:hover { text-decoration: underline; }
 .tag-ai { font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: var(--accent-ink); background: var(--accent); border-radius: 3px; padding: 0 4px; margin-left: 6px; vertical-align: 1px; }
 .post.k-ai header b { color: var(--accent); }
 a.btn { text-decoration: none; }
+
+/* Life card: the followed citizen, on the left so it never covers the building details on the right */
+.info.life { left: var(--space-3); right: auto; top: 132px; width: 288px; max-height: calc(100vh - 300px); overflow-y: auto; padding: var(--space-4); animation: rise 260ms var(--ease); }
+.life h2 { font-family: var(--font-display); font-size: var(--text-lg); }
+.life .kind .dot { background: var(--accent); }
+.life-now { margin: var(--space-2) 0; color: var(--text); } .life-now b { color: var(--accent); font-variant-numeric: tabular-nums; margin-right: var(--space-1); }
+.life h3 { font-size: var(--text-xs); color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin: var(--space-3) 0 var(--space-1); }
+.life-mood { display: inline-block; width: 64px; height: 6px; border-radius: 3px; background: oklch(1 0 0 / 0.1); margin-right: var(--space-2); vertical-align: 1px; overflow: hidden; } .life-mood i { display: block; height: 100%; background: var(--accent); }
+.life-history { list-style: none; padding: 0; display: grid; gap: 6px; font-size: var(--text-xs); color: var(--text); }
+.life-history b { color: var(--muted); font-weight: 500; margin-right: var(--space-2); font-variant-numeric: tabular-nums; }
+.life .row { margin-top: var(--space-3); justify-content: space-between; align-items: center; }
+@media (max-width: 720px) { .info.life { left: var(--space-2); right: var(--space-2); top: auto; bottom: 156px; width: auto; max-height: 40vh; } }

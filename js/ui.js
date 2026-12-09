@@ -154,7 +154,7 @@ export function makeUI(game) {
   }
   $('moreBtn').addEventListener('click', (e) => { e.stopPropagation(); moreOpen($('morePop').hidden); });
   $('morePop').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-more]'); if (!b) return; const [tool, mode, , hint] = MORE[b.dataset.more];
+    const b = e.target.closest('[data-more]'); if (!b) return; if (b.dataset.more === 'follow') { moreOpen(false); game.citizen.start(); return; } const [tool, mode, , hint] = MORE[b.dataset.more];
     if (mode) T().lockMode = mode; game.tools.setTool(tool); moreOpen(false); if (hint) toast(hint); refresh(true);
   });
   document.addEventListener('pointerdown', (e) => { if (!$('morePop').hidden && !e.target.closest('#morePop, #moreBtn')) moreOpen(false); });
@@ -260,7 +260,7 @@ export function makeUI(game) {
         <dt>Land value</dt><dd>${lv}%</dd><dt>Satisfaction</dt><dd>${sat}%</dd>
         ${b.vac ? '<dt>Status</dt><dd>Vacant floors</dd>' : ''}${b.fire ? '<dt>Status</dt><dd>On fire</dd>' : ''}
       </dl>
-      ${game.readOnly ? '' : `<button class="btn" data-act="lock" aria-pressed="${!!b.locked}">${b.locked ? 'Historic: locked. Unlock' : 'Lock as historic'}</button>`}`;
+      ${b.res ? '<button class="btn" data-act="follow">Follow a resident</button>' : ''}${game.readOnly ? '' : `<button class="btn" data-act="lock" aria-pressed="${!!b.locked}">${b.locked ? 'Historic: locked. Unlock' : 'Lock as historic'}</button>`}`;
     }
     if (b.sp && b.mood) h += `<div class="sub mood ${b.mood.v > 0 ? 'up' : b.mood.v < 0 ? 'down' : ''}"><b>What people think</b><span>${esc(b.mood.text)}</span></div>`;
     if (!game.readOnly && b.sp && !CAT[b.sp].fixed && !CAT[b.sp].rect) h += `<div class="row turn"><button class="btn sm ghost" data-act="turnB" data-v="-1" aria-label="Turn left 15 degrees">Turn left</button><button class="btn sm ghost" data-act="turnB" data-v="street">Face street</button><button class="btn sm ghost" data-act="turnB" data-v="1" aria-label="Turn right 15 degrees">Turn right</button></div>`;
@@ -281,6 +281,7 @@ export function makeUI(game) {
       if (jc) { const k = jc.dataset.v, cur = game.traffic.nodeCtrl(k), order = ['signal', 'stop', 'free'], nx = order[(order.indexOf(cur) + 1) % 3]; game.traffic.setControl(k, nx); game.traffic.update(0); markDirty(); toast(`Junction: ${game.traffic.CONTROL_NAMES[nx].toLowerCase()}`); showRoad(roadId); }
       return;
     }
+    else if (e.target.closest('[data-act="follow"]') && b) { if (game.citizen.start(b)) { T().selected = null; showInfo(null); game.tools.touch(); } }
     else if (e.target.closest('[data-act="lock"]') && b) { if (b.locked) delete b.locked; else b.locked = true; showInfo(b); }
     else if (e.target.closest('[data-act="turnB"]') && b) { const v = e.target.closest('[data-act="turnB"]').dataset.v, why = turnStructure(game, b, v === 'street' ? 'street' : +v); if (why) toast(why, 'warn'); else { const nb = buildings.get(b.id); T().selected = nb; showInfo(nb); game.tools.touch(); } }
     else if (e.target.closest('[data-act="demolish"]') && b) {

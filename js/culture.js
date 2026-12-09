@@ -88,7 +88,7 @@ export const culture = { venues: [], artists: [], nextArtist: 1, teams: {}, fest
 let game = null;
 export function initCulture(g) { game = g; seedArtists(); }
 export function resetCulture() {
-  Object.assign(culture, { venues: [], artists: [], nextArtist: 1, teams: {}, fests: {}, live: [], f1: { pts: null, races: 0, pit: 0 }, oly: { stage: 0, day: 0, score: 0, tries: 0 }, ach: {}, tips: culture.tips, fires: [], champs: [], rising: [], held: 0 });
+  Object.assign(culture, { venues: [], artists: [], nextArtist: 1, teams: {}, fests: {}, live: [], f1: { pts: null, races: 0, pit: 0 }, oly: { stage: 0, day: 0, score: 0, tries: 0 }, ach: {}, tips: culture.tips, fires: [], champs: [], rising: [], held: 0, lastQuake: null });
   Object.assign(C, { maxH: 0, bustOver: false, soldOut: false, bigQuake: false, fillArea: 0, locked: 0, sp: {} }); extraNoise.length = 0; city.eventTour = 0; seedArtists();
 }
 function artistName(kind) { const n = NAMES[kind]; for (let k = 0; k < 30; k++) { const s = `${rp(n[0])} ${rp(n[1])}`; if (!culture.artists.some((a) => a.name === s)) return s; } return `${rp(n[0])} ${rp(n[1])} ${culture.nextArtist}`; }
@@ -227,6 +227,7 @@ function neighbour(b) {
 }
 export function ignite(b) { if (!b || b.fire || (b.sp && CAT[b.sp] && (CAT[b.sp].fixed || CAT[b.sp].green))) return false; b.fire = 1; culture.fires.push({ id: b.id, t: 0 }); return true; }
 export function quake(mag) {
+  culture.lastQuake = { day: sim.day, mag };   // bridges close for two days after a strong one (citizen.js)
   let hit = 0, fires = 0, down = 0; const sev = Math.pow(Math.max(0, mag - 4.6), 2) * 0.011;
   for (const b of [...buildings.values()]) {
     if (b.sp && CAT[b.sp] && (CAT[b.sp].fixed || CAT[b.sp].green || CAT[b.sp].rect)) continue;

@@ -26,6 +26,7 @@ import { makeTraffic } from './traffic.js';
 import { drawStreets, southHighway, ERAS } from './place.js';
 import { makeDesigner } from './designer.js';
 import { makeMcp } from './mcp.js';
+import { makeCitizen } from './citizen.js';
 import { cloud } from './cloud.js';
 import { makePost } from './post.js';
 import { PRESETS, PRESET_KEYS, EXAMPLES, buildPreset } from './presets.js';
@@ -73,7 +74,7 @@ const game = {
   resetCity() {
     resetWorld(); roads.clear(); rRender.clear(); bRender.clear(); resetSim(); forests.reset(); game.undo.clear();
     const bb = setEdits([]); if (bb) { const G = MAP.G / CELL; updateLand(Math.floor(bb[0] * G) - 2, Math.floor(bb[1] * G) - 2, Math.ceil(bb[2] * G) + 2, Math.ceil(bb[3] * G) + 2); }
-    game.setAreas([], false); resetCity2(true); resetTech(); resetCulture(); game.life.reset(); game.traffic.reset(); game.setOverlay('none');
+    if (game.citizen) game.citizen.stop(); game.setAreas([], false); resetCity2(true); resetTech(); resetCulture(); game.life.reset(); game.traffic.reset(); game.setOverlay('none');
     sim.day = 1; sim.time = 10; sim.year0 = 2025; game.tools.state.selected = null; game.tools.cancel(); game.ui.showInfo(null); game.cloudId = null; game.cloudName = '';
   },
   // o: the start-screen choices
@@ -97,7 +98,7 @@ const game = {
     document.getElementById('hud').hidden = false; game.ui.setHud(true); game.ui.syncSound(); game.ui.refresh(true); canvas.focus();
   },
   toSetup() { game.mode = 'title'; const t = document.getElementById('title'); t.hidden = false; t.classList.remove('out'); document.getElementById('hud').hidden = true; document.getElementById('showHud').hidden = true; game.ui.titleErr(''); },
-  afterLoad() { game.traffic.reset(); game.life.rebuildTransit(); game.life.setCircuit(culture.f1.pts); game.setGfx(city.cfg.gfx || 'auto'); recompute(); game.audio.setOn(city.cfg.sound !== false); game.ui.resetTier(); game.ui.syncPops(); game.ui.refresh(true); },
+  afterLoad() { game.citizen.resume(); game.traffic.reset(); game.life.rebuildTransit(); game.life.setCircuit(culture.f1.pts); game.setGfx(city.cfg.gfx || 'auto'); recompute(); game.audio.setOn(city.cfg.sound !== false); game.ui.resetTier(); game.ui.syncPops(); game.ui.refresh(true); },
   async loadExample(k) {
     const ex = EXAMPLES.find((e) => e.k === k); if (!ex) throw new Error('That example city could not be found');
     const gen = ++game.exampleGen;   // a newer load, or another city starting, invalidates this one
@@ -140,12 +141,13 @@ W.hooks.added = (b) => { game.life.onAdded(b); cultureAdded(b); markDirty(); };
 W.hooks.removed = (b) => { cultureRemoved(b); markDirty(); };
 sim.onDay = () => {
   let len = 0; for (const s of roads.segs.values()) len += s.len;
-  recompute(); dailyEconomy(len); techDay(); cultureDay(); pulse(); game.checkAreas();
+  recompute(); dailyEconomy(len); techDay(); cultureDay(); pulse(); game.checkAreas(); game.citizen.season();
   if (city.cfg.money === 'budget' && city.treasury < 0 && sim.day % 2 === 0) game.ui.toast('The treasury is in the red', 'warn');
 };
 game.ui = makeUI(game);
 game.designer = makeDesigner(game);
 game.mcp = makeMcp(game);
+game.citizen = makeCitizen(game);
 
 // ---- demo district: a downtown grid on the real north-east corner of the city -------------------
 
@@ -177,7 +179,7 @@ function tick(dt) {
   buildingUniforms.uSkyRefl.value.copy(sky.zen).lerp(sky.hor, 0.5);
   { const neon = city.cfg.night === 'neon'; buildingUniforms.uGlow.value.set(neon ? 0.8 : 0.5, neon ? 3.0 : 1.5, neon ? 1.25 : 1.0); sky.neon = neon; }
   rRender.update(6); bRender.update(rig.target.x, rig.target.z, 7); flushOverlay();
-  game.life.update(dt, simDt); game.audio.update(dt); game.finder.update(dt); game.traffic.update(dt);
+  game.life.update(dt, simDt); game.citizen.update(); game.audio.update(dt); game.finder.update(dt); game.traffic.update(dt);
   sky.update(camera, rig.target, rig.dist, game.clock); terrain.updateLOD(camera.position);
   if (game.overlay !== 'none') { ovAcc += dt; if (ovAcc > 1.5) { ovAcc = 0; paintOverlay(game.overlay); } }
   uiAcc += dt; if (uiAcc > 0.2) { uiAcc = 0; if (game.mode === 'play') game.ui.update(); }
@@ -238,7 +240,7 @@ window.render_game_to_text = () => {
     city: { sat: +city.sat.toFixed(2), landValue: +city.lvAvg.toFixed(2), traffic: +city.trafficAvg.toFixed(2), noise: +city.noiseAvg.toFixed(2), transitShare: +city.transitShare.toFixed(2), rent: city.rent, money: city.cfg.money, treasury: Math.round(city.treasury), income: Math.round(city.income), expense: Math.round(city.expense), tourism: +city.tourism.toFixed(1), lines: city.lines.map((l) => `${l.type}:${l.stops.length / 2}`), feed: city.feed.length, hoods: city.hoodStats.length },
     tech: { phase: tech.phase, wave: tech.wave ? tech.wave.name : null, heat: +city.heat.toFixed(2), startups: tech.startups.filter((s) => s.status === 'active').length, ipos: tech.ipos },
     culture: { venues: culture.venues.length, artists: culture.artists.length, teams: Object.keys(culture.teams), live: culture.live.filter((e) => e.on).map((e) => e.name), fires: culture.fires.length, circuit: !!culture.f1.pts, olympics: culture.oly.stage, achievements: Object.keys(culture.ach).length },
-    design: game.designer.status(), mcp: game.mcp.status(),
+    design: game.designer.status(), mcp: game.mcp.status(), citizen: game.citizen.status(),
     weather: { fog: +city.wx.fog.toFixed(2), rain: +city.wx.rain.toFixed(2) }, overlay: game.overlay, life: game.life.counts(), gfx: city.cfg.gfx, ui: city.cfg.ui, cam: game.camMode,
     camera: { x: Math.round(rig.target.x), z: Math.round(rig.target.z), dist: Math.round(rig.dist), yaw: +rig.yaw.toFixed(2), pitch: +rig.pitch.toFixed(2) },
     selected: T.selected ? { id: T.selected.id, label: T.selected.label, floors: T.selected.floors, sp: T.selected.sp || null } : null,
