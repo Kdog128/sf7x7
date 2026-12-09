@@ -166,6 +166,11 @@ Times are UTC. Newest entries at the bottom.
 - 2026-12-09 06:58 `tests/placement.test.mjs` (6). They caught a tie: a 30° street is also a 15° step from the axes, and floating point sometimes picked the axis (0.03° off). Streets now win near-ties. 103 pass.
 - 2026-12-09 07:03 After: corner 6/6, flicker 0, curve setback spread 0.8 m, no stub, parallel 0°, perpendicular 90°, midpoint joined. Row drag checked with a real mouse drag (7 placed, one undo). Seven pairs, a row shot and the audit recording uploaded (frames checked). Wrote `qa/PLACEMENT.md` and a CHANGELOG entry.
 - 2026-12-09 07:20 Macroscope's security review on Kdog128/sf7x7#25 (already merged): saved permit applications reached the Permits tab's HTML (`left`, `id`) and `hold()` loops (`w`, `d`) unchecked. Fixed in a separate PR against `main`, Kdog128/sf7x7#37. `loadPermits` rebuilds each application from typed, bounded fields, and the tab coerces numbers. The new test also caught `key: '__proto__'` passing the `CAT` lookup; it must now be an own key. 94 tests pass and smoke is ok on that branch. Both review threads answered and resolved.
+- 2026-12-09 07:30 Review fixes from Macroscope, each on its own phase branch and merged forward (Phase 9 → 10 → 11):
+  - `qa/compare-sheets.mjs` treated an ffmpeg killed by a signal (status null) as success; it now throws (Kdog128/sf7x7#34, `9056ddf`).
+  - The Phase 10 facade bump could take `normalize()` of a zero vector when `det` is 0 (edge-on faces), giving NaN; the normal is now only replaced when the bumped vector has length (Kdog128/sf7x7#35, `5797683`). Checked on High in the browser: console empty, same look.
+
+  103 tests pass and smoke is ok on Phase 11. All three threads are answered and resolved.
 ## Phases 12–16: parallel track (agent `proceed-with-request`)
 
 The owner sent the Phase 12–16 brief to a new agent while the builder (`sf7x7-deep-work`) was still on Phase 1, so these phases run as a second stacked track. Each is its own branch and PR.
