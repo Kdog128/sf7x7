@@ -98,6 +98,7 @@ export function makeUI(game) {
         <div class="grp"><span>Size</span><input type="range" id="terraSize" min="40" max="320" step="10" value="${t.terraSize}" aria-label="Brush size" /></div><span class="hint">${t.terraMode === 'pier' ? 'Drag from the shore out into the water.' : 'Hold and drag. Roads and buildings stay put.'}</span>`;
     }
     el.classList.toggle('build-options', t.tool === 'build' && !game.readOnly);
+    el.classList.toggle('transit-options', t.tool === 'transit');
     el.dataset.buildTab = t.tool === 'build' ? t.buildCat : '';
     el.innerHTML = h; el.hidden = !h; el.scrollLeft = 0;
     for (const row of el.querySelectorAll('[data-build-scroll]')) {

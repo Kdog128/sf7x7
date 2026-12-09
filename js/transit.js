@@ -71,7 +71,7 @@ export function makeTransit(game) {
       l.sim = { ...st, vehicles: l.vehicles };
       (l.hist = l.hist || []).push(riders); if (l.hist.length > 80) l.hist.shift();
       city.transitRiders += riders;
-      mine.forEach((s, i) => { if (board[i] > 600) busy.push([s.x, s.z, 450 * Math.max(K, 0.6), Math.min(1, board[i] / 6000)]); });
+      mine.forEach((s, i) => { if (board[i] > 250) busy.push([s.x, s.z, 450 * Math.max(K, 0.6), Math.min(1, board[i] / 4000)]); });
     }
     const worst = lines.filter((l) => l.sim).sort((a, b) => b.sim.crowd - a.sim.crowd)[0];
     if (worst && worst.sim.crowd > 1.15 && sim.day % 2 === 0) post(`Couldn't get on the ${worst.name}. Third full one in a row. They need more ${worst.type === 'bus' ? 'buses' : 'trains'}.`, 'life', 'muni_diaries');
@@ -82,7 +82,7 @@ export function makeTransit(game) {
 
   // ---- growth: busy stations (city.js stamps them as extra transit reach, sim.js lifts the height cap) -------------
   const near = (x, z) => { let s = 0; for (const [bx, bz, r, v] of busy) { const d = Math.hypot(bx - x, bz - z); if (d < r) s = Math.max(s, v * (1 - d / r)); } return s; };
-  function todBonus(b) { if (!city.policies.transitUpzone || !busy.length) return 0; const [x, z] = bpos(b), s = near(x, z); return s > 0.45 ? 2 : s > 0.05 ? 1 : 0; }
+  function todBonus(b) { if (!city.policies.transitUpzone || !busy.length) return 0; const [x, z] = bpos(b), s = near(x, z); return s > 0.35 ? 2 : s > 0.03 ? 1 : 0; }
   // the dense zone for a light residential, shop, office or works lot near a busy station; 0 when it keeps its zone
   const upzone = (b) => (b.zone <= 7 && b.zone & 1 && todBonus(b) ? b.zone + 1 : 0);
 

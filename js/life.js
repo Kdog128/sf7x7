@@ -229,9 +229,15 @@ export function makeLife(game) {
   // Each route is cut into surface and underground runs: tunnels draw faint, vehicles in them are hidden,
   // a portal stands where a line goes under, and underground stops get a station entrance instead of a shelter.
   const straight = (x0, z0, x1, z1) => { const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 40)), out = []; for (let k = 0; k <= n; k++) out.push(x0 + ((x1 - x0) * k) / n, z0 + ((z1 - z0) * k) / n); return out; };
-  function rebuildTransit() {
+  // line ribbons widen as the camera pulls back, so a whole network still reads from city height
+  let ribbons = [], ribbonScale = 0;
+  function drawRibbons(scale) {
     for (const m of [...lineGroup.children]) { m.geometry.dispose(); m.material.dispose(); lineGroup.remove(m); }
-    vehicles = []; let ns = 0, ng = 0, wet = null;
+    ribbonScale = scale;
+    for (const r of ribbons) { const mat = new THREE.MeshBasicMaterial({ color: r.color, transparent: true, opacity: r.u ? 0.32 : 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 }), mesh = new THREE.Mesh(previewGeometry(r.run, r.w * scale), mat); mesh.renderOrder = 4; mesh.frustumCulled = false; lineGroup.add(mesh); }
+  }
+  function rebuildTransit() {
+    ribbons = []; vehicles = []; let ns = 0, ng = 0, wet = null;
     const box = (x, y, z, sx, sy, sz, c, dx = 0, dz = 1) => { if (ns < 1198) { put(stopMesh, ns, x, y, z, sx, sy, sz, dx, dz); stopMesh.setColorAt(ns++, col.set(c)); } };
     for (const l of city.lines) {
       const T = LINE_TYPES[l.type], st = l.stops, rail = railType(l.type); let path = [];
@@ -248,11 +254,7 @@ export function makeLife(game) {
         if (u !== was) { if (was >= 0) { const dx = clean[k + 2] - clean[k], dz = clean[k + 3] - clean[k + 1], dl = Math.hypot(dx, dz) || 1; box(clean[k], roadY(clean[k], clean[k + 1]), clean[k + 1], 7, 4.2, 9, 0x8d8a83, dx / dl, dz / dl); box(clean[k], roadY(clean[k], clean[k + 1]) + 4.2, clean[k + 1], 7.6, 0.6, 9.6, 0x6f6c66, dx / dl, dz / dl); } cur = [clean[k], clean[k + 1]]; runs[u].push(cur); was = u; if (u) under.push([cum[k / 2], cum[k / 2]]); }
         cur.push(clean[k + 2], clean[k + 3]); if (u) under[under.length - 1][1] = cum[k / 2 + 1];
       }
-      for (const u of [0, 1]) for (const run of runs[u]) {
-        if (run.length < 4) continue;
-        const mat = new THREE.MeshBasicMaterial({ color: l.color || T.color, transparent: true, opacity: u ? 0.32 : 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 });
-        const mesh = new THREE.Mesh(previewGeometry(run, l.type === 'ferry' ? 5 : u ? 3.4 : rail ? 3 : 2.2), mat); mesh.renderOrder = 4; mesh.frustumCulled = false; lineGroup.add(mesh);
-      }
+      for (const u of [0, 1]) for (const run of runs[u]) if (run.length >= 4) ribbons.push({ run, color: l.color || T.color, u, w: l.type === 'ferry' ? 5 : u ? 3.4 : rail ? 3 : 2.2 });
       const rec = { pts: clean, cum, len, under }, n = clamp(l.vehicles || defaultVehicles(l, len), 1, 40);
       for (let k = 0; k < n; k++) vehicles.push({ l, T, rec, s: (len * (k + 0.5)) / n, dir: k % 2 ? -1 : 1, wait: 0, stopsAt: [] });
       for (let k = 0; k < st.length; k += 2) {
@@ -264,6 +266,7 @@ export function makeLife(game) {
     }
     stopMesh.count = ns; stopSign.count = ng; stopMesh.instanceMatrix.needsUpdate = true; stopSign.instanceMatrix.needsUpdate = true;
     if (stopMesh.instanceColor) stopMesh.instanceColor.needsUpdate = true; if (stopSign.instanceColor) stopSign.instanceColor.needsUpdate = true;
+    drawRibbons(ribbonScale || 1);
   }
   const recAt = (rec, d, out) => { const p = rec.pts, c = rec.cum, n = c.length; d = clamp(d, 0, rec.len); let k = 0; while (k < n - 2 && c[k + 1] < d) k++; const l = c[k + 1] - c[k] || 1, t = (d - c[k]) / l; out[2] = (p[k * 2 + 2] - p[k * 2]) / l; out[3] = (p[k * 2 + 3] - p[k * 2 + 1]) / l; out[0] = p[k * 2] + out[2] * l * t; out[1] = p[k * 2 + 1] + out[3] * l * t; };
   function stepTransit(dt, night) {
@@ -478,6 +481,7 @@ export function makeLife(game) {
       const mv = game.mode === 'play' ? dt * Math.min(game.speed, 2) : dt * 0.6;
       vclock += mv; stepCars(mv, night, vclock); if (game.traffic) { game.traffic.frame(dt, night, vclock); game.traffic.overlay(dt); } stepPeds(mv, night); stepTransit(mv, night); stepWeather(dt, simDt); stepSites(); stepFires(mv); stepEvents(mv, night); stepParticles(dt);
       lineGroup.visible = game.tools.state.tool === 'transit' || game.overlay === 'transit';
+      if (lineGroup.visible) { const sc = Math.max(1, Math.min(10, Math.round(rig.dist / 700))); if (sc !== ribbonScale) drawRibbons(sc); }
     },
     onAdded, setCircuit, rebuildTransit, firework, confetti, route,
     // a closed loop through the given corners that follows streets; null when a corner is not near a street or no loop exists

@@ -109,9 +109,9 @@ function levelCap(b) {
   if (b.zone <= 8 && b.zone & 1) return developedShare(b, 6) > 0.4 ? max : 1;            // light zones mature with their block
   let cap = Math.min(max, 1 + Math.floor((tier + 1) / 2));
   if (sim.capBonus) cap = Math.min(max, cap + sim.capBonus(b));
-  const c = centrality(b), area = b.w * b.d;
-  cap = Math.min(cap, c > 0.5 ? 5 : c > 0.4 ? 4 : c > 0.28 ? 3 : c > 0.15 ? 2 : 1);
-  if (sim.todBonus) cap = Math.min(max, cap + sim.todBonus(b));   // busy stations lift the cap past the district's own centrality (Upzone near transit)
+  const c = centrality(b), area = b.w * b.d, tod = sim.todBonus ? sim.todBonus(b) : 0;
+  // Upzone near transit: a busy station stands in for a dense district around the lot, and lifts the tier's cap too
+  cap = tod ? Math.min(max, cap + tod) : Math.min(cap, c > 0.5 ? 5 : c > 0.4 ? 4 : c > 0.28 ? 3 : c > 0.15 ? 2 : 1);
   if (area < 6) cap = Math.min(cap, 3); else if (area < 9) cap = Math.min(cap, 4);
   return Math.max(1, cap - [0, 0, 0, 1, 1, 2][b.seed % 6]);              // not every owner builds to the limit
 }

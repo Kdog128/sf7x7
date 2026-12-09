@@ -2,6 +2,19 @@
 
 Player-facing changes, newest first. Each phase ships in its own PR; see `qa/LOG.md` for how the work was done and `qa/HANDOFF.md` for what is open.
 
+## Phase 15: BART and transit overhaul
+
+- **BART underground.** A new BART line type and a **Add BART** preset with the real stations from Daly City through Glen Park, the Mission, Civic Center, Powell, Montgomery and Embarcadero, then the Transbay tube to West Oakland and 12th Street. Tracks run in tunnels under the city and under the bay, surface in the East Bay, and every underground station gets a street entrance. BART opens with Daly City or Oakland (or at 25,000 residents on maps without nearby cities); until then the button explains why it's locked.
+- **Muni Metro in the subway.** Metro lines run underground along the Market Street corridor and on the street outside it, with a portal where they go down or come up. The F Market starter line is now mostly in the subway.
+- **Caltrain** from 4th and King down the peninsula edge (22nd Street, Bayshore, South San Francisco), as a line type and a preset.
+- **Line editing** in the Transit tool: click a line's name to select it, then drag its stops on the map, **Extend** it with new stops, **Split** it at a stop into two lines, set its **Vehicles** and pick a colour. Every edit is one undo step. Rail lines (BART, Caltrain) place stations anywhere on open land; buses and Muni stop on streets.
+- **Ridership model.** Riders come from the residents and jobs around each stop. Each line gets a headway from its length, speed, stops and vehicle count; crowding at the peak; delays from road traffic on its street-running parts (tunnels don't care); bunching and an on-time share. Overcrowded or bunched lines get posts in the feed.
+- **Transit tab** in the City panel: riders a day, share of homes near a stop, on-time share; per-line riders and peak crowding bars (the mark is a full vehicle); and a card per line with headway, vehicles (+/−), on-time, round trip, share underground and a ridership sparkline.
+- **Upzone near transit** (a new policy, also in the Transit tab): lots near busy stations may build taller, and light zoning there redevelops as the dense zone. Busy stations also raise land value, policy or not. Running costs grow with vehicles; fares come in as income.
+- **Growth no longer stalls when the zoning is full**, if you build transit and upzone around it: in the 10-year test the same city reached 18,310 residents with BART, two Muni lines and the policy, against 8,492 with no transit (see the PR for the full table). Growth then follows the network; a new line lifts it again.
+- **Phones:** the transit bar wraps into rows, so its hint and the line names stay readable (the hint used to squeeze into a one-word column).
+- Save format unchanged (still version 3): line types, colours, vehicles and stops already round-trip; saves without vehicle counts get defaults.
+
 ## Phase 14: Follow a citizen
 
 - **Follow someone:** **Follow a resident** in any home's details, or **More › Follow someone**, picks a person who lives there. Each has a name, age, job and employer, pay, home and rent, workplace, how they commute, favourite spots and a mood.
