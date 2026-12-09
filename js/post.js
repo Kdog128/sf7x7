@@ -1,10 +1,13 @@
-// Final image: bloom for lights, then a light colour grade. Skipped on Low graphics.
+// Final image: bloom for lights, then a light colour grade. Skipped on Low graphics. On High and Ultra, ambient
+// occlusion (GTAO, vendored from three.js r183) goes first; it is built the first time it is switched on (ao()), so
+// Medium never pays for it.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 
 const GRADE = {
   uniforms: { tDiffuse: { value: null }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uLift: { value: new THREE.Vector3(0, 0, 0) }, uSat: { value: 1 }, uVig: { value: 0.2 } },
@@ -30,8 +33,20 @@ export function makePost(renderer, scene, camera) {
   const grade = new ShaderPass(GRADE); composer.addPass(grade);
   composer.addPass(new OutputPass());
   const DAY = new THREE.Vector3(1.035, 1.0, 0.95), NIGHT_REAL = new THREE.Vector3(0.98, 1.0, 1.05), NIGHT_NEON = new THREE.Vector3(0.96, 0.98, 1.1), ZERO = new THREE.Vector3(0, 0, 0), LIFT_NEON = new THREE.Vector3(0.012, 0.0, 0.028), LIFT_REAL = new THREE.Vector3(0.004, 0.003, 0.008);
+  let gtao = null;
   return {
     enabled: true,
+    // ambient occlusion in the corners, at kerbs and under eaves: a few metres, faded out with distance
+    ao(on) {
+      if (on && !gtao) {
+        const s = renderer.getDrawingBufferSize(new THREE.Vector2());
+        gtao = new GTAOPass(scene, camera, s.x, s.y); gtao.output = GTAOPass.OUTPUT.Default; gtao.blendIntensity = 0.85;
+        gtao.updateGtaoMaterial({ radius: 6, distanceExponent: 1.4, thickness: 6, scale: 1.1, samples: 12, distanceFallOff: 1, screenSpaceRadius: false });
+        gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 10 });
+        composer.insertPass(gtao, 1);
+      }
+      if (gtao) gtao.enabled = on;
+    },
     setSize(w, h, pr) { composer.setPixelRatio(pr); composer.setSize(w, h); },
     // night: 0..1, golden: 0..1 (low sun), neon: stylized night mode
     update(night, golden, neon) {

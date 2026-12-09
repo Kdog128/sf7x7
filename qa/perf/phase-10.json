@@ -1,0 +1,162 @@
+[
+ {
+  "side": "before",
+  "gfx": "low",
+  "view": "opening",
+  "frameMs": 256.8,
+  "calls": 48,
+  "tris": 661616,
+  "textures": 16,
+  "geometries": 55
+ },
+ {
+  "side": "before",
+  "gfx": "low",
+  "view": "close",
+  "frameMs": 350.6,
+  "calls": 44,
+  "tris": 611410,
+  "textures": 16,
+  "geometries": 55
+ },
+ {
+  "side": "before",
+  "gfx": "medium",
+  "view": "opening",
+  "frameMs": 582.2,
+  "calls": 73,
+  "tris": 965405,
+  "textures": 18,
+  "geometries": 54
+ },
+ {
+  "side": "before",
+  "gfx": "medium",
+  "view": "close",
+  "frameMs": 613.8,
+  "calls": 78,
+  "tris": 945631,
+  "textures": 18,
+  "geometries": 57
+ },
+ {
+  "side": "before",
+  "gfx": "high",
+  "view": "opening",
+  "frameMs": 597.4,
+  "calls": 73,
+  "tris": 965385,
+  "textures": 18,
+  "geometries": 54
+ },
+ {
+  "side": "before",
+  "gfx": "high",
+  "view": "close",
+  "frameMs": 665.2,
+  "calls": 76,
+  "tris": 980007,
+  "textures": 18,
+  "geometries": 56
+ },
+ {
+  "side": "before",
+  "gfx": "ultra",
+  "view": "opening",
+  "frameMs": 583.4,
+  "calls": 73,
+  "tris": 965453,
+  "textures": 18,
+  "geometries": 54
+ },
+ {
+  "side": "before",
+  "gfx": "ultra",
+  "view": "close",
+  "frameMs": 656.8,
+  "calls": 78,
+  "tris": 1013187,
+  "textures": 18,
+  "geometries": 57
+ },
+ {
+  "side": "after",
+  "gfx": "low",
+  "view": "opening",
+  "frameMs": 280.2,
+  "calls": 47,
+  "tris": 661400,
+  "textures": 16,
+  "geometries": 54
+ },
+ {
+  "side": "after",
+  "gfx": "low",
+  "view": "close",
+  "frameMs": 277.5,
+  "calls": 44,
+  "tris": 611694,
+  "textures": 16,
+  "geometries": 55
+ },
+ {
+  "side": "after",
+  "gfx": "medium",
+  "view": "opening",
+  "frameMs": 580.3,
+  "calls": 72,
+  "tris": 965497,
+  "textures": 18,
+  "geometries": 53
+ },
+ {
+  "side": "after",
+  "gfx": "medium",
+  "view": "close",
+  "frameMs": 633.6,
+  "calls": 78,
+  "tris": 945599,
+  "textures": 18,
+  "geometries": 57
+ },
+ {
+  "side": "after",
+  "gfx": "high",
+  "view": "opening",
+  "frameMs": 1010.8,
+  "calls": 135,
+  "tris": 1930719,
+  "textures": 26,
+  "geometries": 66
+ },
+ {
+  "side": "after",
+  "gfx": "high",
+  "view": "close",
+  "frameMs": 1132.3,
+  "calls": 145,
+  "tris": 1997675,
+  "textures": 26,
+  "geometries": 69
+ },
+ {
+  "side": "after",
+  "gfx": "ultra",
+  "view": "opening",
+  "frameMs": 1001.7,
+  "calls": 135,
+  "tris": 1932119,
+  "textures": 26,
+  "geometries": 66
+ },
+ {
+  "side": "after",
+  "gfx": "ultra",
+  "view": "close",
+  "frameMs": 1126.8,
+  "calls": 141,
+  "tris": 2060771,
+  "textures": 26,
+  "geometries": 68
+ }
+]

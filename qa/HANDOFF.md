@@ -2,7 +2,7 @@
 
 You're taking over a long-running task on **Kdog128/sf7x7** from another coding agent. This file is meant to be everything you need. Read all of it before you act. Then keep `qa/LOG.md` (timestamped entries for every start, finish, blocker, plan change and judgment call) and **this file** current at the end of every step, and push both, so the next agent can take over from you the same way.
 
-Last updated: 2026-12-09 05:50 UTC, by `sf7x7-deep-work` (Claude): Phase 9 done, starting Phase 10.
+Last updated: 2026-12-09 07:45 UTC, by `sf7x7-deep-work` (Claude): Phase 11 done; every builder phase has a PR; review fixes on #34, #35 and #37 done and merged forward.
 
 ---
 
@@ -18,13 +18,13 @@ Last updated: 2026-12-09 05:50 UTC, by `sf7x7-deep-work` (Claude): Phase 9 done,
 | 5 Permit queue and NIMBY | `murmur/phase-5-permits` | https://github.com/Kdog128/sf7x7/pull/25 (base `murmur/phase-4-coverage-balance`) | **Merged** into `main` by the owner (2026-12-09 04:34, the whole stack at once). Notes: `qa/PERMITS.md`. Save v3. |
 | 6 Microclimates | `murmur/phase-6-microclimates` | https://github.com/Kdog128/sf7x7/pull/27 (base `murmur/phase-5-permits`) | **Merged** into `main` by the owner (2026-12-09 04:34, the whole stack at once). Notes: `qa/MICROCLIMATE.md`. |
 | 7 Claude citizen feed | `murmur/phase-7-ai-feed` | https://github.com/Kdog128/sf7x7/pull/28 (base `murmur/phase-6-microclimates`) | **Merged** into `main` by the owner (2026-12-09 04:34, the whole stack at once). Notes: `qa/AIFEED.md`. |
-| 8 Timelapse export | `murmur/phase-8-timelapse` | https://github.com/Kdog128/sf7x7/pull/33 (base `main`) | Done, PR open. Notes: `qa/TIMELAPSE.md`. |
-| 9 Final QA and report | `murmur/phase-9-final-qa` | https://github.com/Kdog128/sf7x7/pull/34 (base `murmur/phase-8-timelapse`) | Done, PR open. `qa/FINAL_REPORT.md`, `qa/COMPARE.md`. |
-| 10 Visual pass (added by the owner) | `murmur/phase-10-visual` | — | **In progress** (see section 5) |
-| 11 Placement and snapping (added by the owner) | `murmur/phase-11-placement` | — | not started |
+| 8 Timelapse export | `murmur/phase-8-timelapse` | https://github.com/Kdog128/sf7x7/pull/33 (base `main`) | **Merged** into `main` (#34 into the Phase 8 branch, then #33 into `main`, 2026-12-09 23:34). Notes: `qa/TIMELAPSE.md`. |
+| 9 Final QA and report | `murmur/phase-9-final-qa` | https://github.com/Kdog128/sf7x7/pull/34 (base `murmur/phase-8-timelapse`) | **Merged** into `main` (#34 into the Phase 8 branch, then #33 into `main`, 2026-12-09 23:34). `qa/FINAL_REPORT.md`, `qa/COMPARE.md`. |
+| 10 Visual pass (added by the owner) | `murmur/phase-10-visual` | https://github.com/Kdog128/sf7x7/pull/35 (base `murmur/phase-9-final-qa`) | Done, PR open. Notes: `qa/VISUAL.md`. |
+| 11 Placement and snapping (added by the owner) | `murmur/phase-11-placement` | https://github.com/Kdog128/sf7x7/pull/36 (base `murmur/phase-10-visual`) | Done, PR open. Notes: `qa/PLACEMENT.md`. |
 | 12–16 (added by the owner) | `murmur/phase-12-smartfill` … `murmur/phase-16-landmarks` | Kdog128/sf7x7#17 (Phase 12, merged) | **Not this track.** Owned by the parallel agent `proceed-with-request`; its handoff and the verbatim 12–16 brief are the second half of this file. |
 
-**Exact next action:** create `murmur/phase-10-visual` from `origin/main`, merge `origin/murmur/phase-9-final-qa` (which carries Phase 8) and `origin/main`, then do Phase 10 as in section 5.
+**Exact next action:** every builder phase (0–11) has a PR. Nothing is left to build on this track. Answer review comments and CI failures on the open PR, Kdog128/sf7x7#39 when they arrive. After a merge, a stacked PR may need its base branch merged in; resolve and log any conflicts. Don't start Phases 12–16: they belong to the parallel agent.
 
 ---
 
@@ -301,27 +301,17 @@ Judgment calls already made (keep them unless you have a reason; if you change o
 
 ---
 
-## 5. Current phase: Phase 10 (visual pass)
+## 5. Current state: every builder phase is done
 
-Branch `murmur/phase-10-visual`: from `origin/main`, merge `origin/murmur/phase-9-final-qa` (which carries Phase 8) and `origin/main`. PR base: the newest open phase branch (`murmur/phase-9-final-qa` while Kdog128/sf7x7#34 is open), otherwise `main`. The owner's brief is in section 4, item 5 (verbatim). In short:
-- **Lighting:** SSAO or N8AO, better shadow maps, an environment map so glass reflects the sky, AgX or ACES tone mapping with a light grade.
-- **Materials:** facade normal maps and detail textures generated in code (window depth, brick, stone), subtle weathering, per-building colour variation. No downloaded models or texture packs.
-- **Level-of-detail extras when near:** cornices, window frames, rooftop units, fire escapes.
-- **Fix two Phase 0 issues:** the bright teal night ground, and the street camera in trees and lamps.
-- **All new effects only on High and Ultra; Low and Medium look and perform exactly as now.**
-- **Evidence:** before/after for every starter city at day and night; perf HUD numbers before and after at each preset. Note that real-GPU frame rate can't be measured here (the owner tests on a MacBook Air).
+- Phases 0–7: merged into `main`.
+- **Security fix:** Kdog128/sf7x7#37 (base `main`, independent of the stack). It validates saved permit applications, after Macroscope's security review on #25: markup in `left`/`id` reached the Permits tab's HTML, and a huge `w`/`d` hung the load. Both review threads on #25 are answered and resolved.
+- Phases 8 and 9: merged into `main` (2026-12-09 23:34).
+- Phase 10: Kdog128/sf7x7#35 was merged into `murmur/phase-9-final-qa` after that branch was already on `main`, so **Phase 10 is not on `main` yet**. GitHub won't retarget the stacked #36, so **Kdog128/sf7x7#39** (head `murmur/phase-11-placement`, base `main`) brings Phases 10 and 11 to `main`. It is merged with `main` already, with 108 tests passing and smoke ok. #36 was later merged into the same old branch, so #39 is the only way left for Phases 10 and 11 to reach `main`. Merge them in that order. Retarget each to `main` before merging, as `qa/MERGE_LOG.md` describes.
+- The parallel track (Phases 12–16) has Kdog128/sf7x7#32 to integrate its stack with `main`. Its save v4 must include Phase 5's permit queue (v3); see `qa/FINAL_REPORT.md`.
 
-Notes for the build:
-- **three.js is r183, vendored** in `vendor/three/` with only `EffectComposer`, `RenderPass`, `ShaderPass`, `UnrealBloomPass`, `OutputPass` and `MaskPass`. For ambient occlusion, vendor `GTAOPass` (or `SSAOPass`) and its shaders from the **same r183 release** under `vendor/three/postprocessing/`, keeping three's licence. That is not an npm dependency or a CDN. N8AO is a separate package, so prefer GTAO.
-- **The post pipeline** is `js/post.js` (`makePost`: bloom, `GRADE` shader, `OutputPass`), built lazily in `main.js render()` when `game.fx`. Graphics presets: `game.setGfx(...)` and `game.life.setQuality(...)`. Find where low, medium, high and ultra differ (`grep -n "ultra" js/*.js`) and gate every new effect on high/ultra.
-- **Tone mapping:** `renderer.toneMapping` (AgX is available in r183). It must not change Low or Medium, so set it per preset.
-- **Environment map:** `PMREMGenerator.fromScene` of the sky (`js/sky.js`) once per hour of change, used as `scene.environment` for the window and glass materials (`js/buildings.js`, the facade shader around line 535). High and Ultra only.
-- **Facade detail:** `js/buildings.js` already has a window shader (`pulse()` grid, `lod`). Add normal-like shading (window recess, brick or stone courses) in that shader behind a define or uniform that Low and Medium never turn on, and hash the per-building colour variation from `b.seed`.
-- **Near detail:** extra instanced meshes (cornice strips, window frames, rooftop units, fire escapes) built per chunk only within about 300 m on High and Ultra, through the `Batcher` (`js/batch.js`) LOD machinery.
-- **Night teal ground:** terrain colour at night (`js/terrain.js` ground shader and `SURVEY_GLSL`, `js/sky.js` night colours). The owner asks for this fix in general, not only on High; Phase 0 item 5.
-- **Street camera:** `game.setCam('street')` in `main.js`. Step along the street until no tree, lamp or building is within about 12 m (idea 1 in `qa/IDEAS.md`).
-- **Timelapse snapshots render through `render()`,** so they pick up the new look on High and Ultra. Check them.
-- **Evidence:** `qa/pair.mjs` (`--before 3001 --after 3000`) for each starter at day and night, per preset; `qa/perf.mjs` or `window.perfSample` at Low, Medium, High and Ultra before and after. The owner rules apply: labelled pairs only for what changed.
+If something comes back:
+- **A review comment or CI failure** on a phase PR: fix it on that phase's branch, then merge that branch forward into the later phase branches (log the conflicts).
+- **The owner asks for more** (for example, AO on Ultra only if the MacBook Air struggles): `js/hq.js` `set()` → `post.ao(on && ultra)`; record the request in section 4.
 
 ## 6. Open problems and findings for later phases
 
@@ -343,6 +333,10 @@ Other notes:
 - `qa/IDEAS.md` has five ideas so far.
 
 Half-finished work: none outside section 5.
+
+Phase 11 facts for later: `js/snap.js` (`pickStreet` with hysteresis and the corner rule, `snapAngle`/`refsNear` relative steps, `midpointSnap`, `pointAt`, `MIN_SEG`). `place.js` `snapToStreet(..., pick)` uses half-metre steps from 1 m (square lots) or 3.5 m (turned lots). `tools.js` exposes `lotFor(key, h)` and has `buildRow` (mode `brow` drags). The audit is `qa/placement-audit.mjs` (before/after JSON in `qa/placement/`).
+
+Phase 10 facts for later: `js/hq.js` (`makeHQ`: `set(on)` on High, Ultra and Auto-at-High; `update`; `post`), `js/detail.js` (near detail from recorded facade boxes; `BuildingRenderer.setDetail`, a DETAIL batch source drawn within 700 m), vendored `GTAOPass` (`vendor/three/postprocessing`, `shaders`, `math`). `Batcher` `lod` takes a list. The night ground fix (`terrain.js` `nightGround`) and the street camera (`setCam('street')`) apply on every preset. On High and Ultra, SwiftShader frames are about 1.7× slower (AO draws the scene twice); `qa/VISUAL.md` has the numbers.
 
 Phase 9 facts for later: the trial merge of the parallel track's open PRs (Kdog128/sf7x7#19, #20, #23, #26) into `main` + Phase 8 conflicts in up to 13 files, including **`js/save.js` (v3 here vs v4 there)**. `qa/FINAL_REPORT.md` has the recommended order. No agent was reachable on this machine to tell, so it is recorded there and here. `qa/compare-sheets.mjs` builds baseline/final contact sheets. `qa/ui-surfaces.mjs` now handles the cloud example loading (it used to expect an error).
 

@@ -149,6 +149,8 @@ export class Roads {
     }
     return best;
   }
+  // how many segments meet at this end point (3 or more: a junction)
+  degree(x, z) { const n = this.nodes.get(nkey(x, z)); return n ? n.segs.size : 0; }
   nearestSeg(x, z, r) {
     let best = null;
     for (const id of this.near(x - r, z - r, x + r, z + r)) {
