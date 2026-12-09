@@ -19,7 +19,7 @@ Last updated: 2026-12-09 05:50 UTC, by `sf7x7-deep-work` (Claude): Phase 9 done,
 | 6 Microclimates | `murmur/phase-6-microclimates` | https://github.com/Kdog128/sf7x7/pull/27 (base `murmur/phase-5-permits`) | **Merged** into `main` by the owner (2026-12-09 04:34, the whole stack at once). Notes: `qa/MICROCLIMATE.md`. |
 | 7 Claude citizen feed | `murmur/phase-7-ai-feed` | https://github.com/Kdog128/sf7x7/pull/28 (base `murmur/phase-6-microclimates`) | **Merged** into `main` by the owner (2026-12-09 04:34, the whole stack at once). Notes: `qa/AIFEED.md`. |
 | 8 Timelapse export | `murmur/phase-8-timelapse` | https://github.com/Kdog128/sf7x7/pull/33 (base `main`) | Done, PR open. Notes: `qa/TIMELAPSE.md`. |
-| 9 Final QA and report | `murmur/phase-9-final-qa` | PHASE9PR (base `murmur/phase-8-timelapse`) | Done, PR open. `qa/FINAL_REPORT.md`, `qa/COMPARE.md`. |
+| 9 Final QA and report | `murmur/phase-9-final-qa` | https://github.com/Kdog128/sf7x7/pull/34 (base `murmur/phase-8-timelapse`) | Done, PR open. `qa/FINAL_REPORT.md`, `qa/COMPARE.md`. |
 | 10 Visual pass (added by the owner) | `murmur/phase-10-visual` | — | **In progress** (see section 5) |
 | 11 Placement and snapping (added by the owner) | `murmur/phase-11-placement` | — | not started |
 | 12–16 (added by the owner) | `murmur/phase-12-smartfill` … `murmur/phase-16-landmarks` | Kdog128/sf7x7#17 (Phase 12, merged) | **Not this track.** Owned by the parallel agent `proceed-with-request`; its handoff and the verbatim 12–16 brief are the second half of this file. |
@@ -303,7 +303,7 @@ Judgment calls already made (keep them unless you have a reason; if you change o
 
 ## 5. Current phase: Phase 10 (visual pass)
 
-Branch `murmur/phase-10-visual`: from `origin/main`, merge `origin/murmur/phase-9-final-qa` (which carries Phase 8) and `origin/main`. PR base: the newest open phase branch (`murmur/phase-9-final-qa` while #9 is open), otherwise `main`. The owner's brief is in section 4, item 5 (verbatim). In short:
+Branch `murmur/phase-10-visual`: from `origin/main`, merge `origin/murmur/phase-9-final-qa` (which carries Phase 8) and `origin/main`. PR base: the newest open phase branch (`murmur/phase-9-final-qa` while Kdog128/sf7x7#34 is open), otherwise `main`. The owner's brief is in section 4, item 5 (verbatim). In short:
 - **Lighting:** SSAO or N8AO, better shadow maps, an environment map so glass reflects the sky, AgX or ACES tone mapping with a light grade.
 - **Materials:** facade normal maps and detail textures generated in code (window depth, brick, stone), subtle weathering, per-building colour variation. No downloaded models or texture packs.
 - **Level-of-detail extras when near:** cornices, window frames, rooftop units, fire escapes.
