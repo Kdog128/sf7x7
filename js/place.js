@@ -108,15 +108,6 @@ export function turnStructure(game, b, how) {
 export const placeLot = (game, key, L, opts = {}) => place(game, key, L.i, L.j, L.w, L.d, L.front, { ...opts, turn: L.yaw ? L : null });
 
 // ---- Smart-fill: dress an area with street furniture and planting ------------------------------------
-export function parsePrompt(text) {
-  const t = ` ${text.toLowerCase()} `;
-  // a keyword counts unless the words just before it negate it ("no benches", "without any lamps")
-  const has = (...w) => w.some((q) => { for (let i = t.indexOf(q); i >= 0; i = t.indexOf(q, i + 1)) { if (!/(\bno|\bnot|without|skip|\bzero|\bnever|\bfewer|\bless)\s+(\w+\s+){0,2}$/.test(t.slice(Math.max(0, i - 28), i))) return true; } return false; });
-  const items = { tree: has('tree', 'leaf', 'green', 'forest', 'shade', 'wood', 'park'), bench: has('bench', 'seat', 'sit', 'rest'), lamp: has('lamp', 'light', 'lit ', 'night', 'safe'), planter: has('planter', 'flower', 'garden', 'bloom', 'plant'), fountain: has('fountain', 'water', 'pond'), plaza: has('plaza', 'square', 'paved', 'piazza', 'market') };
-  if (!Object.values(items).some(Boolean)) Object.assign(items, { tree: true, bench: true, lamp: true });
-  const density = has('dense', 'lush', 'lots', 'heavy', 'full', 'packed', 'jungle') ? 0.9 : has('sparse', 'few', 'minimal', 'light touch', 'subtle', 'some') ? 0.25 : 0.55;
-  return { items, density };
-}
 export function smartFill(game, a, b, items, density) {
   const i0 = clamp(toI(Math.min(a.x, b.x)), 0, GX - 1), i1 = clamp(toI(Math.max(a.x, b.x)), 0, GX - 1), j0 = clamp(toJ(Math.min(a.z, b.z)), 0, GZ - 1), j1 = clamp(toJ(Math.max(a.z, b.z)), 0, GZ - 1);
   if ((i1 - i0 + 1) * (j1 - j0 + 1) > 40000) { game.ui.toast('Pick a smaller area', 'warn'); return 0; }
