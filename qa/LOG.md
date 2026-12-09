@@ -90,6 +90,14 @@ Times are UTC. Newest entries at the bottom.
 - 2026-12-09 04:55 Browser playthrough. Market Street never grows past 8 floors (the tier cap), so growth applications are a big-city mechanic. On the cloud city (v2 save, so reviews start off), switched on in the menu: about 9 applications (9–37 floors) in one game day, appeals in the feed, fast-track with political capital. Fixed on the way: Salesforce Tower's appeal odds hit the 85% cap because the height term counted all 78 floors (now capped at 20 over the line); and a Phase 2 message, so "Build at real site" on an already-built landmark just says so.
 - 2026-12-09 05:00 Evidence. The cloud city's towers hide lots and its timing is random, so the Proposed-lot and fast-track pairs use a controlled arena placement beside Market Street instead. The held lot read poorly (grass and a small sign), so I added a bare-earth pad (overlay bit 64) and a larger merged sign. Four pairs uploaded; `qa/PERMITS.md` written.
 
+## Phase 6: microclimates
+
+- 2026-12-09 05:05 `murmur/phase-6-microclimates` from `origin/main`, then merged `origin/murmur/phase-5-permits` and `origin/main`. No conflicts.
+- 2026-12-09 05:10 Built `js/climate.js`: a fog field on the 64 m city grid that marches west and west-northwest from each cell to the ocean, fading with distance and with the highest ridge crossed. The second direction is what brings fog to the Marina through the Golden Gate. Sunset 0.64, Richmond 0.55, Marina 0.44, Mission, Potrero and Dogpatch 0.06, Noe Valley 0.02. Same on all three maps.
+- 2026-12-09 05:15 Wired it in: land value and apartment satisfaction (`city.js`), sunny shops, venue crowds and event weather (`culture.js`), the Microclimate overlay with a legend, and the fog bank shader samples the field as a texture with a daily reach (`life.js`). The marine layer only runs with automatic weather, so the QA captures (manual clear weather) are unchanged.
+- 2026-12-09 05:25 `tests/climate.test.mjs` (5 tests). 76 pass; smoke ok on all four starters.
+- 2026-12-09 05:30 Evidence. The first street shots were in spring at a low camera and the bank barely showed; moved to summer and a wider view down the avenues. Four labeled images uploaded (the single frames that make them up were not). Fog bank cost: 5 draw calls, about 8% frame time on SwiftShader at 6pm, two runs. Wrote `qa/MICROCLIMATE.md`.
+
 ## Phases 12–16: parallel track (agent `proceed-with-request`)
 
 The owner sent the Phase 12–16 brief to a new agent while the builder (`sf7x7-deep-work`) was still on Phase 1, so these phases run as a second stacked track. Each is its own branch and PR.

@@ -2,7 +2,7 @@
 
 You're taking over a long-running task on **Kdog128/sf7x7** from another coding agent. This file is meant to be everything you need. Read all of it before you act. Then keep `qa/LOG.md` (timestamped entries for every start, finish, blocker, plan change and judgment call) and **this file** current at the end of every step, and push both, so the next agent can take over from you the same way.
 
-Last updated: 2026-12-09 05:00 UTC, by `sf7x7-deep-work` (Claude): Phase 5 done, starting Phase 6.
+Last updated: 2026-12-09 05:40 UTC, by `sf7x7-deep-work` (Claude): Phase 6 done, starting Phase 7.
 
 ---
 
@@ -16,15 +16,15 @@ Last updated: 2026-12-09 05:00 UTC, by `sf7x7-deep-work` (Claude): Phase 5 done,
 | 3 Test suite | `murmur/phase-3-tests` | https://github.com/Kdog128/sf7x7/pull/22 (base `murmur/phase-2-bugs`) | Done, PR open. `npm test` (56 tests, ~1 s), `npm run qa:smoke`. |
 | 4 Untested paths and balance | `murmur/phase-4-coverage-balance` | https://github.com/Kdog128/sf7x7/pull/24 (base `murmur/phase-3-tests`) | Done, PR open. Report: `qa/PHASE4.md`. |
 | 5 Permit queue and NIMBY | `murmur/phase-5-permits` | https://github.com/Kdog128/sf7x7/pull/25 (base `murmur/phase-4-coverage-balance`) | Done, PR open. Notes: `qa/PERMITS.md`. Save v3. |
-| 6 Microclimates | `murmur/phase-6-microclimates` | — | **In progress** (see section 5) |
-| 7 Claude citizen feed | `murmur/phase-7-ai-feed` | — | not started |
+| 6 Microclimates | `murmur/phase-6-microclimates` | PHASE6PR (base `murmur/phase-5-permits`) | Done, PR open. Notes: `qa/MICROCLIMATE.md`. |
+| 7 Claude citizen feed | `murmur/phase-7-ai-feed` | — | **In progress** (see section 5) |
 | 8 Timelapse export | `murmur/phase-8-timelapse` | — | not started |
 | 9 Final QA and report | `murmur/phase-9-final-qa` | — | not started |
 | 10 Visual pass (added by the owner) | `murmur/phase-10-visual` | — | not started |
 | 11 Placement and snapping (added by the owner) | `murmur/phase-11-placement` | — | not started |
 | 12–16 (added by the owner) | `murmur/phase-12-smartfill` … `murmur/phase-16-landmarks` | Kdog128/sf7x7#17 (Phase 12, merged) | **Not this track.** Owned by the parallel agent `proceed-with-request`; its handoff and the verbatim 12–16 brief are the second half of this file. |
 
-**Exact next action:** create `murmur/phase-6-microclimates` (from `origin/main`, then merge `origin/murmur/phase-5-permits` and `origin/main`), then build Phase 6 as in section 5.
+**Exact next action:** create `murmur/phase-7-ai-feed` (from `origin/main`, then merge `origin/murmur/phase-6-microclimates` and `origin/main`), then build Phase 7 as in section 5.
 
 ---
 
@@ -301,24 +301,20 @@ Judgment calls already made (keep them unless you have a reason; if you change o
 
 ---
 
-## 5. Current phase: Phase 6 (microclimates)
+## 5. Current phase: Phase 7 (Claude citizen feed)
 
-Branch `murmur/phase-6-microclimates`: from `origin/main`, then merge `origin/murmur/phase-5-permits` and `origin/main`. PR base: `murmur/phase-5-permits`. The brief is in section 3 (Phase 6). Design notes:
-- **New module `js/climate.js`:** a static fog-frequency field on the city's 64 m grid (`LW × LH` in `js/city.js`).
-  - Highest by the ocean (west edge: Sunset, Richmond), lowest in the Mission, Potrero and Dogpatch.
-  - Hills shelter what lies east of them: march west from each cell and accumulate terrain height above it (`heightAt`). Twin Peaks (`HILLS` in `js/terrain.js`) should leave the Mission sunny.
-  - Use real geography through `ll()` (the Pacific is west).
-- **Effects:**
-  - land value slightly down with fog (`city.js recompute`, the `g.lv` line), and satisfaction down for some resident types
-  - sunny cells boost cafés, rooftop bars and outdoor events: shops (`zone 3, 4, 10, 11`), `CAT` night venues and festivals
-  - festival and Grand Prix weather is worse in foggy places (`culture.js`: `startEvent`, `raceNow`)
-- **Overlay:** add `['fog', 'Microclimate']` to `OVERLAYS` in `js/city.js`, plus a ramp in `panels.js` RAMPS and a legend note (`OVERLAY_NOTE`).
-- **Visual fog bank** (`js/life.js` around line 285: four fog plane layers with `fogMat`): make its density follow the field and the time of day. It rolls in from the west in the afternoon and burns off in the morning; the shader samples the field as a texture.
-- **Saves:** the field is computed, not saved. Any new state means v3 + migration (Phase 5 already made v3).
-- **Tests:** the field (Sunset foggier than the Mission; east of Twin Peaks sheltered), and the effects on land value and events.
-- **Screenshots** (owner rules: labeled pairs): the overlay; the same street at 8am, 1pm and 6pm; the Sunset vs the Mission at the same moment.
+Branch `murmur/phase-7-ai-feed`: from `origin/main`, then merge `origin/murmur/phase-6-microclimates` and `origin/main`. PR base: `murmur/phase-6-microclimates`. The brief is in section 3 (Phase 7). Design notes:
+- **Server: `api/feed.js`**, an ES module following `api/design.js` (Phase 12 replaced `api/detail.js`, which was a CommonJS file that Vercel could not load under `"type": "module"`). Copy its shape: `export default async function handler(req, res)`, read `process.env.ANTHROPIC_API_KEY`, validate and size-cap the body, a fixed JSON output schema, a timeout, an in-memory cache keyed by a hash of the snapshot, and a fake-model hook for tests (see `tests/design-api.test.mjs`). `dev-server.mjs` must route `/api/feed` the same way it routes `/api/design`.
+- **Request:** a compact snapshot built client-side: city name, year and season, population, neighborhoods (parody names in share views) with rent, satisfaction and fog, recent events (`city.feed` and the culture log), the tech wave (`city.heat`, era), traffic hotspots, and the permit queue (`js/permits.js`: `permits.queue`, appeals, denials).
+- **Response:** 5–10 posts `{handle, text, kind}`, each text ≤ 200 characters, handles from a varied pool. Sanitize on both sides: strip markup and drop anything that names a real private individual (the prompt forbids it; the client escapes with `esc()`).
+- **Prompt rules:** SF voice, PG-13, no real private individuals, public figures and businesses only through the parody-name system in share views (check how `js/names.js` or the share view picks parody names: `grep -rn parody js/`).
+- **Client: a new module `js/aifeed.js`.** At most one call per game season (4 per game year). Batch the posts into `city.feed` over the season, not all at once. Off by default, with a settings checkbox in the menu (like `permitsOn`) saved in `city.cfg`. With no key, a failed call, a timeout or a bad shape, it falls back quietly to the template posts: no console errors (`console.warn` at most once, or nothing), and no toast.
+- **Mock mode `?feedmock=1`:** client-side canned posts chosen by the snapshot (boom, bust, big event), so the feature shows without a key or server.
+- **Saves:** if the toggle lives in `city.cfg` it is already saved; a v1/v2/v3 save must load with the feed off. Don't bump the version unless the save gains new state.
+- **Tests:** `tests/feed-api.test.mjs` (fake model: request shape, schema, cache, refusal, limits, sanitizing, PG-13 and names rules in the prompt) and `tests/aifeed.test.mjs` (once-per-season limit, fallback without a key, mock mode, the off toggle).
+- **Screenshots** (owner rules: labeled pairs): the feed in mock mode during a boom, a bust and a big event, each next to the template feed for the same moment.
 
-Then: update `qa/LOG.md` and this file, open the PR, start Phase 7.
+Then: update `qa/LOG.md` and this file, open the PR, start Phase 8.
 
 ## 6. Open problems and findings for later phases
 
@@ -340,6 +336,8 @@ Other notes:
 - `qa/IDEAS.md` has five ideas so far.
 
 Half-finished work: none outside section 5.
+
+Phase 6 facts for later: `js/climate.js` (`fogAt`, `fogCell`, `marine`, `reach`, `marineCover`, `badWeatherOdds`, `fogTexture`). The marine layer only runs with automatic weather; manual weather (every QA capture uses it) turns it off, so the Phase 9 matrix compares like with like. The fog bank costs 5 draw calls and about 8% frame time on SwiftShader when it shows.
 
 Phase 1 facts for later: `js/batch.js` (`Batcher`, with `lod: { src, dist }`) draws buildings and furniture in 2×2-chunk blocks and roads in 4×4. Furniture is dropped beyond 2.6 km. `?perf=1` HUD; `window.perfSample(n)`. `qa/perf.mjs` is the perf matrix (about 25 minutes for everything; split with `--cities` and `--heavy 0`). `qa/pair.mjs` makes one labeled before/after pair. Phase 9 reruns `qa/perf.mjs` and compares with `qa/perf/before-*.json` and `after-*.json`.
 
