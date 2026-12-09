@@ -2,7 +2,7 @@
 
 You're taking over a long-running task on **Kdog128/sf7x7** from another coding agent. This file is meant to be everything you need. Read all of it before you act. Then keep `qa/LOG.md` (timestamped entries for every start, finish, blocker, plan change and judgment call) and **this file** current at the end of every step, and push both, so the next agent can take over from you the same way.
 
-Last updated: 2026-12-09 05:50 UTC, by `sf7x7-deep-work` (Claude): Phase 9 done, starting Phase 10.
+Last updated: 2026-12-09 06:25 UTC, by `sf7x7-deep-work` (Claude): Phase 10 done, starting Phase 11.
 
 ---
 
@@ -20,11 +20,11 @@ Last updated: 2026-12-09 05:50 UTC, by `sf7x7-deep-work` (Claude): Phase 9 done,
 | 7 Claude citizen feed | `murmur/phase-7-ai-feed` | https://github.com/Kdog128/sf7x7/pull/28 (base `murmur/phase-6-microclimates`) | **Merged** into `main` by the owner (2026-12-09 04:34, the whole stack at once). Notes: `qa/AIFEED.md`. |
 | 8 Timelapse export | `murmur/phase-8-timelapse` | https://github.com/Kdog128/sf7x7/pull/33 (base `main`) | Done, PR open. Notes: `qa/TIMELAPSE.md`. |
 | 9 Final QA and report | `murmur/phase-9-final-qa` | https://github.com/Kdog128/sf7x7/pull/34 (base `murmur/phase-8-timelapse`) | Done, PR open. `qa/FINAL_REPORT.md`, `qa/COMPARE.md`. |
-| 10 Visual pass (added by the owner) | `murmur/phase-10-visual` | — | **In progress** (see section 5) |
-| 11 Placement and snapping (added by the owner) | `murmur/phase-11-placement` | — | not started |
+| 10 Visual pass (added by the owner) | `murmur/phase-10-visual` | https://github.com/Kdog128/sf7x7/pull/35 (base `murmur/phase-9-final-qa`) | Done, PR open. Notes: `qa/VISUAL.md`. |
+| 11 Placement and snapping (added by the owner) | `murmur/phase-11-placement` | — | **In progress** (see section 5) |
 | 12–16 (added by the owner) | `murmur/phase-12-smartfill` … `murmur/phase-16-landmarks` | Kdog128/sf7x7#17 (Phase 12, merged) | **Not this track.** Owned by the parallel agent `proceed-with-request`; its handoff and the verbatim 12–16 brief are the second half of this file. |
 
-**Exact next action:** create `murmur/phase-10-visual` from `origin/main`, merge `origin/murmur/phase-9-final-qa` (which carries Phase 8) and `origin/main`, then do Phase 10 as in section 5.
+**Exact next action:** create `murmur/phase-11-placement` from `origin/main`, merge `origin/murmur/phase-10-visual` (which carries Phases 8 and 9) and `origin/main`, then do Phase 11 as in section 5, starting with the audit.
 
 ---
 
@@ -301,27 +301,50 @@ Judgment calls already made (keep them unless you have a reason; if you change o
 
 ---
 
-## 5. Current phase: Phase 10 (visual pass)
+## 5. Current phase: Phase 11 (placement and snapping)
 
-Branch `murmur/phase-10-visual`: from `origin/main`, merge `origin/murmur/phase-9-final-qa` (which carries Phase 8) and `origin/main`. PR base: the newest open phase branch (`murmur/phase-9-final-qa` while Kdog128/sf7x7#34 is open), otherwise `main`. The owner's brief is in section 4, item 5 (verbatim). In short:
-- **Lighting:** SSAO or N8AO, better shadow maps, an environment map so glass reflects the sky, AgX or ACES tone mapping with a light grade.
-- **Materials:** facade normal maps and detail textures generated in code (window depth, brick, stone), subtle weathering, per-building colour variation. No downloaded models or texture packs.
-- **Level-of-detail extras when near:** cornices, window frames, rooftop units, fire escapes.
-- **Fix two Phase 0 issues:** the bright teal night ground, and the street camera in trees and lamps.
-- **All new effects only on High and Ultra; Low and Medium look and perform exactly as now.**
-- **Evidence:** before/after for every starter city at day and night; perf HUD numbers before and after at each preset. Note that real-GPU frame rate can't be measured here (the owner tests on a MacBook Air).
+Branch `murmur/phase-11-placement`: from `origin/main`, merge `origin/murmur/phase-10-visual` and `origin/main`. PR base: the newest open phase branch. The owner's brief is verbatim in section 4, item 9. Steps:
+1. **Audit first** (`qa/placement-audit.mjs`, new). Script building and landmark placement through the Build tool with real mouse moves on:
+   - a straight street
+   - a curved street (`roads.js` `bezier`)
+   - a diagonal street (Market Street's grid is rotated against the avenues)
+   - corners
+   - between two close parallel streets
 
-Notes for the build:
-- **three.js is r183, vendored** in `vendor/three/` with only `EffectComposer`, `RenderPass`, `ShaderPass`, `UnrealBloomPass`, `OutputPass` and `MaskPass`. For ambient occlusion, vendor `GTAOPass` (or `SSAOPass`) and its shaders from the **same r183 release** under `vendor/three/postprocessing/`, keeping three's licence. That is not an npm dependency or a CDN. N8AO is a separate package, so prefer GTAO.
-- **The post pipeline** is `js/post.js` (`makePost`: bloom, `GRADE` shader, `OutputPass`), built lazily in `main.js render()` when `game.fx`. Graphics presets: `game.setGfx(...)` and `game.life.setQuality(...)`. Find where low, medium, high and ultra differ (`grep -n "ultra" js/*.js`) and gate every new effect on high/ultra.
-- **Tone mapping:** `renderer.toneMapping` (AgX is available in r183). It must not change Low or Medium, so set it per preset.
-- **Environment map:** `PMREMGenerator.fromScene` of the sky (`js/sky.js`) once per hour of change, used as `scene.environment` for the window and glass materials (`js/buildings.js`, the facade shader around line 535). High and Ultra only.
-- **Facade detail:** `js/buildings.js` already has a window shader (`pulse()` grid, `lod`). Add normal-like shading (window recess, brick or stone courses) in that shader behind a define or uniform that Low and Medium never turn on, and hash the per-building colour variation from `b.seed`.
-- **Near detail:** extra instanced meshes (cornice strips, window frames, rooftop units, fire escapes) built per chunk only within about 300 m on High and Ultra, through the `Batcher` (`js/batch.js`) LOD machinery.
-- **Night teal ground:** terrain colour at night (`js/terrain.js` ground shader and `SURVEY_GLSL`, `js/sky.js` night colours). The owner asks for this fix in general, not only on High; Phase 0 item 5.
-- **Street camera:** `game.setCam('street')` in `main.js`. Step along the street until no tree, lamp or building is within about 12 m (idea 1 in `qa/IDEAS.md`).
-- **Timelapse snapshots render through `render()`,** so they pick up the new look on High and Ultra. Check them.
-- **Evidence:** `qa/pair.mjs` (`--before 3001 --after 3000`) for each starter at day and night, per preset; `qa/perf.mjs` or `window.perfSample` at Low, Medium, High and Ultra before and after. The owner rules apply: labelled pairs only for what changed.
+   Draw roads at odd angles near existing ones. Record for each case:
+   - the setback from the kerb
+   - which street the lot faces, and whether that flips between nearby mouse positions (flicker)
+   - alignment with the neighbours' fronts
+   - curve following
+   - road snaps that miss or join wrongly
+
+   Log every bad snap in `qa/PLACEMENT.md` with a screenshot.
+2. **Buildings:**
+   - flush at a consistent setback
+   - corner lots face the bigger street (`ROAD_TYPES` width or rank)
+   - follow a curve's tangent
+   - hysteresis, so the target street doesn't flicker
+   - line up with neighbouring fronts
+   - drag to place a row
+   - the ghost highlights the target street, shows valid or invalid, and says why
+
+   Keep Q, E and T (turn), Shift (free) and the "Snap to street" toggle.
+3. **Roads:**
+   - angle snaps at 15/45/90° relative to the street being drawn from or near
+   - parallel and perpendicular guides
+   - midpoint and endpoint snaps
+   - extend-to-meet
+   - length and angle readouts in the options bar
+   - merge near-miss junctions (a few metres)
+   - a minimum segment length
+4. **Undo/redo and saves** must work for all of it: tests in `tests/` (`roads.test.mjs`, `undo.test.mjs`, a new `placement.test.mjs`).
+5. **Rerun the audit:** before/after (previous phase on 3001 vs this branch), uploaded through `qa/upload.mjs`; a recording of drawing and placing.
+
+Code to read first:
+- `js/place.js`: `checkPlace`, `turnStructure`, `placeAtSite`, `nearSite` (Phase 2), how the Build tool snaps to the nearest street.
+- `js/tools.js`: `snap(p, from)` around line 111 (road snapping) and the Build tool's pointer handling.
+- `js/roads.js`: `add`, `nearestSeg`, `degree` (Phase 10), the `nodes` map.
+- The "Snap to street" toggle (`grep -n "snap" js/ui.js js/tools.js`).
 
 ## 6. Open problems and findings for later phases
 
@@ -343,6 +366,8 @@ Other notes:
 - `qa/IDEAS.md` has five ideas so far.
 
 Half-finished work: none outside section 5.
+
+Phase 10 facts for later: `js/hq.js` (`makeHQ`: `set(on)` on High, Ultra and Auto-at-High; `update`; `post`), `js/detail.js` (near detail from recorded facade boxes; `BuildingRenderer.setDetail`, a DETAIL batch source drawn within 700 m), vendored `GTAOPass` (`vendor/three/postprocessing`, `shaders`, `math`). `Batcher` `lod` takes a list. The night ground fix (`terrain.js` `nightGround`) and the street camera (`setCam('street')`) apply on every preset. On High and Ultra, SwiftShader frames are about 1.7× slower (AO draws the scene twice); `qa/VISUAL.md` has the numbers.
 
 Phase 9 facts for later: the trial merge of the parallel track's open PRs (Kdog128/sf7x7#19, #20, #23, #26) into `main` + Phase 8 conflicts in up to 13 files, including **`js/save.js` (v3 here vs v4 there)**. `qa/FINAL_REPORT.md` has the recommended order. No agent was reachable on this machine to tell, so it is recorded there and here. `qa/compare-sheets.mjs` builds baseline/final contact sheets. `qa/ui-surfaces.mjs` now handles the cloud example loading (it used to expect an error).
 

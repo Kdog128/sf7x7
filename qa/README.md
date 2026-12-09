@@ -21,6 +21,7 @@ Headless Chromium with software WebGL (SwiftShader), driven by Playwright. Start
 | `climate-shots.mjs` | Phase 6: the Microclimate overlay, one Sunset street at 8am, 1pm and 6pm, and the Sunset vs the Mission at 6pm (`qa/MICROCLIMATE.md`). |
 | `feed-shots.mjs` | Phase 7: the feed during a boom, a bust and a festival (template vs `?feedmock=1`), the menu setting, the phone view, a no-key run that must leave the console empty, and a recording (`qa/AIFEED.md`). `--only feeds,menu,nokey,video`. |
 | `timelapse-shots.mjs` | Phase 8: a starter city fast-forwarded 20 years (with a scripted player zoning new districts) with the Timelapse dialog, playback and a `.webm` export in one recording; the phone dialog, the top bar pair, the no-MediaRecorder fallback and the snapshot cost on Low and High (`qa/TIMELAPSE.md`). |
+| `visual-shots.mjs` | Phase 10: every starter at day and night on High (previous phase vs this branch), facade close-ups, the street camera, Low and Medium sameness (PSNR) and the cost at each preset (`qa/VISUAL.md`). `--only pairs\|close\|street\|same\|perf`. |
 
 For repeatable shots the scripts seed `Math.random`, hold the weather clear, fix the hour and step the frame clock with `window.advanceTime` instead of real time. Every run appends its browser console to `qa/logs/<folder>-console.txt` (committed). If `pngquant` is installed, PNGs are shrunk with it.
 

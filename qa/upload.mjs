@@ -24,7 +24,7 @@ export function upload(dir) {
   for (const f of files) {
     const sha = createHash('sha256').update(readFileSync(join(dir, f))).digest('hex');
     if (man[f] && man[f].sha256 === sha) continue;
-    const args = ['upload', '--pr-embed', ...(man[f] ? ['--replace-id', man[f].id] : []), join(dir, f)];
+    const args = ['upload', ...(man[f] ? ['--replace-id', man[f].id] : ['--pr-embed']), join(dir, f)];   // a replacement keeps its sharing
     const out = execFileSync('murmur', args, { encoding: 'utf8' });
     const url = (out.match(/https:\/\/\S+/) || [])[0], id = url && url.split('/').pop();   // the URL ends with the upload ID
     if (!url || !id) throw new Error(`could not read the upload result for ${f}:\n${out}`);

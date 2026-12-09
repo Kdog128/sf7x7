@@ -12,7 +12,7 @@ import { clamp, smoothstep, hash2 } from './util.js';
 import { fogTexture, fogAt, marine, reach } from './climate.js';
 
 const nkey = (x, z) => Math.round(x * 10) + '_' + Math.round(z * 10);
-const QUALITY = { low: { cars: 250, peds: 0, parts: 700, rain: 900, shadow: 1024 }, medium: { cars: 700, peds: 200, parts: 1600, rain: 1800, shadow: 2048 }, high: { cars: 1200, peds: 450, parts: 2600, rain: 2600, shadow: 2048 }, ultra: { cars: 2000, peds: 800, parts: 4000, rain: 3600, shadow: 4096 } };
+const QUALITY = { low: { cars: 250, peds: 0, parts: 700, rain: 900, shadow: 1024 }, medium: { cars: 700, peds: 200, parts: 1600, rain: 1800, shadow: 2048 }, high: { cars: 1200, peds: 450, parts: 2600, rain: 2600, shadow: 4096 }, ultra: { cars: 2000, peds: 800, parts: 4000, rain: 3600, shadow: 4096 } };
 export const LINE_TYPES = {
   bus: { name: 'Bus', color: '#c2572f', speed: 9, size: [2.7, 3.0, 11.5], body: 0xbdb7aa, every: 650 },
   cable: { name: 'Cable car', color: '#8a2f2a', speed: 4.6, size: [2.4, 3.1, 8.4], body: 0x6e2b26, every: 420 },
