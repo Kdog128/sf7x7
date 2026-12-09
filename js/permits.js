@@ -16,6 +16,10 @@ import { city, post, nm, hoodName, hoodAt, priceIndex, canAfford, spend, money, 
 import { clamp } from './util.js';
 
 export const permits = { queue: [], nextId: 1, capital: 3, cool: {} };
+// the queue never holds more than MAX_QUEUE applications: growth stops filing GROWTH_ROOM short of it, so a player's
+// landmark or venue always has room, and a save never needs more (loadPermits reads no more)
+export const MAX_QUEUE = 200, GROWTH_ROOM = 20;
+export const queueFull = () => permits.queue.length >= MAX_QUEUE;
 export const HEIGHT_LIMIT = 20;    // floors: what "by right" covers, and what the Height limits policy guards
 const CAPITAL_MAX = 12, FAST_CAPITAL = 3;
 const KIND = (k) => (CAT[k] ? CAT[k].cat : '');
@@ -88,6 +92,7 @@ function growth(lot, level, seed, old) {
   const b = { ...lot, level, seed, born: sim.day, fc: sim.fc }; if (sim.styleFor) b.st = sim.styleFor(b);
   const d = design(b); if (d.floors <= threshold()) return false;   // short enough to build by right
   if (permits.cool[k] && sim.day - permits.cool[k] < 8) return true;   // a tower was denied here lately: nothing tall for two years
+  if (permits.queue.length >= MAX_QUEUE - GROWTH_ROOM) return true;   // the planning desk is full: tall growth waits
   file({ kind: 'growth', lot: k, i: lot.i, j: lot.j, w: lot.w, d: lot.d, zone: lot.zone, front: lot.front, level, seed, st: b.st, floors: d.floors, name: d.label, upgrade: old ? old.id : 0 });
   return true;
 }
@@ -203,14 +208,14 @@ export function resetPermits() { for (const a of permits.queue) if (!a.upgrade) 
 export const serializePermits = () => ({ queue: permits.queue, nextId: permits.nextId, capital: permits.capital, cool: permits.cool });
 // A saved application rebuilt from known fields only, each typed and bounded: a save file or a shared cloud city is
 // untrusted, and these values reach the Permits tab's HTML and the lot loops (hold, footCells). Null when unusable.
-const MAX_QUEUE = 200;
 const int = (v, lo, hi, dflt = lo) => (Number.isInteger(v) && v >= lo && v <= hi ? v : dflt);
 const fin = (v, lo, hi, dflt = lo) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt);
 function cleanApp(a) {
   if (!a || typeof a !== 'object' || !(a.kind === 'growth' || (a.kind === 'build' && typeof a.key === 'string' && Object.hasOwn(CAT, a.key)))) return null;
-  // the lot must lie inside the grid: dragged rectangles (a golf course) can be as big as the map, nothing bigger
-  const i = int(a.i, 0, GX - 1, -1), j = int(a.j, 0, GZ - 1, -1), w = int(a.w, 1, GX - Math.max(i, 0), 0), d = int(a.d, 1, GZ - Math.max(j, 0), 0);
-  if (i < 0 || j < 0 || !w || !d) return null;
+  // the lot's box must overlap the grid and be no bigger than it: a dragged rectangle (a golf course) can be as big as
+  // the map, and a turned footprint's box can hang over its edge (placement and hold() clip it to the grid)
+  const w = int(a.w, 1, GX, 0), d = int(a.d, 1, GZ, 0), i = int(a.i, 1 - w, GX - 1, null), j = int(a.j, 1 - d, GZ - 1, null);
+  if (!w || !d || i === null || j === null) return null;
   const t = a.turn && typeof a.turn === 'object' ? a.turn : null, day = 1e7;
   return {
     kind: a.kind, ...(a.kind === 'build' ? { key: a.key } : {}), lot: lotKey(i, j), i, j, w, d,
@@ -226,10 +231,14 @@ function cleanApp(a) {
 export function loadPermits(d) {
   resetPermits(); if (!d || !Array.isArray(d.queue)) return;
   permits.nextId = d.nextId | 0 || 1; permits.capital = +d.capital || 0; permits.cool = d.cool && typeof d.cool === 'object' ? d.cool : {};
-  // bounded work: real queues hold a few dozen applications, and held lots never overlap, so their area together fits
-  // the map once; a save beyond either limit is crafted, and the rest of its queue is ignored
-  const apps = [], seen = new Set(); let area = 0;
-  for (const raw of d.queue.slice(0, MAX_QUEUE)) { const a = cleanApp(raw); if (!a) continue; if (!a.upgrade && (area += a.w * a.d) > GX * GZ) break; apps.push(a); }
+  // bounded work: at most MAX_QUEUE applications, and held lots never overlap, so their area together fits the map
+  // (2x the map: turned boxes can overlap where their footprints don't). Filing keeps queues within MAX_QUEUE; an older
+  // save with more keeps every landmark and venue application (their fees are paid) before growth, which re-files
+  const clean = d.queue.slice(0, MAX_QUEUE * 10).map(cleanApp).filter(Boolean), apps = [], seen = new Set(); let area = 0;
+  for (const a of [...clean.filter((q) => q.kind === 'build'), ...clean.filter((q) => q.kind !== 'build')]) {
+    if (apps.length >= MAX_QUEUE) break; if (!a.upgrade && (area += a.w * a.d) > 2 * GX * GZ) break; apps.push(a);
+  }
+  apps.sort((p, q) => clean.indexOf(p) - clean.indexOf(q));   // back in filing order
   // ids must be unique (fast-track and withdraw find an application by id): keep the first holder of each saved id,
   // then number the rest after the highest one in use
   for (const a of apps) { if (a.id && seen.has(a.id)) a.id = 0; if (a.id) seen.add(a.id); }

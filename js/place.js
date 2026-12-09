@@ -1,7 +1,7 @@
 // Placing structures, Smart-fill auto-detail, terraforming and the starting street layouts.
 import { MAP, K, ll, sculpt, MAPMODE, heightAt } from './terrain.js';
 import { CELL, GX, GZ, zone, road, bid, land, held, buildings, addBuilding, inGrid, toI, toJ, updateLand, refreshOverlay, footCells, turnBox, removeBuilding, state as W } from './world.js';
-import { needsPermit, fileBuild, withdraw, on as permitsOn } from './permits.js';
+import { needsPermit, fileBuild, withdraw, on as permitsOn, queueFull, MAX_QUEUE } from './permits.js';
 import { ROAD_TYPES } from './roads.js';
 import { lotBase } from './buildings.js';
 import { sim } from './sim.js';
@@ -69,9 +69,10 @@ export function place(game, key, i, j, w, d, front, { relaxed = false, quiet = f
   const cost = free ? 0 : costOf(key, w, d); if (!canAfford(cost)) { if (!quiet) game.ui.toast(`Not enough in the treasury (${money(cost)})`, 'warn'); return null; }
   // landmarks and venues the player places go through permit review (permits.js); starter content and decor (free) do not
   if (!free && permitsOn() && needsPermit(key)) {
+    if (queueFull()) { if (!quiet) game.ui.toast(`The planning desk is full: ${MAX_QUEUE} applications are waiting. Withdraw one or wait for decisions.`, 'warn'); return null; }
     let a = fileBuild(key, i, j, w, d, front, turn, spend(cost));
     if (a && a.status === 'approved') return buildings.get(a.built) || null;
-    if (a) { const re = () => { a = fileBuild(key, i, j, w, d, front, turn, spend(cost)); }; game.undo.logCustom(() => withdraw(a.id), re); if (!quiet) game.ui.toast(`Permit filed for ${nm(c.name)}. Review takes about ${a.total} game day${a.total === 1 ? '' : 's'}.`); }
+    if (a) { const re = () => { if (queueFull()) { game.ui.toast('The planning desk is full; the application was not filed again', 'warn'); return; } a = fileBuild(key, i, j, w, d, front, turn, spend(cost)); }; game.undo.logCustom(() => withdraw(a.id), re); if (!quiet) game.ui.toast(`Permit filed for ${nm(c.name)}. Review takes about ${a.total} game day${a.total === 1 ? '' : 's'}.`); }
     return a;
   }
   const clear = (o) => { if (zone[o]) { if (game.undo.current) game.undo.logZone(o, zone[o], 0); zone[o] = 0; } };
