@@ -1,6 +1,7 @@
 // The transit ridership model, pure so it can be tested (transit.js feeds it the city).
 // lineStats({ type, lenM, stops: [{ x, z (real-scale metres), P (residents), A (jobs) }], totalA, vehicles, delay, under })
 //   -> { riders, board, headway, roundTrip, crowd, onTime, bunching, delay, under }
+// cleanLines(saved) -> the lines a save may hold, with only the fields and types the game writes
 // Riders: residents at each stop travelling to jobs at the others, in proportion to the jobs there, falling off with
 // distance, both ways. Round trip: length at the mode's speed, slowed by road traffic on the part that is not
 // underground, plus a dwell at every stop. Crowding: the peak hour on the busiest stretch against the seats an hour.
@@ -23,4 +24,15 @@ export function lineStats({ type, lenM, stops, totalA, vehicles, delay = 1, unde
   const bunching = headway < 9 && (crowd > 0.95 || delay > 1.25) && under < 0.9;
   const onTime = Math.round(Math.max(35, Math.min(99, 97 - 60 * (delay - 1) * (1 - under) - 30 * Math.max(0, crowd - 0.85) - (bunching ? 8 : 0))));
   return { riders: Math.round(riders), board: board.map(Math.round), headway: +headway.toFixed(1), roundTrip: Math.round(roundTrip), crowd: +crowd.toFixed(2), onTime, bunching, delay: +delay.toFixed(2), under: +under.toFixed(2) };
+}
+
+// Lines read back from a save. Shared cities and files can be crafted, and names, colours and ids end up in HTML, so
+// keep only well-formed lines and fields.
+const HEX = /^#[0-9a-f]{6}$/i, nums = (a) => Array.isArray(a) && a.every(Number.isFinite);
+export function cleanLines(saved) {
+  if (!Array.isArray(saved)) return [];
+  return saved.filter((l) => l && Number.isInteger(l.id) && Object.hasOwn(TRANSIT, l.type) && nums(l.stops) && l.stops.length >= 2 && l.stops.length % 2 === 0).map((l) => ({
+    id: l.id, type: l.type, name: String(l.name ?? 'Line').slice(0, 60), color: HEX.test(l.color) ? l.color : '#8a8f96', stops: l.stops,
+    ...(Number.isFinite(l.vehicles) && { vehicles: Math.max(1, Math.min(40, Math.round(l.vehicles))) }), ...(nums(l.hist) && { hist: l.hist.slice(-80) }), ...(nums(l.path) && { path: l.path }),
+  }));
 }

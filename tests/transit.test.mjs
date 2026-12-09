@@ -1,7 +1,7 @@
 // The ridership model (js/transit-model.js): riders, headways, crowding, delays, bunching and on-time share.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TRANSIT, lineStats, defaultVehicles } from '../js/transit-model.js';
+import { TRANSIT, lineStats, defaultVehicles, cleanLines } from '../js/transit-model.js';
 
 // a straight line of stops 800 m apart: homes at the west end, jobs at the east end
 const line = (n = 5, homes = 4000, jobs = 4000, gap = 800) => Array.from({ length: n }, (_, k) => ({ x: k * gap, z: 0, P: k < n / 2 ? homes : 200, A: k >= n / 2 ? jobs : 200 }));
@@ -38,4 +38,13 @@ test('BART carries far more per train than a bus, and lines get a sensible fleet
   const s = { stops: line(5, 20000, 20000), totalA: 41000, lenM: 3200, vehicles: 2 };
   assert.ok(lineStats({ type: 'bart', ...s }).crowd < lineStats({ type: 'bus', ...s }).crowd / 5);
   assert.equal(defaultVehicles({ type: 'bart' }, 24000), 10); assert.equal(defaultVehicles({ type: 'bus' }, 100), 1); assert.equal(defaultVehicles({ type: 'metro' }, 1e9), 24);
+});
+
+test('lines from a save keep only well-formed lines and fields', () => {
+  const good = { id: 3, type: 'bart', name: 'BART', color: '#2f8fc8', stops: [0, 0, 900, 40], vehicles: 6, hist: [10, 12], path: [0, 0, 900, 40], sim: { riders: 1 } };
+  assert.deepEqual(cleanLines([good]), [{ id: 3, type: 'bart', name: 'BART', color: '#2f8fc8', stops: [0, 0, 900, 40], vehicles: 6, hist: [10, 12], path: [0, 0, 900, 40] }]);
+  const bad = cleanLines([{ ...good, color: '"><img src=x onerror=alert(1)>', name: 7, vehicles: 'x', hist: ['<b>'] }])[0];
+  assert.equal(bad.color, '#8a8f96'); assert.equal(bad.name, '7'); assert.equal('vehicles' in bad, false); assert.equal('hist' in bad, false);
+  assert.deepEqual(cleanLines([{ ...good, id: '1" onclick="x' }, { ...good, type: 'rocket' }, { ...good, stops: [0, 'a'] }, null]), []);
+  assert.deepEqual(cleanLines('lines'), []);
 });

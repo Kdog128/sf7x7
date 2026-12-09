@@ -9,6 +9,7 @@ import { CAT, styleFor, businessName } from './structures.js';
 import { ext } from './buildings.js';
 import { HOOD } from './data/hoods.js';
 import { clamp, smoothstep, rng } from './util.js';
+import { cleanLines } from './transit-model.js';
 
 export const LC = 8, LW = Math.ceil(GX / LC), LH = Math.ceil(GZ / LC), LS = LC * CELL; // coarse cell = 64 m
 const N = LW * LH, f32 = () => new Float32Array(N);
@@ -252,6 +253,7 @@ export function serializeCity() {
 export function loadCity(d) {
   resetCity2(false); if (!d) return;
   for (const k of ['treasury', 'tax', 'hoodTax', 'subsidy', 'policies', 'custom', 'taxEvents', 'lines', 'nextLine', 'feed', 'heat', 'moods', 'junctions', 'follow']) if (d[k] != null) city[k] = d[k];   // follow: save v3 and later
+  city.lines = cleanLines(city.lines); city.nextLine = Math.max(Number.isInteger(city.nextLine) ? city.nextLine : 1, ...city.lines.map((l) => l.id + 1));   // saves can be crafted
   if (d.cfg) Object.assign(city.cfg, d.cfg); if (d.hist) Object.assign(city.hist, d.hist);
   if (d.hoodNames) city.hoodNames = d.hoodNames;
   if (d.hoods) { let o = 0; for (let k = 0; k < d.hoods.length && o < N; k += 2) { grid.hood.fill(d.hoods[k], o, Math.min(N, o + d.hoods[k + 1])); o += d.hoods[k + 1]; } }
