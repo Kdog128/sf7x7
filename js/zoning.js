@@ -22,10 +22,11 @@ export function makeZoning(undo) {
     if (box[2] >= box[0]) { refreshOverlay(box[0], box[1], box[2], box[3]); W.hooks.cellsChanged(box[0] - 1, box[1] - 1, box[2] + 1, box[3] + 1); }
   }
   return {
-    // cells whose centres lie within brush/2 cells of (x, z)
+    // cells whose centres lie within brush/2 cells of (x, z); a brush of 1 paints the cell under the cursor
     disc(x, z, zid, brush) {
       const r = brush * CELL * 0.5, i0 = Math.max(0, toI(x - r)), i1 = Math.min(GX - 1, toI(x + r)), j0 = Math.max(0, toJ(z - r)), j1 = Math.min(GZ - 1, toJ(z + r));
-      paint(() => { for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (brush === 1 || Math.hypot(MAP.minX + (i + 0.5) * CELL - x, MAP.minZ + (j + 0.5) * CELL - z) <= r + 0.01) cell(i, j, zid); });
+      if (brush <= 1) { const i = toI(x), j = toJ(z); if (inGrid(i, j)) paint(() => cell(i, j, zid)); return; }   // the one cell under the cursor
+      paint(() => { for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (Math.hypot(MAP.minX + (i + 0.5) * CELL - x, MAP.minZ + (j + 0.5) * CELL - z) <= r + 0.01) cell(i, j, zid); });
     },
     // every cell in the axis-aligned rectangle between two ground points
     rect(a, b, zid) {
