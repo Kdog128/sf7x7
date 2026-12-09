@@ -203,12 +203,12 @@ export function resetPermits() { for (const a of permits.queue) if (!a.upgrade) 
 export const serializePermits = () => ({ queue: permits.queue, nextId: permits.nextId, capital: permits.capital, cool: permits.cool });
 // A saved application rebuilt from known fields only, each typed and bounded: a save file or a shared cloud city is
 // untrusted, and these values reach the Permits tab's HTML and the lot loops (hold, footCells). Null when unusable.
-const MAX_LOT = 64;   // cells; the largest structure (the Olympic park, turned) is about 50
 const int = (v, lo, hi, dflt = lo) => (Number.isInteger(v) && v >= lo && v <= hi ? v : dflt);
 const fin = (v, lo, hi, dflt = lo) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt);
 function cleanApp(a) {
   if (!a || typeof a !== 'object' || !(a.kind === 'growth' || (a.kind === 'build' && typeof a.key === 'string' && Object.hasOwn(CAT, a.key)))) return null;
-  const i = int(a.i, 0, GX - 1, -1), j = int(a.j, 0, GZ - 1, -1), w = int(a.w, 1, MAX_LOT, 0), d = int(a.d, 1, MAX_LOT, 0);
+  // the lot must lie inside the grid: dragged rectangles (a golf course) can be as big as the map, nothing bigger
+  const i = int(a.i, 0, GX - 1, -1), j = int(a.j, 0, GZ - 1, -1), w = int(a.w, 1, GX - Math.max(i, 0), 0), d = int(a.d, 1, GZ - Math.max(j, 0), 0);
   if (i < 0 || j < 0 || !w || !d) return null;
   const t = a.turn && typeof a.turn === 'object' ? a.turn : null, day = 1e7;
   return {
@@ -216,8 +216,8 @@ function cleanApp(a) {
     zone: int(a.zone, 0, ZONES.length - 1, 0), front: int(a.front, 0, 3, 2), level: int(a.level, 1, 9, 1), seed: int(a.seed, -2147483648, 4294967295, 1),
     st: int(a.st, 0, 31, undefined), floors: int(a.floors, 1, 300, 1), name: typeof a.name === 'string' ? a.name.slice(0, 60) : '',
     upgrade: int(a.upgrade, 0, 1e9, 0), paid: fin(a.paid, 0, 1e9, 0),
-    turn: t && [t.yaw, t.cx, t.cz].every(Number.isFinite) ? { yaw: t.yaw, mw: int(t.mw, 1, MAX_LOT, w), md: int(t.md, 1, MAX_LOT, d), cx: t.cx, cz: t.cz } : null,
-    id: int(a.id, 1, 1e9, permits.nextId++), filed: int(a.filed, 0, day, 0), hood: typeof a.hood === 'string' ? a.hood.slice(0, 60) : '', status: 'review',
+    turn: t && [t.yaw, t.cx, t.cz].every(Number.isFinite) ? { yaw: t.yaw, mw: int(t.mw, 1, Math.max(GX, GZ), w), md: int(t.md, 1, Math.max(GX, GZ), d), cx: t.cx, cz: t.cz } : null,
+    id: int(a.id, 1, 1e9, 0), filed: int(a.filed, 0, day, 0), hood: typeof a.hood === 'string' ? a.hood.slice(0, 60) : '', status: 'review',
     total: int(a.total, 0, 400, 0), left: int(a.left, 0, 400, 0), odds: fin(a.odds, 0, 1, 0), appealDay: int(a.appealDay, 0, day, 0),
     appeal: a.appeal === 'filed' || a.appeal === 'heard' ? a.appeal : undefined, hearing: int(a.hearing, 0, day, 0), built: 0,
   };
@@ -225,7 +225,11 @@ function cleanApp(a) {
 export function loadPermits(d) {
   resetPermits(); if (!d || !Array.isArray(d.queue)) return;
   permits.nextId = d.nextId | 0 || 1; permits.capital = +d.capital || 0; permits.cool = d.cool && typeof d.cool === 'object' ? d.cool : {};
-  for (const raw of d.queue) { const a = cleanApp(raw); if (a) { permits.queue.push(a); if (!a.upgrade) hold(a, 1); } }
-  for (const a of permits.queue) permits.nextId = Math.max(permits.nextId, a.id + 1);
+  const apps = d.queue.map(cleanApp).filter(Boolean), seen = new Set();
+  // ids must be unique (fast-track and withdraw find an application by id): keep the first holder of each saved id,
+  // then number the rest after the highest one in use
+  for (const a of apps) { if (a.id && seen.has(a.id)) a.id = 0; if (a.id) seen.add(a.id); }
+  permits.nextId = Math.max(permits.nextId, ...[...seen].map((v) => v + 1));
+  for (const a of apps) { if (!a.id) a.id = permits.nextId++; permits.queue.push(a); if (!a.upgrade) hold(a, 1); }
   signN = -1;
 }

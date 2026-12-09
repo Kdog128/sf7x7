@@ -131,3 +131,20 @@ test('a crafted save cannot inject markup into the Permits tab or hang the load'
   assert.equal(a.appeal, undefined); assert.equal(a.hearing, 0); assert.equal(a.odds, 0); assert.ok(a.turn.mw <= 64 && a.turn.md <= 64);
   assert.ok(permits.nextId > a.id, 'new filings get fresh ids');
 });
+
+test('saved ids stay unique, and a map-sized rectangle (a golf course) survives a reload', () => {
+  const game = makeGame(); city.cfg.permits = true; sim.rand = () => 0.99;
+  const lot = towerLot(); for (let k = 0; k < lot.d; k++) for (let i = 0; i < lot.w; i++) W.zone[(lot.j + k) * W.GX + lot.i + i] = 6;
+  sim.permit(lot, 5, 12345, null); const d = JSON.parse(JSON.stringify(serialize(game))), g = d.permits.queue[0];
+  d.permits.nextId = 1;
+  d.permits.queue = [{ ...g, id: 7 }, { ...g, i: g.i + 10, id: 7 }, { ...g, i: g.i + 20, id: 'x' }, { ...g, i: g.i + 30, id: 2 },
+    { ...g, kind: 'build', key: 'golf', i: 0, j: 0, w: W.GX, d: 90, paid: 300, id: 9 }, { ...g, i: W.GX - 3, w: 4 }];
+  deserialize(game, d);
+  const ids = permits.queue.map((a) => a.id);
+  assert.equal(permits.queue.length, 5, 'only the lot running off the grid is dropped');
+  assert.equal(new Set(ids).size, ids.length, `unique ids ${ids}`); assert.deepEqual(ids.slice(0, 2), [7, 10]);
+  assert.ok(permits.nextId > Math.max(...ids));
+  const golf = permits.queue.find((a) => a.key === 'golf'); assert.ok(golf && golf.w === W.GX && golf.d === 90 && golf.paid === 300);
+  assert.equal(permits.queue.find((a) => a.id === 10).i, g.i + 10, 'id 10 is the second application, renumbered');
+  assert.equal(permits.queue.find((a) => a.id === 7).i, g.i, 'and 7 stays with the first');
+});
