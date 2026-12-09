@@ -2,7 +2,7 @@
 
 You're taking over a long-running task on **Kdog128/sf7x7** from another coding agent. This file is meant to be everything you need. Read all of it before you act. Then keep `qa/LOG.md` (timestamped entries for every start, finish, blocker, plan change and judgment call) and **this file** current at the end of every step, and push both, so the next agent can take over from you the same way.
 
-Last updated: 2026-12-09 05:50 UTC, by `sf7x7-deep-work` (Claude): Phase 9 done, starting Phase 10.
+Last updated: 2026-12-09 06:10 UTC, by `sf7x7-deep-work` (Claude): Phase 10 in progress (two fixes done).
 
 ---
 
@@ -310,6 +310,10 @@ Branch `murmur/phase-10-visual`: from `origin/main`, merge `origin/murmur/phase-
 - **Fix two Phase 0 issues:** the bright teal night ground, and the street camera in trees and lamps.
 - **All new effects only on High and Ultra; Low and Medium look and perform exactly as now.**
 - **Evidence:** before/after for every starter city at day and night; perf HUD numbers before and after at each preset. Note that real-GPU frame rate can't be measured here (the owner tests on a MacBook Air).
+
+**Progress on `murmur/phase-10-visual` (pushed):**
+- Done: **the night ground** (`js/terrain.js` `NIGHT_GLSL`/`uNightG`, set from `sky.night` in `main.js`). Done: **the street camera** (`main.js` `setCam('street')`: it stands 12 m behind the junction end of the nearest street, eye at about 11 m; `roads.degree()`). Both are bug fixes, so they apply on every preset (a judgment call, logged).
+- Next: the High/Ultra effects (AO, shadows, environment map, facade detail, near detail), then the evidence.
 
 Notes for the build:
 - **three.js is r183, vendored** in `vendor/three/` with only `EffectComposer`, `RenderPass`, `ShaderPass`, `UnrealBloomPass`, `OutputPass` and `MaskPass`. For ambient occlusion, vendor `GTAOPass` (or `SSAOPass`) and its shaders from the **same r183 release** under `vendor/three/postprocessing/`, keeping three's licence. That is not an npm dependency or a CDN. N8AO is a separate package, so prefer GTAO.

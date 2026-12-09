@@ -132,6 +132,13 @@ Times are UTC. Newest entries at the bottom.
 - 2026-12-09 05:40 **Finding:** a trial merge of the parallel track's open PRs (Phases 13–16) into `main` + Phase 8 conflicts in 5, 7, 12 and 13 files. Their Phase 14 writes save v4 from a base without Phase 5's v3. No other agent was reachable on this machine, so it is in `qa/FINAL_REPORT.md` with a merge order.
 - 2026-12-09 05:46 Wrote `qa/FINAL_REPORT.md` and appended a dated section to `progress.md`. `npm test` 97 pass, `npm run qa:smoke` ok.
 
+## Phase 10: visual pass
+
+- 2026-12-09 05:52 `murmur/phase-10-visual` from `origin/main`, then merged `origin/murmur/phase-9-final-qa` (carries Phase 8). No conflicts. "Before" server on 3001 moved to the Phase 9 head.
+- 2026-12-09 05:55 **Judgment call:** the owner asks for new effects only on High and Ultra, with Low and Medium unchanged, and also for the two Phase 0 fixes. I treat the fixes (night ground, street camera) as bug fixes on every preset. Everything new is gated on High and Ultra.
+- 2026-12-09 06:00 Night ground: the blue night light (hemisphere 2.3, moonlight) turned grass teal. The terrain shader now moves the ground toward a darker warm grey at night; overlays keep their colours. A first try at a cool grey left it slate-blue and bright, so it now uses a warm grey and is darker.
+- 2026-12-09 06:08 Street camera: stepping along a street can't escape trees that line every block, so it now stands just behind a junction. Standing exactly at the junction still had the next block's first trees filling both sides; 12 m back with the eye at about 11 m (pitch 0.20) gives a clear view down the street.
+
 ## Phases 12–16: parallel track (agent `proceed-with-request`)
 
 The owner sent the Phase 12–16 brief to a new agent while the builder (`sf7x7-deep-work`) was still on Phase 1, so these phases run as a second stacked track. Each is its own branch and PR.
