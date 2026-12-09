@@ -538,6 +538,10 @@ export function makeBuildingMaterial() {
       // box-filtered pulse train: window of width w starting at offset o in each unit cell
       float pint(float x, float o, float w){ return floor(x) * w + clamp(fract(x) - o, 0.0, w); }
       float pulse(float x, float o, float w, float fw){ return (pint(x + 0.5 * fw, o, w) - pint(x - 0.5 * fw, o, w)) / fw; }`)
+      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+      #ifdef HQ
+      iblIrradiance = vec3(0.0);   // the sky map is for reflections in the glass; walls keep the light they had
+      #endif`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       {
         float style = floor(vWin.z * 255.0 + 0.5);

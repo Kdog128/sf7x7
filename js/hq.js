@@ -40,11 +40,12 @@ export function makeHQ({ renderer, scene, sky, buildings }) {
       if (on) buildEnv(); else { buildingMat.envMap = null; if (envRT) { envRT.dispose(); envRT = null; } }
       buildings.setDetail(on); recompile();
     },
-    // rebuild the environment map when the sky has visibly changed (dawn, dusk, weather), at most once a second
+    // rebuild the environment map when the sky has visibly changed (dawn, dusk, weather): at most once a second for a
+    // gradual change, at once for a jump
     update(dt) {
-      if (!on) return; acc += dt; if (acc < 1) return; acc = 0;
+      if (!on) return; acc += dt;
       const d = Math.abs(seen.zen.r - sky.zen.r) + Math.abs(seen.zen.g - sky.zen.g) + Math.abs(seen.zen.b - sky.zen.b) + Math.abs(seen.hor.r - sky.hor.r) + Math.abs(seen.hor.g - sky.hor.g) + Math.abs(seen.hor.b - sky.hor.b);
-      if (d > 0.03) buildEnv();
+      if (d > 0.25 || (acc >= 1 && d > 0.03)) { acc = 0; buildEnv(); }   // a jump in the clock: at once
     },
   };
 }
