@@ -1,7 +1,7 @@
 // Perf matrix: draw calls, triangles, geometries, textures and frame cost for each starter city at chosen
 // fast-forward years, with post-processing on and off, at the opening camera and a far view; plus a heavy
 // case (the "Kdog's Project" cloud example, about 677K residents). Runs on any branch: it only reads
-// renderer.info and times window.advanceTime, and adds the sim/render split when window.perfSample exists.
+// renderer.info and times window.advanceTime, and adds the update (tick) time when window.perfSample exists.
 //   node qa/perf.mjs --json qa/perf/phase-1-before.json [--cities market,mission,sunset,northbeach] [--years 0,5,20] [--heavy 1]
 // Frame times are from SwiftShader (software WebGL on the CPU): compare them between branches, not to a GPU.
 import { launch, openPage, startCity, setTime, camera, url, ready, saveConsole, CITIES } from './capture.mjs';
@@ -9,7 +9,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 const o = Object.fromEntries(process.argv.slice(2).reduce((a, v, k, all) => (v.startsWith('--') ? [...a, [v.slice(2), all[k + 1]]] : a), []));
-const cities = (o.cities || CITIES.join(',')).split(','), years = (o.years || '0,5,20').split(',').map(Number), FRAMES = +(o.frames || 20);
+const cities = o.cities === 'none' ? [] : (o.cities || CITIES.join(',')).split(','), years = (o.years || '0,5,20').split(',').map(Number), FRAMES = +(o.frames || 20);
 
 // let every queued chunk and batch rebuild finish so the frame measured is the steady state
 const settle = (page) => page.evaluate(() => {
@@ -17,12 +17,15 @@ const settle = (page) => page.evaluate(() => {
   for (let k = 0; k < 400 && busy(); k++) window.advanceTime(100);
   window.advanceTime(300); return busy();
 });
+// WebGL returns before the frame is drawn, so each timed frame ends with a 1-pixel readPixels, which waits
+// for the GPU (here SwiftShader). Warm-up frames first, so shader compiles are not counted; report the median.
 const measure = (page, fx) => page.evaluate(([fx, n]) => {
-  const g = window.game; g.fx = fx; window.advanceTime(50);
-  const t = []; for (let k = 0; k < n; k++) { const a = performance.now(); window.advanceTime(17); t.push(performance.now() - a); }
+  const g = window.game, gl = g.renderer.getContext(), px = new Uint8Array(4), sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  g.fx = fx; for (let k = 0; k < 8; k++) { window.advanceTime(17); sync(); }
+  const t = []; for (let k = 0; k < n; k++) { const a = performance.now(); window.advanceTime(17); sync(); t.push(performance.now() - a); }
   t.sort((a, b) => a - b); const i = g.renderer.info;
-  const r = { fx, frameMs: +(t.reduce((s, v) => s + v, 0) / n).toFixed(1), medianMs: +t[n >> 1].toFixed(1), calls: i.render.calls, tris: i.render.triangles, geometries: i.memory.geometries, textures: i.memory.textures };
-  if (window.perfSample) { const p = window.perfSample(n); r.tickMs = +p.tickMs.toFixed(2); r.renderMs = +p.renderMs.toFixed(1); }
+  const r = { fx, frameMs: +t[n >> 1].toFixed(1), p90Ms: +t[Math.floor(n * 0.9)].toFixed(1), calls: i.render.calls, tris: i.render.triangles, geometries: i.memory.geometries, textures: i.memory.textures };
+  if (window.perfSample) { const p = window.perfSample(n); r.tickMs = +p.tickMs.toFixed(2); }
   return r;
 }, [fx, FRAMES]);
 const VIEWS = { opening: (h) => [h.x, h.z, h.dist, h.yaw, h.pitch], far: (h) => [h.x, h.z, Math.max(h.dist * 3, 4500), h.yaw, 0.62] };
