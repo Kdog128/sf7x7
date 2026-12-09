@@ -7,6 +7,7 @@ import { clamp } from './util.js';
 import { makeZoning } from './zoning.js';
 import { isApplication } from './permits.js';
 import { CAT } from './structures.js';
+import { pickStreet, refsNear, snapAngle, midpointSnap, pointAt, MIN_SEG } from './snap.js';
 import { dimsOf, siteOf, checkPlace, place, placeLot, placeAtSite, turnedLot, snapToStreet, smartFill, terraform, pier, costOf, lotCentre } from './place.js';
 import { city, markDirty, paintHood, money, canAfford, spend, priceIndex, nm, roadCost } from './city.js';
 import { ignite, prebuiltCircuit, circuitOk, setCircuit, culture } from './culture.js';
@@ -110,22 +111,21 @@ export function makeTools(game) {
     return bt < Infinity ? { x: r1(from.x + dx * bt), z: r1(from.z + dz * bt), on: 'road' } : null;
   }
   function snap(p, from) {
+    if (from) { const m = midpointSnap(roads, p.x, p.z); if (m) return { ...m, x: r1(m.x), z: r1(m.z) }; }   // a junction at the middle of a road
     const hit = snapRoad(p);
     if (hit) {
       // landing on a road: slide along it to keep a clean angle when one is close
       if (hit.on === 'road' && from && T.snapAngle) {
-        const a = Math.atan2(hit.z - from.z, hit.x - from.x), step = Math.PI / 12, sa = Math.round(a / step) * step, len = Math.hypot(hit.x - from.x, hit.z - from.z);
-        if (Math.abs(a - sa) < 0.12 && len > 10) { const t = rayHit(from.x, from.z, Math.cos(sa), Math.sin(sa), hit.seg.pts); if (t < Infinity) { const qx = from.x + Math.cos(sa) * t, qz = from.z + Math.sin(sa) * t; if (Math.hypot(qx - hit.x, qz - hit.z) < Math.max(10, len * 0.08)) return { ...hit, x: r1(qx), z: r1(qz) }; } }
+        const len = Math.hypot(hit.x - from.x, hit.z - from.z), a = snapAngle(from, hit.x, hit.z, refsNear(roads, from, hit.x, hit.z), 0.12);
+        if (a && len > 10) { const ux = (a.x - from.x) / len, uz = (a.z - from.z) / len, ul = Math.hypot(ux, uz) || 1, t = rayHit(from.x, from.z, ux / ul, uz / ul, hit.seg.pts); if (t < Infinity) { const qx = from.x + (ux / ul) * t, qz = from.z + (uz / ul) * t; if (Math.hypot(qx - hit.x, qz - hit.z) < Math.max(10, len * 0.08)) return { ...hit, x: r1(qx), z: r1(qz) }; } }
       }
       return hit;
     }
     let x = p.x, z = p.z;
     const Tt = ROAD_TYPES[T.roadType], offs = Tt.cells % 2 ? CELL / 2 : 0;
-    if (T.snapGrid) { x = Math.round((x - offs) / CELL) * CELL + offs; z = Math.round((z - offs) / CELL) * CELL + offs; }
-    if (from && T.snapAngle) {
-      const dx = x - from.x, dz = z - from.z, len = Math.hypot(dx, dz), a = Math.atan2(dz, dx), step = Math.PI / 12, sa = Math.round(a / step) * step;
-      if (len > 1 && Math.abs(a - sa) < 0.07) { const l = len * Math.cos(a - sa); x = from.x + Math.cos(sa) * l; z = from.z + Math.sin(sa) * l; }
-    }
+    // an angle snap (from the raw cursor, so grid rounding can't push it out of reach) wins over the grid
+    const a = from && T.snapAngle ? snapAngle(from, x, z, refsNear(roads, from, x, z)) : null;
+    if (a) { x = a.x; z = a.z; } else if (T.snapGrid) { x = Math.round((x - offs) / CELL) * CELL + offs; z = Math.round((z - offs) / CELL) * CELL + offs; }
     // grid snapping can leave the point a few metres off a road: weld it on
     const w = roads.nearestSeg(x, z, 9); if (w) { const nd = roads.nearestNode(w.x, w.z, 7); return nd ? { x: nd.x, z: nd.z, on: 'node', seg: w.seg } : { x: r1(w.x), z: r1(w.z), on: 'road', seg: w.seg, dx: w.dx, dz: w.dz }; }
     if (from) { const e = extendTo(from, { x, z }); if (e) return e; }
@@ -199,8 +199,10 @@ export function makeTools(game) {
     const s = snap(h, T.roadMode === 'straight' ? T.chain : null);
     let pts;
     if (T.roadMode === 'curve' && T.ctrl) pts = bezier(T.chain, T.ctrl, s); else pts = [T.chain.x, T.chain.z, s.x, s.z];
-    if (cumLen(pts).at(-1) < 2) return;
-    addPreview(pts, half, !roads.validate(pts));
+    const len = cumLen(pts).at(-1); if (len < 2) return;
+    addPreview(pts, half, !roads.validate(pts) && len >= MIN_SEG);
+    // length and angle readout: the angle against the street it starts from (or the map's east-west axis)
+    const el = document.getElementById('roadRead'); if (el) { const r = refsNear(roads, T.chain, s.x, s.z)[0], a = Math.atan2(s.z - T.chain.z, s.x - T.chain.x) - r, d = Math.round(Math.abs((((a * 180) / Math.PI) % 180 + 540) % 180 - 0)); el.textContent = `${Math.round(len)} m · ${Math.min(d, 180 - d)}°${len < MIN_SEG ? ` · too short (${MIN_SEG} m at least)` : ''}`; }
   }
   // change a road to another type in place, keeping its course. A one-way clicked again with One-way flips its direction.
   function retype(id, type) {
@@ -220,7 +222,9 @@ export function makeTools(game) {
     if (T.roadMode === 'straight') {
       if (!T.chain) { const s = snap(g); if (!onLand(s.x, s.z)) return game.ui.toast('Roads must start and end on land', 'warn'); T.chain = s; return; }
       const s = snap(g, T.chain);
-      if (Math.hypot(s.x - T.chain.x, s.z - T.chain.z) < 6) { T.chain = null; return; }
+      const len = Math.hypot(s.x - T.chain.x, s.z - T.chain.z);
+      if (len < 6) { T.chain = null; return; }
+      if (len < MIN_SEG) return game.ui.toast(`Too short: a road needs at least ${MIN_SEG} m`, 'warn');
       if (commitRoad([T.chain.x, T.chain.z, s.x, s.z])) T.chain = s.on ? null : s;
     } else if (T.roadMode === 'curve') {
       if (!T.chain) { const s = snap(g); if (!onLand(s.x, s.z)) return game.ui.toast('Roads must start and end on land', 'warn'); T.chain = s; T.ctrl = null; }
@@ -294,9 +298,14 @@ export function makeTools(game) {
   // A structure snaps to face the nearest street, set back from the kerb. Q and E turn it 15 degrees from there, T a quarter turn.
   // Hold Shift to place it freely at the angle set with T, Q and E.
   const FRONT_ANG = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
-  function lotAt(h) {
-    const k = T.buildKey, c = CAT[k]; if (!c || c.rect) return null;
-    if (!c.fixed && T.buildSnap && !keys.has('ShiftLeft') && !keys.has('ShiftRight')) { const L = snapToStreet(game, k, h.x, h.z, 70, T.buildTurn + (T.buildRot !== 2 ? (T.buildRot - 2) * Math.PI / 2 : 0)); if (L) { L.snapped = true; return L; } }
+  function lotAt(h, k = T.buildKey) {
+    const c = CAT[k]; if (!c || c.rect) return null;
+    if (!c.fixed && T.buildSnap && !keys.has('ShiftLeft') && !keys.has('ShiftRight')) {
+      // the street to face: the bigger one at a corner, and the same one while the cursor stays about as close (no flicker)
+      const pick = pickStreet(roads, h.x, h.z, 70, T.snapPrev); T.snapPrev = pick ? pick.seg.id : null;
+      const L = pick && snapToStreet(game, k, h.x, h.z, 70, T.buildTurn + (T.buildRot !== 2 ? (T.buildRot - 2) * Math.PI / 2 : 0), pick);
+      if (L) { L.snapped = true; L.street = pick; return L; }
+    }
     if (c.fixed) { const [w, d] = dimsOf(k, T.buildRot); return { i: toI(h.x) - (w >> 1), j: toJ(h.z) - (d >> 1), w, d, front: T.buildRot, yaw: 0 }; }
     return turnedLot(k, h.x, h.z, FRONT_ANG[T.buildRot] + T.buildTurn);
   }
@@ -309,7 +318,10 @@ export function makeTools(game) {
       else terrainU.uBrush.value.set(h.x, h.z, 6, 1); return;
     }
     if (k === 'circuit') { const pts = T.circuitMode === 'prebuilt' ? (streetLoop(h.x, h.z) || prebuiltCircuit(h.x, h.z)) : T.circuitDraft ? T.circuitDraft.concat([h.x, h.z]) : null; if (pts && pts.length >= 4) addPreview(T.circuitMode === 'prebuilt' ? pts.concat([pts[0], pts[1]]) : pts, 7, circuitOk(pts)); else terrainU.uBrush.value.set(h.x, h.z, 8, 1); return; }
-    const l = lotAt(h); if (!l) return; const c = CAT[k], bad = !!lotBad(k, l), yaw = l.yaw || 0;
+    const l = lotAt(h); if (!l) return; const c = CAT[k], why = lotBad(k, l), bad = !!why, yaw = l.yaw || 0;
+    if (l.street) { const st = l.street.seg, s0 = Math.max(0, l.street.s - 45), s1 = Math.min(st.len, l.street.s + 45), pts = [];   // the street it faces
+      for (let s = s0; s <= s1 + 0.1; s += 6) { const q = pointAt(st, Math.min(s, s1)); pts.push(q[0], q[1]); } if (pts.length >= 4) addPreview(pts, ROAD_TYPES[st.type].half + 1, !bad); }
+    const el = document.getElementById('buildWhy'); if (el) el.textContent = why ? `Can't build here: ${why}` : l.street ? `Faces the ${ROAD_TYPES[l.street.seg.type].name.toLowerCase()}. Drag along a street for a row.` : '';
     const w = (yaw ? l.mw : l.w) * CELL, d = (yaw ? l.md : l.d) * CELL, mx = yaw ? l.cx : MAP.minX + l.i * CELL + w / 2, mz = yaw ? l.cz : MAP.minZ + l.j * CELL + d / 2, y0 = Math.max(heightAt(mx, mz), 0) - 1, y1 = y0 + Math.min(c.h, 60) + 2;
     hl.position.set(mx, (y0 + y1) / 2, mz); hl.scale.set(w, y1 - y0, d); hl.rotation.y = -yaw; hl.visible = true; boxMat.color.set(bad ? 0xd2533c : 0x8fc27a); hlEdges.material.color.set(bad ? 0xf08a70 : 0xc8e6b8);
     const cy = Math.cos(yaw), sy = Math.sin(yaw), f0x = [0, 1, 0, -1][l.front], f0z = [-1, 0, 1, 0][l.front], fx = cy * f0x - sy * f0z, fz = sy * f0x + cy * f0z, reach = ((l.front & 1 ? w : d) / 2) + 3, cx = mx + fx * reach, cz = mz + fz * reach; addPreview([cx - fz * 4 - fx * 2, cz + fx * 4 - fz * 2, cx - fz * -4 - fx * 2, cz + fx * -4 - fz * 2], 1.5, !bad); // entrance side
@@ -322,6 +334,14 @@ export function makeTools(game) {
       return;
     }
     const l = lotAt(g); if (!l) return; undo.begin('build'); const b = placeLot(game, k, l); undo.commit(); if (b && !isApplication(b)) { if (CAT[k].cat === 'landmark') game.ui.toast(`${nm(CAT[k].name)} built`, 'gold'); if (game.react) game.react(b); }
+  }
+  // a row: lots along the line dragged, one frontage apart, each snapped to its street; one undo step
+  function buildRow(a, g) {
+    const k = T.buildKey, c = CAT[k], len = Math.hypot(g.x - a.x, g.z - a.z), first = lotAt(a); if (!first) return;
+    const step = ((first.front & 1 ? c.d : c.w) * CELL) + 4, n = Math.min(12, Math.floor(len / step) + 1); let placed = 0;
+    undo.begin('build');
+    for (let i = 0; i < n; i++) { const t = n > 1 ? i / (n - 1) : 0, l = lotAt({ x: a.x + (g.x - a.x) * t, z: a.z + (g.z - a.z) * t }); if (l && !lotBad(k, l) && placeLot(game, k, l)) placed++; }
+    undo.commit(); game.ui.toast(placed ? `Placed ${placed} in a row` : 'No room for a row there', placed ? undefined : 'warn');
   }
   function buildRect(a, g) {
     const i0 = clamp(toI(Math.min(a.x, g.x)), 0, GX - 1), i1 = clamp(toI(Math.max(a.x, g.x)), 0, GX - 1), j0 = clamp(toJ(Math.min(a.z, g.z)), 0, GZ - 1), j1 = clamp(toJ(Math.max(a.z, g.z)), 0, GZ - 1);
@@ -381,7 +401,7 @@ export function makeTools(game) {
         else if (T.zoneMode === 'rect') drag = { ...base, mode: 'zrect', a: g };
         else drag = { ...base, mode: 'click' };
       } else if (T.tool === 'bulldoze') drag = { ...base, mode: 'brect', a: g };
-      else if (T.tool === 'build') { const c = CAT[T.buildKey]; drag = T.buildKey === 'smartfill' ? { ...base, mode: 'fillrect', a: g } : c && c.rect ? { ...base, mode: 'srect', a: g } : { ...base, mode: 'click' }; }
+      else if (T.tool === 'build') { const c = CAT[T.buildKey]; drag = T.buildKey === 'smartfill' ? { ...base, mode: 'fillrect', a: g } : c && c.rect ? { ...base, mode: 'srect', a: g } : c && !c.fixed ? { ...base, mode: 'brow', a: g } : { ...base, mode: 'click' }; }
       else if (T.tool === 'transit' && T.lineSel && !T.lineDraft && game.transit.stopNear(T.lineSel, g.x, g.z, Math.max(18, rig.dist * 0.02)) >= 0) drag = { ...base, mode: 'stop', k: game.transit.stopNear(T.lineSel, g.x, g.z, Math.max(18, rig.dist * 0.02)) };
       else if (T.tool === 'transit' || T.tool === 'disaster') drag = { ...base, mode: 'click' };
       else if (T.tool === 'lock') drag = { ...base, mode: 'lrect', a: g };
@@ -426,6 +446,7 @@ export function makeTools(game) {
     else if (d.mode === 'zrect') { if (g) { undo.begin('zone'); Z.rect(d.a, g, T.zoneId); undo.commit(); } }
     else if (d.mode === 'brect') { if (d.moved && g && Math.hypot(g.x - d.a.x, g.z - d.a.z) > 6) bulldozeRect(d.a, g); else bulldozeAt(e.clientX, e.clientY, g); }
     else if (d.mode === 'srect') { if (g && d.moved) buildRect(d.a, g); }
+    else if (d.mode === 'brow') { if (g && d.moved && Math.hypot(g.x - d.a.x, g.z - d.a.z) > 20) buildRow(d.a, g); else if (g) buildClick(g); }
     else if (d.mode === 'fillrect') {
       if (g && d.moved && T.fillMode === 'design') game.designer.fromDrag(d.a, g, T.fill.prompt, T.fill.density);
       else if (g && d.moved) { const n = smartFill(game, d.a, g, T.fill.items, T.fill.density); game.ui.toast(n ? `Smart-fill placed ${n} item${n === 1 ? '' : 's'}` : 'Nothing to place there: tick an item, or pick open land', n ? '' : 'warn'); }
@@ -485,6 +506,7 @@ export function makeTools(game) {
 
   const api = {
     state: T,
+    lotFor: (k, h) => lotAt(h, k),   // the lot the Build tool would place for `k` with the cursor at h (tests and the placement audit)
     setTool(t) { if (game.readOnly) t = 'inspect'; if (T.lineDraft && T.lineDraft.length >= 4 && t !== 'transit') finishLine(); T.tool = t; T.chain = null; T.ctrl = null; T.lineDraft = null; T.circuitDraft = null; drag = null; hoverDirty = true; canvas.style.cursor = t === 'inspect' ? 'grab' : 'crosshair'; game.ui.refresh(); },
     finish() { if (T.tool === 'transit') finishLine(); else if (T.tool === 'build' && T.buildKey === 'circuit' && T.circuitDraft) { const d = T.circuitDraft; T.circuitDraft = null; if (d.length < 8) game.ui.toast('A circuit needs at least 4 corners', 'warn'); else if (!circuitOk(d)) game.ui.toast('The circuit needs dry land all the way round', 'warn'); else setCircuit(game.life.snapLoop(d, 60) || d); } hoverDirty = true; game.ui.refresh(true); },
     removeLine, siteBuild(key) { const s = siteOf(key); if (!s) return null; undo.begin('build'); const b = placeAtSite(game, key, s); undo.commit(); if (isApplication(b)) { game.ui.toast(`Permit filed for ${nm(CAT[key].name)} at its real site. Review takes about ${b.total} game day${b.total === 1 ? '' : 's'}.`); rig.set(s.x, s.z, Math.max(700, CAT[key].h * 5), rig.gYaw, 0.5, false); return b; } if (b && game.react) game.react(b); if (b) { const [bx, bz] = lotCentre(b), near = Math.hypot(bx - s.x, bz - s.z) > 40; game.ui.toast(near ? `${nm(CAT[key].name)} built ${Math.round(Math.hypot(bx - s.x, bz - s.z) / 10) * 10} m from its real site, which is taken` : `${nm(CAT[key].name)} built at its real site`, 'gold'); rig.set(bx, bz, Math.max(700, CAT[key].h * 5), rig.gYaw, 0.5, false); } return b; },

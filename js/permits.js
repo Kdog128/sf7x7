@@ -8,7 +8,7 @@
 // (the Permits tab) and save.js (the queue is saved).
 import * as THREE from 'three';
 import { MAP } from './terrain.js';
-import { CELL, GX, zone, bid, held, buildings, removeBuilding, refreshOverlay, ZONES, inGrid } from './world.js';
+import { CELL, GX, GZ, zone, bid, held, buildings, removeBuilding, refreshOverlay, ZONES, inGrid } from './world.js';
 import { sim, spawn } from './sim.js';
 import { design } from './buildings.js';
 import { CAT } from './structures.js';
@@ -16,6 +16,10 @@ import { city, post, nm, hoodName, hoodAt, priceIndex, canAfford, spend, money, 
 import { clamp } from './util.js';
 
 export const permits = { queue: [], nextId: 1, capital: 3, cool: {} };
+// the queue never holds more than MAX_QUEUE applications: growth stops filing GROWTH_ROOM short of it, so a player's
+// landmark or venue always has room, and a save never needs more (loadPermits reads no more)
+export const MAX_QUEUE = 200, GROWTH_ROOM = 20;
+export const queueFull = () => permits.queue.length >= MAX_QUEUE;
 export const HEIGHT_LIMIT = 20;    // floors: what "by right" covers, and what the Height limits policy guards
 const CAPITAL_MAX = 12, FAST_CAPITAL = 3;
 const KIND = (k) => (CAT[k] ? CAT[k].cat : '');
@@ -45,8 +49,10 @@ export function context(a) {
 }
 
 // ---- review time and appeal odds (game days; 4 days are a year) -------------------------------------------
+// by-right housing: the By-right policy approves homes up to the height limit with no review
+const byRight = (a, pol = city.policies) => !!pol.byRight && a.kind === 'growth' && isRes(a.zone) && a.floors <= HEIGHT_LIMIT;
 export function reviewDays(a, ctx, pol = city.policies) {
-  if (pol.byRight && a.kind === 'growth' && isRes(a.zone) && a.floors <= HEIGHT_LIMIT) return 0;   // by-right housing: no review
+  if (byRight(a, pol)) return 0;
   let d = a.kind === 'build' ? (KIND(a.key) === 'landmark' ? 4 : 3) : 2 + Math.max(0, a.floors - threshold()) / 5;
   d += ctx.locked * 0.75 + (ctx.victorian >= 3 ? 1 : 0) + ctx.light * 2 - (ctx.core ? 1 : 0) - ctx.industrial * 2;
   if (pol.designReview) d += 2;
@@ -88,7 +94,9 @@ function growth(lot, level, seed, old) {
   const b = { ...lot, level, seed, born: sim.day, fc: sim.fc }; if (sim.styleFor) b.st = sim.styleFor(b);
   const d = design(b); if (d.floors <= threshold()) return false;   // short enough to build by right
   if (permits.cool[k] && sim.day - permits.cool[k] < 8) return true;   // a tower was denied here lately: nothing tall for two years
-  file({ kind: 'growth', lot: k, i: lot.i, j: lot.j, w: lot.w, d: lot.d, zone: lot.zone, front: lot.front, level, seed, st: b.st, floors: d.floors, name: d.label, upgrade: old ? old.id : 0 });
+  const a = { kind: 'growth', lot: k, i: lot.i, j: lot.j, w: lot.w, d: lot.d, zone: lot.zone, front: lot.front, level, seed, st: b.st, floors: d.floors, name: d.label, upgrade: old ? old.id : 0 };
+  if (!byRight(a) && permits.queue.length >= MAX_QUEUE - GROWTH_ROOM) return true;   // the planning desk is full: tall growth waits (by-right homes never queue)
+  file(a);
   return true;
 }
 // a landmark or venue the player places; returns the application, or null when it is not reviewed
@@ -201,9 +209,43 @@ export function updateSigns(heightAt) {
 }
 export function resetPermits() { for (const a of permits.queue) if (!a.upgrade) hold(a, 0); Object.assign(permits, { queue: [], nextId: 1, capital: 3, cool: {} }); signN = -1; }
 export const serializePermits = () => ({ queue: permits.queue, nextId: permits.nextId, capital: permits.capital, cool: permits.cool });
+// A saved application rebuilt from known fields only, each typed and bounded: a save file or a shared cloud city is
+// untrusted, and these values reach the Permits tab's HTML and the lot loops (hold, footCells). Null when unusable.
+const int = (v, lo, hi, dflt = lo) => (Number.isInteger(v) && v >= lo && v <= hi ? v : dflt);
+const fin = (v, lo, hi, dflt = lo) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt);
+function cleanApp(a) {
+  if (!a || typeof a !== 'object' || !(a.kind === 'growth' || (a.kind === 'build' && typeof a.key === 'string' && Object.hasOwn(CAT, a.key)))) return null;
+  // the lot's box must overlap the grid and be no bigger than it: a dragged rectangle (a golf course) can be as big as
+  // the map, and a turned footprint's box can hang over its edge (placement and hold() clip it to the grid)
+  const w = int(a.w, 1, GX, 0), d = int(a.d, 1, GZ, 0), i = int(a.i, 1 - w, GX - 1, null), j = int(a.j, 1 - d, GZ - 1, null);
+  if (!w || !d || i === null || j === null) return null;
+  const t = a.turn && typeof a.turn === 'object' ? a.turn : null, day = 1e7;
+  return {
+    kind: a.kind, ...(a.kind === 'build' ? { key: a.key } : {}), lot: lotKey(i, j), i, j, w, d,
+    zone: int(a.zone, 0, ZONES.length - 1, 0), front: int(a.front, 0, 3, 2), level: int(a.level, 1, 9, 1), seed: int(a.seed, -2147483648, 4294967295, 1),
+    st: int(a.st, 0, 31, undefined), floors: int(a.floors, 1, 300, 1), name: typeof a.name === 'string' ? a.name.slice(0, 60) : '',
+    upgrade: int(a.upgrade, 0, 1e9, 0), paid: fin(a.paid, 0, 1e9, 0),
+    turn: t && [t.yaw, t.cx, t.cz].every(Number.isFinite) ? { yaw: t.yaw, mw: int(t.mw, 1, Math.max(GX, GZ), w), md: int(t.md, 1, Math.max(GX, GZ), d), cx: t.cx, cz: t.cz } : null,
+    id: int(a.id, 1, 1e9, 0), filed: int(a.filed, 0, day, 0), hood: typeof a.hood === 'string' ? a.hood.slice(0, 60) : '', status: 'review',
+    total: int(a.total, 0, 400, 0), left: int(a.left, 0, 400, 0), odds: fin(a.odds, 0, 1, 0), appealDay: int(a.appealDay, 0, day, 0),
+    appeal: a.appeal === 'filed' || a.appeal === 'heard' ? a.appeal : undefined, hearing: int(a.hearing, 0, day, 0), built: 0,
+  };
+}
 export function loadPermits(d) {
   resetPermits(); if (!d || !Array.isArray(d.queue)) return;
   permits.nextId = d.nextId | 0 || 1; permits.capital = +d.capital || 0; permits.cool = d.cool && typeof d.cool === 'object' ? d.cool : {};
-  for (const a of d.queue) if (a && Number.isFinite(a.i) && Number.isFinite(a.j) && a.w > 0 && a.d > 0 && (a.kind === 'growth' || (a.kind === 'build' && CAT[a.key]))) { permits.queue.push(a); if (!a.upgrade) hold(a, 1); }
+  // bounded work: at most MAX_QUEUE applications, and held lots never overlap, so their area together fits the map
+  // (2x the map: turned boxes can overlap where their footprints don't). Filing keeps queues within MAX_QUEUE; an older
+  // save with more keeps every landmark and venue application (their fees are paid) before growth, which re-files
+  const clean = d.queue.slice(0, MAX_QUEUE * 10).map(cleanApp).filter(Boolean), apps = [], seen = new Set(); let area = 0;
+  for (const a of [...clean.filter((q) => q.kind === 'build'), ...clean.filter((q) => q.kind !== 'build')]) {
+    if (apps.length >= MAX_QUEUE) break; if (!a.upgrade && (area += a.w * a.d) > 2 * GX * GZ) break; apps.push(a);
+  }
+  apps.sort((p, q) => clean.indexOf(p) - clean.indexOf(q));   // back in filing order
+  // ids must be unique (fast-track and withdraw find an application by id): keep the first holder of each saved id,
+  // then number the rest after the highest one in use
+  for (const a of apps) { if (a.id && seen.has(a.id)) a.id = 0; if (a.id) seen.add(a.id); }
+  permits.nextId = Math.max(permits.nextId, ...[...seen].map((v) => v + 1));
+  for (const a of apps) { if (!a.id) a.id = permits.nextId++; permits.queue.push(a); if (!a.upgrade) hold(a, 1); }
   signN = -1;
 }

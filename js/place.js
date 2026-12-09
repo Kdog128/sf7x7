@@ -1,7 +1,7 @@
 // Placing structures, Smart-fill auto-detail, terraforming and the starting street layouts.
 import { MAP, K, ll, sculpt, MAPMODE, heightAt, HAS_AREAS, AREAS, areaOpen } from './terrain.js';
 import { CELL, GX, GZ, zone, road, bid, land, held, buildings, addBuilding, inGrid, toI, toJ, updateLand, refreshOverlay, footCells, turnBox, removeBuilding, state as W } from './world.js';
-import { needsPermit, fileBuild, withdraw, on as permitsOn } from './permits.js';
+import { needsPermit, fileBuild, withdraw, on as permitsOn, queueFull, MAX_QUEUE } from './permits.js';
 import { ROAD_TYPES } from './roads.js';
 import { lotBase } from './buildings.js';
 import { sim } from './sim.js';
@@ -32,16 +32,18 @@ export function turnedLot(key, x, z, ang) {
   const bb = turnBox(mw, md, x, z, yaw), L = { ...bb, front, yaw, mw, md, cx: x, cz: z };
   L.cells = footCells(L); return L;
 }
-// Nearest street within `range`: the lot is turned to face it and set back from the kerb. Null when no street is close.
-export function snapToStreet(game, key, x, z, range = 70, extra = 0) {
-  const s = game.roads.nearestSeg(x, z, range); if (!s || s.seg.type === 'highway') return null;
+// Nearest street within `range` (or the street `pick`, from snap.js pickStreet): the lot is turned to face it and set
+// back from the kerb. Null when no street is close.
+export function snapToStreet(game, key, x, z, range = 70, extra = 0, pick = null) {
+  const s = pick || game.roads.nearestSeg(x, z, range); if (!s || s.seg.type === 'highway') return null;
   const p = s.seg.pts, cu = s.seg.cum; let q = 0; while (q < cu.length - 2 && cu[q + 1] < s.s) q++;
   const tx = p[q * 2 + 2] - p[q * 2], tz = p[q * 2 + 3] - p[q * 2 + 1], tl = Math.hypot(tx, tz) || 1;
   let nx = -tz / tl, nz = tx / tl; if ((s.x - x) * nx + (s.z - z) * nz < 0) { nx = -nx; nz = -nz; }   // n: from the lot towards the street
   const ang = Math.atan2(nz, nx) + extra, first = turnedLot(key, x, z, ang), deep = ((first.front & 1 ? CAT[key].w : CAT[key].d) * CELL) / 2;
-  const rt = ROAD_TYPES[s.seg.type]; let back = rt.half + rt.walk + deep + 1, L = null;
-  // step back from the kerb until the footprint clears the road cells (a turned lot crosses the road raster at its corners)
-  for (let k = 0; k < 8; k++, back += 3) { L = turnedLot(key, s.x - nx * back, s.z - nz * back, ang); const cells = L.cells || footCells(L); if (!cells.some((o) => road[o])) break; }
+  const rt = ROAD_TYPES[s.seg.type]; let back = rt.half + rt.walk + deep + (first.yaw ? 3.5 : 1), L = null;   // a turned lot's corners need more room
+  // step back from the kerb until the footprint clears the road cells (a turned lot crosses the road raster at its
+  // corners); half-metre steps keep the setback even
+  for (let k = 0; k < 48; k++, back += 0.5) { L = turnedLot(key, s.x - nx * back, s.z - nz * back, ang); const cells = L.cells || footCells(L); if (!cells.some((o) => road[o])) break; }
   return L;
 }
 // why a structure can't be built yet ('' when it can): an event to win first, or a nearby city still closed
@@ -77,9 +79,10 @@ export function place(game, key, i, j, w, d, front, { relaxed = false, quiet = f
   const cost = free ? 0 : costOf(key, w, d); if (!canAfford(cost)) { if (!quiet) game.ui.toast(`Not enough in the treasury (${money(cost)})`, 'warn'); return null; }
   // landmarks and venues the player places go through permit review (permits.js); starter content and decor (free) do not
   if (!free && permitsOn() && needsPermit(key)) {
+    if (queueFull()) { if (!quiet) game.ui.toast(`The planning desk is full: ${MAX_QUEUE} applications are waiting. Withdraw one or wait for decisions.`, 'warn'); return null; }
     let a = fileBuild(key, i, j, w, d, front, turn, spend(cost));
     if (a && a.status === 'approved') return buildings.get(a.built) || null;
-    if (a) { const re = () => { a = fileBuild(key, i, j, w, d, front, turn, spend(cost)); }; game.undo.logCustom(() => withdraw(a.id), re); if (!quiet) game.ui.toast(`Permit filed for ${nm(c.name)}. Review takes about ${a.total} game day${a.total === 1 ? '' : 's'}.`); }
+    if (a) { const re = () => { if (queueFull()) { game.ui.toast('The planning desk is full; the application was not filed again', 'warn'); return; } a = fileBuild(key, i, j, w, d, front, turn, spend(cost)); }; game.undo.logCustom(() => withdraw(a.id), re); if (!quiet) game.ui.toast(`Permit filed for ${nm(c.name)}. Review takes about ${a.total} game day${a.total === 1 ? '' : 's'}.`); }
     return a;
   }
   const clear = (o) => { if (zone[o]) { if (game.undo.current) game.undo.logZone(o, zone[o], 0); zone[o] = 0; } };

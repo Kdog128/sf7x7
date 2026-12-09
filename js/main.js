@@ -36,6 +36,7 @@ import { makePerf } from './perf.js';
 import { initPermits, permitDay, updateSigns, resetPermits } from './permits.js';
 import { feedDay, stepFeed, resetFeed } from './aifeed.js';
 import { makeTimelapse } from './timelapse.js';
+import { makeHQ } from './hq.js';
 import { placePermitted } from './place.js';
 import { PRESETS, PRESET_KEYS, EXAMPLES, buildPreset } from './presets.js';
 
@@ -123,12 +124,19 @@ const game = {
   setGfx(name) {
     city.cfg.gfx = name; const dpr = window.devicePixelRatio || 1;
     const P = { low: [1, false, 'low'], medium: [1.25, true, 'medium'], high: [1.75, true, 'high'], ultra: [2, true, 'ultra'], auto: [2, true, 'high'] }[name] || [2, true, 'high'];
-    maxPR = Math.min(dpr, P[0]); pixelRatio = maxPR; game.setShadows(P[1]); game.life.setQuality(P[2]); game.fx = name !== 'low' && !NOFX; slow = 0; resize();
+    maxPR = Math.min(dpr, P[0]); pixelRatio = maxPR; game.setShadows(P[1]); game.life.setQuality(P[2]); game.hq.set(P[2] === 'high' || P[2] === 'ultra'); game.fx = name !== 'low' && !NOFX; slow = 0; resize();
   },
-  setCam(mode, snap = false) { game.camMode = mode; const r = rig; if (mode === 'top') r.set(r.gTarget.x, r.gTarget.z, r.gDist, r.gYaw, 1.553, snap); else if (mode === 'street') { // stand on the nearest street and look along it
+  setCam(mode, snap = false) { game.camMode = mode; const r = rig; if (mode === 'top') r.set(r.gTarget.x, r.gTarget.z, r.gDist, r.gYaw, 1.553, snap); else if (mode === 'street') {
+      // stand just behind where the nearest street meets another, a little over the crowns, and look along it: mid-block
+      // at 8 m the camera stood among the street trees and lamp heads (Phase 0 audit item 4); junctions have neither
       const n = roads.nearestSeg(r.gTarget.x, r.gTarget.z, 500); let x = r.gTarget.x, z = r.gTarget.z, yaw = r.gYaw;
-      if (n) { const p = n.seg.pts, c = n.seg.cum; let k = 1; while (k < c.length - 1 && c[k] < n.s) k++; const t = (n.s - c[k - 1]) / Math.max(c[k] - c[k - 1], 0.01), dx = p[k * 2] - p[k * 2 - 2], dz = p[k * 2 + 1] - p[k * 2 - 1]; x = p[k * 2 - 2] + dx * t; z = p[k * 2 - 1] + dz * t; yaw = Math.atan2(dx, dz); }
-      r.set(x, z, 55, yaw, 0.14, snap);
+      if (n) {
+        const p = n.seg.pts, L = p.length, D = 55 * Math.cos(0.2), back = 12;
+        const ends = [[p[0], p[1], p[2], p[3]], [p[L - 2], p[L - 1], p[L - 4], p[L - 3]]].map(([ex, ez, ix, iz]) => ({ ex, ez, ux: ix - ex, uz: iz - ez, j: roads.degree(ex, ez) >= 3, d: Math.hypot(ex - r.gTarget.x, ez - r.gTarget.z) }));
+        const e = ends.sort((a, b) => b.j - a.j || a.d - b.d)[0], ul = Math.hypot(e.ux, e.uz) || 1;
+        x = e.ex + (e.ux / ul) * (D - back); z = e.ez + (e.uz / ul) * (D - back); yaw = Math.atan2(-e.ux, -e.uz);   // the camera stands just behind the junction
+      }
+      r.set(x, z, 55, yaw, 0.2, snap);   // eye about 11 m up, just over the street trees' crowns
     } else r.set(r.gTarget.x, r.gTarget.z, Math.max(r.gDist, 400), r.gYaw, 0.66, snap); },
 };
 game.undo = makeUndo(roads);
@@ -157,6 +165,7 @@ sim.onDay = () => {
   game.transit.simulate(); recompute(); dailyEconomy(len); techDay(); cultureDay(); game.expo.day(); permitDay(); if (!feedDay(document.getElementById('cityName').textContent)) pulse(); game.timelapse.day(); game.checkAreas(); game.citizen.season();
   if (city.cfg.money === 'budget' && city.treasury < 0 && sim.day % 2 === 0) game.ui.toast('The treasury is in the red', 'warn');
 };
+game.hq = makeHQ({ renderer, scene, sky, buildings: bRender });
 game.timelapse = makeTimelapse(game, {
   rig, camera, canvas, render: () => render(),
   prepare() { rRender.update(rig.target.x, rig.target.z, 400); bRender.update(rig.target.x, rig.target.z, 400, camera.position); terrain.updateLOD(camera.position); sky.update(camera, rig.target, rig.dist, game.clock); },
@@ -193,13 +202,13 @@ function tick(dt) {
   perf.sim(ts);
   const hour = game.viewHour();
   sky.setTime(hour);
-  buildingUniforms.uTime.value = game.clock; buildingUniforms.uNight.value = sky.night;
+  buildingUniforms.uTime.value = game.clock; buildingUniforms.uNight.value = sky.night; terrain.uniforms.uNightG.value = sky.night;
   buildingUniforms.uLit.value.set(...litFractions(hour));
   buildingUniforms.uSkyRefl.value.copy(sky.zen).lerp(sky.hor, 0.5);
   { const neon = city.cfg.night === 'neon'; buildingUniforms.uGlow.value.set(neon ? 0.8 : 0.5, neon ? 3.0 : 1.5, neon ? 1.25 : 1.0); sky.neon = neon; }
   updateSigns(heightAt); rRender.update(rig.target.x, rig.target.z, 6); bRender.update(rig.target.x, rig.target.z, 7, camera.position); flushOverlay();
   game.life.update(dt, simDt); game.citizen.update(); game.audio.update(dt); game.finder.update(dt); { const tt = perf.mark(); game.traffic.update(dt); perf.sim(tt); }
-  sky.update(camera, rig.target, rig.dist, game.clock); terrain.updateLOD(camera.position);
+  sky.update(camera, rig.target, rig.dist, game.clock); terrain.updateLOD(camera.position); game.hq.update(dt);
   if (game.overlay !== 'none') { ovAcc += dt; if (ovAcc > 1.5) { ovAcc = 0; paintOverlay(game.overlay); } }
   uiAcc += dt; if (uiAcc > 0.2) { uiAcc = 0; if (game.mode === 'play') game.ui.update(); }
   game.ui.frame(); game.timelapse.frame();
@@ -211,7 +220,7 @@ function tick(dt) {
 let post3 = null; // bloom and colour grade; built on first use so a failure leaves the plain renderer working
 function render() {
   renderer.info.reset();
-  if (game.fx && !post3) { try { post3 = makePost(renderer, scene, camera); post3.setSize(window.innerWidth, window.innerHeight, pixelRatio); } catch (e) { console.warn('post-processing off:', e.message); game.fx = false; } }
+  if (game.fx && !post3) { try { post3 = makePost(renderer, scene, camera); post3.setSize(window.innerWidth, window.innerHeight, pixelRatio); game.hq.post(post3); } catch (e) { console.warn('post-processing off:', e.message); game.fx = false; } }
   if (game.fx && post3) { const s = sky.sunH, golden = smoothstep(-0.05, 0.08, s) * (1 - smoothstep(0.18, 0.42, s)); post3.update(sky.night, golden, city.cfg.night === 'neon'); post3.render(); }
   else renderer.render(scene, camera);
 }
@@ -234,7 +243,7 @@ function frame(now) {
     showDebug();
     if (city.cfg.gfx !== 'auto') return;
     // auto: drop resolution a step when the frame rate stays low, then detail; restore when there is headroom
-    if (fps < 27) { if (++slow >= 3) { if (pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - 0.25); resize(); } else if (game.life.quality() === 'high') game.life.setQuality('medium'); else if (game.fx && fps < 20) game.fx = false; else if (game.life.quality() === 'medium') game.life.setQuality('low'); slow = 0; } }
+    if (fps < 27) { if (++slow >= 3) { if (pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - 0.25); resize(); } else if (game.life.quality() === 'high') { game.life.setQuality('medium'); game.hq.set(false); } else if (game.fx && fps < 20) game.fx = false; else if (game.life.quality() === 'medium') game.life.setQuality('low'); slow = 0; } }
     else { slow = Math.min(slow, 0) - (fps > 57 ? 1 : 0); if (slow <= -6 && pixelRatio < maxPR) { pixelRatio = Math.min(maxPR, pixelRatio + 0.25); resize(); slow = 0; } }
   }
 }

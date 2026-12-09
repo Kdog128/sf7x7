@@ -52,6 +52,29 @@ Player-facing changes, newest first. Each phase ships in its own PR; see `qa/LOG
 - **How to connect:** `docs/MCP.md` (Claude Code, Claude Desktop and claude.ai connectors, other clients, the example session).
 - Smart-fill without a key no longer logs a failed request in the browser console: `api/design.js` answers 200 with no plan instead of 503.
 
+## Phase 11: Placement and snapping
+
+- **Buildings snap better.**
+  - The ghost keeps facing one street instead of flickering between two close ones.
+  - Corner lots face the bigger street.
+  - The setback from the kerb stays even on curves and diagonals.
+  - The street a building will face is highlighted, and the options bar says why a spot isn't allowed.
+- **Drag along a street with the Build tool to place a row** (one undo step).
+- **Roads snap to 15°, 45° and 90° counted from the streets around them,** so parallel and perpendicular are exact on any street. An end near the middle of a road joins it there. A length and angle readout shows while you draw. Segments shorter than 12 m aren't built.
+
+## Phase 10: Visual pass
+
+- **Night looks like night.** The ground no longer glows teal after dark; it darkens to a warm grey, so lamps and lit windows carry the scene. On every preset.
+- **The street camera** stands just behind a junction, a little over the street trees, and looks down the street instead of into a tree.
+- **High and Ultra** gain:
+  - ambient occlusion
+  - softer, sharper shadows
+  - glass that reflects the sky
+  - brick and stone facades with window frames, recessed glass and weathering, generated in code
+  - cornices, rooftop units and fire escapes when you're close
+
+  Low and Medium look and run as before.
+
 ## Phase 8: Timelapse
 
 - **The game records your city as it grows.** Every 2 game days, at midday, it takes a small snapshot from a camera that circles the city. The snapshots stay evenly spaced however long you play, capped at 240.
