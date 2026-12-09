@@ -100,7 +100,8 @@ export function placeAtSite(game, key, s, opts = {}) {
 // within about 300 m, facing its street. Says why when there is none. Starter grids keep real block sizes on the smaller
 // maps, so on Compressed SF the Market Street starter covers the Salesforce Tower site.
 function nearSite(game, key, s, o) {
-  const c = CAT[key], q = { ...o, relaxed: false, quiet: true };
+  const c = CAT[key], q = { ...o, relaxed: false, quiet: true }, why = checkPlace(key, s.i, s.j, s.w, s.d, true);
+  if (/already built|Olympic bid/.test(why)) { if (!o.quiet) game.ui.toast(why, 'warn'); return null; }   // no other lot would help
   for (let r = 3; r * CELL <= 300; r += 2) for (let a = 0; a < 16; a++) {
     const x = s.x + Math.cos((a * Math.PI) / 8) * r * CELL, z = s.z + Math.sin((a * Math.PI) / 8) * r * CELL, L = c.fixed ? null : snapToStreet(game, key, x, z, 60);
     const b = L ? placeLot(game, key, L, q) : place(game, key, toI(x) - (s.w >> 1), toJ(z) - (s.d >> 1), s.w, s.d, s.front, q);
