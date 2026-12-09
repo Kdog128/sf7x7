@@ -309,6 +309,9 @@ export const CATALOG = [
   S('f1pit', 'Race pit building', 'sport', 10, 3, 12, 300, 4, 80, { noise: [300, 0.3] }, { hidden: true }),
 ];
 export const CAT = Object.fromEntries(CATALOG.map((c) => [c.k, c]));
+// Other modules add structures here (decor.js): rows in the S() argument order above, and their emitters.
+export function defineStructures(rows, emitters) { for (const a of rows) { const c = S(...a); CATALOG.push(c); CAT[c.k] = c; } Object.assign(E, emitters); }
+export const emitterOf = (k) => E[k];
 export const CATS = [['park', 'Parks and decor'], ['service', 'Services'], ['landmark', 'Landmarks'], ['night', 'Nightlife'], ['sport', 'Sports']];
 ext.emitSpecial = (m, F, b, r) => {
   const e = E[b.sp]; if (!e) return; const n0 = m.n; e(m, F, b, r);
