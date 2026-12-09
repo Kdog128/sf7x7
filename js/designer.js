@@ -7,6 +7,7 @@ import { CELL, GX, GZ, zone, road, bid, land, buildings, removeBuilding, inGrid,
 import { place, costOf } from './place.js';
 import { hoodAt, hoodName, money, canAfford, spend, markDirty } from './city.js';
 import { FREE, ROAD, BUILT, WATER, STEEP, OUT, STYLES, validatePlan, localPlan, layout, encodeSite, hashText, readPrompt } from './plan.js';
+import { pointInRing } from './util.js';
 
 const CAP = 12;          // Claude designs per page session; re-rolls count
 const SEG = 40;          // longest side of one designed segment, in cells
@@ -19,7 +20,7 @@ export const PLACES = {
   'aquatic park': [-122.4230, 37.8065], ghirardelli: [-122.4226, 37.8058], 'coit tower': [-122.4058, 37.8024], 'washington square': [-122.4101, 37.8008],
   'union square': [-122.4075, 37.7880], 'dolores park': [-122.4269, 37.7596], 'alamo square': [-122.4346, 37.7764], 'civic center': [-122.4180, 37.7790],
   'oracle park': [-122.3893, 37.7786], 'mission bay': [-122.3915, 37.7706], 'crissy field': [-122.4655, 37.8039], 'marina green': [-122.4405, 37.8063],
-  'palace of fine arts': [-122.4484, 37.8029], 'ocean beach': [-122.5107, 37.7594], 'twin peaks': [-122.4477, 37.7544], 'bernal heights': [-122.4145, 37.7432], 'yerba buena': [-122.4023, 37.7849],
+  'palace of fine arts': [-122.4484, 37.8029], soma: [-122.4030, 37.7785], 'market & 5th': [-122.4078, 37.7840], 'ocean beach': [-122.5107, 37.7594], 'twin peaks': [-122.4477, 37.7544], 'bernal heights': [-122.4145, 37.7432], 'yerba buena': [-122.4023, 37.7849],
 };
 const placeIn = (t) => Object.keys(PLACES).filter((k) => t.includes(k)).sort((a, b) => t.indexOf(a) - t.indexOf(b));
 
@@ -63,10 +64,10 @@ export function makeDesigner(game) {
       calls++;
       try {
         const res = await fetch('./api/design', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, site: enc, variant, segment, session }), signal: AbortSignal.timeout(30000) });
-        const j = res.ok ? await res.json().catch(() => null) : null;
+        const j = await res.json().catch(() => null);   // always read the body, so no request is left hanging
         if (j && j.plan) { const out = { plan: validatePlan(j.plan, site).plan, source: j.source === 'mock' ? 'mock' : 'claude' }; cache.set(key, out); return out; }
-        if (res.status === 429) capped = true; else offline = true;
-        why = capped ? 'cap' : 'offline';
+        if (j && j.error === 'limit') capped = true; else if (!j || j.error === 'not configured' || res.status >= 400 && res.status !== 502) offline = true;
+        why = capped ? 'cap' : offline ? 'offline' : 'error';
       } catch { offline = true; why = 'offline'; }
     }
     const out = { plan: validatePlan(localPlan(prompt, site, { seed: variant + 1 }), site).plan, source: mock ? 'mock' : 'local', why };
@@ -96,14 +97,14 @@ export function makeDesigner(game) {
     if (P.zones.size) { const [i0, j0, i1, j1] = P.box; refreshOverlay(i0, j0, i1, j1); W.hooks.cellsChanged(i0 - 1, j0 - 1, i1 + 1, j1 + 1); }
     P.placed = []; P.zones = new Map(); markDirty();
   }
-  function accept() {
-    if (!P || P.busy) return;
-    if (!canAfford(P.cost)) return game.ui.toast(`Not enough in the treasury (${money(P.cost)})`, 'warn');
-    const u = game.undo; u.begin('smart-fill'); u.logCash(spend(P.cost));
+  function accept(label = 'smart-fill') {
+    if (!P || P.busy) return 0;
+    if (!canAfford(P.cost)) { game.ui.toast(`Not enough in the treasury (${money(P.cost)})`, 'warn'); return 0; }
+    const u = game.undo; u.begin(label); u.logCash(spend(P.cost));
     for (const [o, z] of P.zones) if (!zone[o]) u.logZone(o, z, 0);
     let n = 0; for (const b of P.placed) if (buildings.get(b.id) === b) { u.logAdded(b); n++; }
     u.commit(); P = null; render(); game.tools.touch(); game.ui.refresh(true); markDirty();
-    game.ui.toast(`Smart-fill placed ${n} item${n === 1 ? '' : 's'}`);
+    game.ui.toast(`Smart-fill placed ${n} item${n === 1 ? '' : 's'}`); return n;
   }
   function cancel() { if (!P) return; gen++; unlay(); P = null; render(); game.tools.touch(); }
   async function fetchPlans() {
@@ -112,7 +113,7 @@ export function makeDesigner(game) {
     if (g !== gen || my !== P) return;
     my.plans = plans; my.busy = false; lay();
     const why = plans.find((p) => p.why && p.why !== 'mock');
-    if (why) game.ui.toast(why.why === 'cap' ? `Claude designs are capped at ${CAP} per session, so the built-in planner took this one` : 'Claude is not set up here, so the built-in planner designed this', '');
+    if (why) game.ui.toast(why.why === 'cap' ? `Claude designs are capped at ${CAP} per session, so the built-in planner took this one` : why.why === 'offline' ? 'Smart-fill has no Claude key here, so the built-in planner designed this' : 'Claude could not answer, so the built-in planner designed this', '');
   }
   // rects: cell boxes; mask: (x, z) -> whether a cell may be designed
   function start(rects, prompt, density, mask = null) {
@@ -128,6 +129,12 @@ export function makeDesigner(game) {
     const i0 = Math.max(0, toI(Math.min(a.x, b.x))), i1 = Math.min(GX - 1, toI(Math.max(a.x, b.x))), j0 = Math.max(0, toJ(Math.min(a.z, b.z))), j1 = Math.min(GZ - 1, toJ(Math.max(a.z, b.z)));
     if ((i1 - i0 + 1) * (j1 - j0 + 1) > 40000) return game.ui.toast('Pick a smaller area', 'warn'), false;
     return start(boxes(i0, j0, i1, j1), prompt, density);
+  }
+  // any polygon of world points [x0, z0, x1, z1, ...]: its bounding box, with the cells outside the polygon masked out
+  function fromPolygon(ring, prompt, density) {
+    const xs = ring.filter((_, k) => !(k & 1)), zs = ring.filter((_, k) => k & 1);
+    const i0 = Math.max(0, toI(Math.min(...xs))), i1 = Math.min(GX - 1, toI(Math.max(...xs))), j0 = Math.max(0, toJ(Math.min(...zs))), j1 = Math.min(GZ - 1, toJ(Math.max(...zs)));
+    return start(boxes(i0, j0, i1, j1), prompt, density, (x, z) => pointInRing(x, z, ring));
   }
   // the street block around a point: every non-road land cell reachable without crossing a road, at most SEG + 8 cells across
   function blockAt(x, z) {
@@ -188,7 +195,7 @@ export function makeDesigner(game) {
   }, true);
 
   return {
-    get pending() { return !!P && !P.busy; }, fromDrag, fromWords, accept, cancel,
+    get pending() { return !!P && !P.busy; }, get busy() { return !!P && !!P.busy; }, fromDrag, fromPolygon, fromWords, accept, cancel,
     // gold tint over the area being designed (single areas; a long stretch would tint half the map)
     outline(u) { if (!P || P.sites.length !== 1) return false; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const s of P.sites) { x0 = Math.min(x0, MAP.minX + (s.i0 + 1) * CELL); z0 = Math.min(z0, MAP.minZ + (s.j0 + 1) * CELL); x1 = Math.max(x1, MAP.minX + (s.i0 + s.w - 1) * CELL); z1 = Math.max(z1, MAP.minZ + (s.j0 + s.h - 1) * CELL); } u.uPrevCol.value.set('#dcb466'); u.uRect.value.set(x0, z0, x1, z1); u.uRectOn.value = 1; return true; },
     status: () => (P ? { busy: !!P.busy, items: P.placed.length, cost: Math.round(P.cost), sources: P.plans.map((p) => p.source), segments: P.sites.length, skipped: P.skipped } : null),

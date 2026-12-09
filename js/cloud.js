@@ -1,7 +1,8 @@
 // Cloud saves and share links on Supabase. The table has row level security with no policies, so the
 // only way in is a small set of functions keyed by a private sync code that this browser keeps in a cookie.
 // Calls time out, reads and same-row writes retry with backoff, and failures throw a CloudError (see below).
-const URL_ = 'https://iaxxvgwivltgevwkkgmi.supabase.co', KEY = 'sb_publishable_jfhKLY8bmB19epBpiwLaTQ_xXyBa88O', COOKIE = 'sf7x7_sync';
+export const SUPABASE = { url: 'https://iaxxvgwivltgevwkkgmi.supabase.co', key: 'sb_publishable_jfhKLY8bmB19epBpiwLaTQ_xXyBa88O' };   // public: RLS and the sf7x7_ functions guard the data
+const { url: URL_, key: KEY } = SUPABASE, COOKIE = 'sf7x7_sync';
 let token = null, persisted = false;
 
 function readCookie() { try { const m = document.cookie.match(new RegExp(`(?:^|; )${COOKIE}=([^;]+)`)); return m ? decodeURIComponent(m[1]) : null; } catch { return null; } }

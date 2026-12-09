@@ -22,7 +22,7 @@ export function makeUndo(roads) {
       stack.push(t); if (stack.length > 100) stack.shift(); redoStack.length = 0; if (u.onAction) u.onAction(t); return true;
     },
     cancel() { roads.log = null; cur = null; },
-    canUndo: () => stack.length > 0, canRedo: () => redoStack.length > 0,
+    canUndo: () => stack.length > 0, canRedo: () => redoStack.length > 0, peek: () => (stack.length ? stack[stack.length - 1].label : null),
     undo() {
       if (cur) u.commit();
       const t = stack.pop(); if (!t) return null;

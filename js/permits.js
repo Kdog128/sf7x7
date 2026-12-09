@@ -23,7 +23,7 @@ export const queueFull = () => permits.queue.length >= MAX_QUEUE;
 export const HEIGHT_LIMIT = 20;    // floors: what "by right" covers, and what the Height limits policy guards
 const CAPITAL_MAX = 12, FAST_CAPITAL = 3;
 const KIND = (k) => (CAT[k] ? CAT[k].cat : '');
-export const needsPermit = (key) => ['landmark', 'night', 'sport'].includes(KIND(key));
+export const needsPermit = (key) => ['landmark', 'night', 'sport'].includes(KIND(key)) && !CAT[key].civic;   // civic: the city's own project on a deadline (the World's Fair grounds)
 export const on = () => !!city.cfg.permits;
 // place() returns an application instead of a building when a permit was filed
 export const isApplication = (x) => !!x && x.kind === 'build' && typeof x.status === 'string';

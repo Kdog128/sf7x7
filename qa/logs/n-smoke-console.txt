@@ -1,0 +1,6 @@
+==== smoke.mjs --out /home/murmur/scratch/n-smoke (2026-12-09T23:38:07.945Z) ====
+---- market
+---- mission
+---- sunset
+---- northbeach
+

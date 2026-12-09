@@ -1,5 +1,5 @@
 // Culture: nightlife venues and talent, sports teams and seasons, festivals, the street circuit,
-// the Olympic bid, manual disasters, achievements and quick tips.
+// the Olympic bid, manual disasters, achievements and quick tips. The World's Fair (expo.js) keeps its state in culture.expo.
 import { buildings, stats, removeBuilding, tierOf, bid, GX, inGrid, state as W, land, road, toI, toJ } from './world.js';
 import { sim, yearOf, seasonOf } from './sim.js';
 import { ll, K, heightAt } from './terrain.js';
@@ -53,7 +53,8 @@ export const ACH = [
   ['first', 'First residents', 'Someone moved in', () => stats.pop > 0], ['town', 'Town', 'Reach 5,000 residents', () => stats.pop >= 5000], ['city', 'City', 'Reach 40,000 residents', () => stats.pop >= 40000],
   ['metro', 'Metropolis', 'Reach 100,000 residents', () => stats.pop >= 100000], ['tall', 'Skyline', 'A building over 150 m', () => C.maxH >= 150], ['supertall', 'Supertall', 'A building over 300 m', () => C.maxH >= 300],
   ['gate', 'The Gate', 'Build the Golden Gate Bridge', () => C.has('goldengate')], ['spans', 'Both spans', 'Build both bridges', () => C.has('goldengate') && C.has('baybridge')],
-  ['postcard', 'Postcard row', 'Build the Painted Ladies', () => C.has('paintedladies')], ['landmarks', 'Tour guide', 'Build all 12 landmarks', () => CATALOG.filter((c) => c.cat === 'landmark').every((c) => C.has(c.k))],
+  ['postcard', 'Postcard row', 'Build the Painted Ladies', () => C.has('paintedladies')], ['landmarks', 'Tour guide', 'Build all 12 landmarks', () => CATALOG.filter((c) => c.cat === 'landmark' && !c.bay && !c.needs && !c.hidden).every((c) => C.has(c.k))],
+  ['bayarea', 'Bay Area tour', 'Build every Bay Area landmark', () => CATALOG.filter((c) => c.bay).every((c) => C.has(c.k))], ['fair', "World's Fair", "Host a World's Fair", () => culture.expo.stage === 5],
   ['lines', 'Network', 'Run 5 transit lines', () => city.lines.length >= 5], ['modes', 'Every way to ride', 'Run bus, cable car, metro and ferry', () => ['bus', 'cable', 'metro', 'ferry'].every((t) => city.lines.some((l) => l.type === t))],
   ['green', 'Green city', 'Place 20 parks', () => C.count('park') >= 20], ['happy', 'City that works', 'Reach 80% satisfaction with 10,000 residents', () => city.sat >= 0.8 && stats.pop >= 10000],
   ['served', 'Covered', 'Build every city service', () => ['school', 'university', 'hospital', 'police', 'fire'].every((k) => C.has(k))],
@@ -85,11 +86,11 @@ export const TIPS = [
   ['boom', 'A boom raises office demand and rents. A bust follows most of them.', () => city.heat > 0.4],
 ];
 
-export const culture = { venues: [], artists: [], nextArtist: 1, teams: {}, fests: {}, live: [], f1: { pts: null, races: 0, pit: 0 }, oly: { stage: 0, day: 0, score: 0, tries: 0 }, ach: {}, tips: {}, fires: [], champs: [], rising: [], held: 0 };
+export const culture = { venues: [], artists: [], nextArtist: 1, teams: {}, fests: {}, live: [], f1: { pts: null, races: 0, pit: 0 }, oly: { stage: 0, day: 0, score: 0, tries: 0 }, expo: { stage: 0, day: 0, score: 0, tries: 0, year: 0 }, ach: {}, tips: {}, fires: [], champs: [], rising: [], held: 0 };
 let game = null;
 export function initCulture(g) { game = g; seedArtists(); }
 export function resetCulture() {
-  Object.assign(culture, { venues: [], artists: [], nextArtist: 1, teams: {}, fests: {}, live: [], f1: { pts: null, races: 0, pit: 0 }, oly: { stage: 0, day: 0, score: 0, tries: 0 }, ach: {}, tips: culture.tips, fires: [], champs: [], rising: [], held: 0 });
+  Object.assign(culture, { venues: [], artists: [], nextArtist: 1, teams: {}, fests: {}, live: [], f1: { pts: null, races: 0, pit: 0 }, oly: { stage: 0, day: 0, score: 0, tries: 0 }, expo: { stage: 0, day: 0, score: 0, tries: 0, year: 0 }, ach: {}, tips: culture.tips, fires: [], champs: [], rising: [], held: 0, lastQuake: null });
   Object.assign(C, { maxH: 0, bustOver: false, soldOut: false, bigQuake: false, fillArea: 0, locked: 0, sp: {} }); extraNoise.length = 0; city.eventTour = 0; seedArtists();
 }
 function artistName(kind) { const n = NAMES[kind]; for (let k = 0; k < 30; k++) { const s = `${rp(n[0])} ${rp(n[1])}`; if (!culture.artists.some((a) => a.name === s)) return s; } return `${rp(n[0])} ${rp(n[1])} ${culture.nextArtist}`; }
@@ -238,6 +239,7 @@ function neighbour(b) {
 }
 export function ignite(b) { if (!b || b.fire || (b.sp && CAT[b.sp] && (CAT[b.sp].fixed || CAT[b.sp].green))) return false; b.fire = 1; culture.fires.push({ id: b.id, t: 0 }); return true; }
 export function quake(mag) {
+  culture.lastQuake = { day: sim.day, mag };   // bridges close for two days after a strong one (citizen.js)
   let hit = 0, fires = 0, down = 0; const sev = Math.pow(Math.max(0, mag - 4.6), 2) * 0.011;
   for (const b of [...buildings.values()]) {
     if (b.sp && CAT[b.sp] && (CAT[b.sp].fixed || CAT[b.sp].green || CAT[b.sp].rect)) continue;
@@ -307,12 +309,13 @@ export function cultureDay() {
   checkAch();
 }
 export function serializeCulture() {
-  const { venues, artists, nextArtist, teams, fests, f1, oly, ach, tips, champs, held } = culture;
-  return { venues, artists, nextArtist, teams, fests, f1, oly, ach, tips, champs, held, c: { bustOver: C.bustOver, soldOut: C.soldOut, bigQuake: C.bigQuake, fillArea: C.fillArea } };
+  const { venues, artists, nextArtist, teams, fests, f1, oly, expo, ach, tips, champs, held } = culture;
+  return { venues, artists, nextArtist, teams, fests, f1, oly, expo, ach, tips, champs, held, c: { bustOver: C.bustOver, soldOut: C.soldOut, bigQuake: C.bigQuake, fillArea: C.fillArea } };
 }
 export function loadCulture(d) { // call after buildings are loaded: venue records made by onAdded are replaced by the saved ones
   if (!d) return;
   for (const k of ['artists', 'nextArtist', 'teams', 'fests', 'f1', 'oly', 'ach', 'champs', 'held']) if (d[k] != null) culture[k] = d[k];
+  culture.expo = { stage: 0, day: 0, score: 0, tries: 0, year: 0 }; if (d.expo && typeof d.expo === 'object') for (const k of Object.keys(culture.expo)) if (Number.isFinite(d.expo[k])) culture.expo[k] = d.expo[k];   // save v4
   if (d.tips) Object.assign(culture.tips, d.tips);
   if (d.venues) { const byId = new Map(d.venues.map((v) => [v.id, v])); culture.venues = culture.venues.map((v) => { const s = byId.get(v.id); if (s) { const b = buildings.get(v.id); if (b) { b.name = s.name; b.vname = s.name; } return { ...v, ...s }; } return v; }); }
   if (d.c) Object.assign(C, d.c); culture.live = []; culture.fires = [];

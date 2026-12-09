@@ -1,5 +1,5 @@
 // Demand, growth and upgrades. Buildings appear on zoned cells that front a road.
-import { CELL, GX, GZ, zone, road, bid, land, held, buildings, stats, addBuilding, removeBuilding, tierOf, state as W, inGrid, ZONES, cellX, cellZ } from './world.js';
+import { CELL, GX, GZ, zone, road, bid, land, held, buildings, stats, addBuilding, removeBuilding, refreshOverlay, tierOf, state as W, inGrid, ZONES, cellX, cellZ } from './world.js';
 import { coastDist } from './terrain.js';
 import { design, lotBase, MAX_LEVEL } from './buildings.js';
 import { clamp, smoothstep } from './util.js';
@@ -29,7 +29,7 @@ export const frontierSize = (z) => lists[z].length;
 
 export const sim = {
   demand: { R: 0.3, C: 0, O: 0, I: 0 }, growth: 1, acc: 0, uacc: 0, time: 10, day: 1, lastBuilt: null, rand: Math.random,
-  year0: 2025, mod: { R: 0, C: 0, O: 0, I: 0 }, upMul: 1, fc: 72, capBonus: null, styleFor: null, onDay: null,
+  year0: 2025, mod: { R: 0, C: 0, O: 0, I: 0 }, upMul: 1, fc: 72, capBonus: null, todBonus: null, upzone: null, styleFor: null, onDay: null,
   permit: null,   // permits.js: (lot, level, seed, oldBuilding) => true when the building became a permit application
 };
 export const yearOf = (day = sim.day) => sim.year0 + Math.floor((day - 1) / 4);
@@ -110,8 +110,9 @@ function levelCap(b) {
   if (b.zone <= 8 && b.zone & 1) return developedShare(b, 6) > 0.4 ? max : 1;            // light zones mature with their block
   let cap = Math.min(max, 1 + Math.floor((tier + 1) / 2));
   if (sim.capBonus) cap = Math.min(max, cap + sim.capBonus(b));
-  const c = centrality(b), area = b.w * b.d;
-  cap = Math.min(cap, c > 0.5 ? 5 : c > 0.4 ? 4 : c > 0.28 ? 3 : c > 0.15 ? 2 : 1);
+  const c = centrality(b), area = b.w * b.d, tod = sim.todBonus ? sim.todBonus(b) : 0;
+  // Upzone near transit: a busy station stands in for a dense district around the lot, and lifts the tier's cap too
+  cap = tod ? Math.min(max, cap + tod) : Math.min(cap, c > 0.5 ? 5 : c > 0.4 ? 4 : c > 0.28 ? 3 : c > 0.15 ? 2 : 1);
   if (area < 6) cap = Math.min(cap, 3); else if (area < 9) cap = Math.min(cap, 4);
   return Math.max(1, cap - [0, 0, 0, 1, 1, 2][b.seed % 6]);              // not every owner builds to the limit
 }
@@ -147,11 +148,14 @@ export function stepSim(dt, now) {
     sim.uacc -= 1;
     const k = Math.floor(rnd() * ids.length), b = buildings.get(ids[k]);
     if (!b) { ids[k] = ids[ids.length - 1]; ids.pop(); continue; }
-    if (b.sp || b.locked || b.fire || sim.demand[GROUP[b.zone]] < 0.12 || sim.day - b.born < 1 || b.level >= levelCap(b)) continue;
-    const seed = Math.floor(rnd() * 0x7fffffff), lot = { i: b.i, j: b.j, w: b.w, d: b.d, zone: b.zone, front: b.front };
-    if (sim.permit && sim.permit(lot, b.level + 1, seed, b)) continue;   // a tall upgrade waits for its permit
+    if (b.sp || b.locked || b.fire || sim.demand[GROUP[b.zone]] < 0.12 || sim.day - b.born < 1) continue;
+    const up = sim.upzone ? sim.upzone(b) : 0;   // a light lot by a busy station comes back as the dense zone (Upzone near transit)
+    if (!up && b.level >= levelCap(b)) continue;
+    if (up) { for (let j = b.j; j < b.j + b.d; j++) for (let i = b.i; i < b.i + b.w; i++) zone[j * GX + i] = up; refreshOverlay(b.i, b.j, b.i + b.w - 1, b.j + b.d - 1); }   // the policy rezones the lot, permit or not
+    const level = up ? 2 : b.level + 1, seed = Math.floor(rnd() * 0x7fffffff), lot = { i: b.i, j: b.j, w: b.w, d: b.d, zone: up || b.zone, front: b.front };
+    if (sim.permit && sim.permit(lot, level, seed, b)) continue;   // a tall upgrade waits for its permit
     removeBuilding(b.id);
-    spawn(lot, b.level + 1, seed, now);
+    spawn(lot, level, seed, now);
   }
 }
 export { CELL };

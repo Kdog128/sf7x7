@@ -1,6 +1,6 @@
 // DOM heads-up display: stats, demand bars, clock, toolbar, tool options, info panel, menu and the start screen.
 import { ZONES, TIERS, stats, tierOf, buildings, removeBuilding, CELL } from './world.js';
-import { MAPMODE } from './terrain.js';
+import { MAPMODE, HAS_AREAS, areas } from './terrain.js';
 import { sim, yearOf } from './sim.js';
 import { ROAD_TYPES } from './roads.js';
 import { ext } from './buildings.js';
@@ -10,7 +10,9 @@ import { city, nm, money, dateLabel, hoodName, hoodAt, bpos, sample, grid, OVERL
 import { tech, waveLabel } from './tech.js';
 import { culture, artistById, FAME, fameTier, ROOM, roomTier, venueRank, LEAGUES, quake, raceNow, setCircuit, olyUnlocked } from './culture.js';
 import { LINE_TYPES } from './life.js';
-import { costOf, ERAS, turnStructure } from './place.js';
+import { unlocked, unlockNote } from './transit.js';
+const LINE_COLORS = ['#c2572f', '#3f7fb8', '#3f9c8c', '#b8862c', '#8a5fc8', '#b84a6a', '#5f9c4a', '#2f8fc8', '#a8443a'];
+import { costOf, ERAS, turnStructure, lockWhy } from './place.js';
 import { PRESETS, PRESET_KEYS, EXAMPLES } from './presets.js';
 import { cloud, syncCode, setSyncCode, isPersisted } from './cloud.js';
 import { makePanels } from './panels.js';
@@ -40,10 +42,17 @@ export function makeUI(game) {
   // ---- tool options -------------------------------------------------------------------------------
   const seg = (name, cur, items) => `<div class="seg" role="group">${items.map(([v, l, t]) => `<button data-act="${name}" data-v="${v}" aria-pressed="${String(v) === String(cur)}" title="${t || ''}">${l}</button>`).join('')}</div>`;
   const chip = (act, v, on, label, sub = '', dis = false, title = '') => `<button class="sw" data-act="${act}" data-v="${v}" aria-pressed="${on}" ${dis ? 'disabled' : ''} title="${esc(title)}">${esc(label)}${sub ? `<em>${sub}</em>` : ''}</button>`;
+  // why some chips are greyed out, in words a phone can show (the chip's title is only a hover tooltip)
+  const lockNote = (list) => {
+    const why = [...new Set(list.map(lockWhy).filter(Boolean))], cities = why.filter((w) => w.startsWith('Opens with ')).map((w) => w.slice(11)), bids = list.filter((c) => /bid/.test(lockWhy(c))).length, parts = [];
+    if (cities.length) parts.push(`some open with ${cities.length > 1 ? `${cities.slice(0, -1).join(', ')} or ${cities[cities.length - 1]}` : cities[0]}`);
+    if (bids) parts.push(bids > 1 ? `${bids} need a winning bid` : 'one needs a winning bid');
+    return parts.length ? `<span class="hint">Greyed out: ${esc(parts.join('; '))}.</span>` : '';
+  };
   const buildStrip = (key, label, content, classes = '') => `<div class="build-strip"><div class="build-scroll ${classes}" data-build-scroll="${key}" role="group" aria-label="${label}">${content}</div><span class="scroll-fade scroll-fade-left" aria-hidden="true" hidden></span><span class="scroll-fade scroll-fade-right" aria-hidden="true" hidden></span></div>`;
   let clearBuildScroll = [];
   function renderOptions(force) {
-    const t = T(), key = [t.tool, t.roadType, t.roadMode, city.cfg.money, t.clip ? t.clip.segs.length : 0, t.zoneId, t.zoneMode, t.snapGrid, t.snapAngle, t.buildCat, t.buildKey, t.lineType, t.lineDraft ? t.lineDraft.length : 0, city.lines.length, t.terraMode, t.lockMode, t.circuitMode, t.circuitDraft ? t.circuitDraft.length : 0, !!culture.f1.pts, t.hoodId, city.cfg.parody, olyUnlocked(), t.fillMode, JSON.stringify(t.fill.items)].join('|');
+    const t = T(), key = [t.tool, t.roadType, t.roadMode, city.cfg.money, t.clip ? t.clip.segs.length : 0, t.zoneId, t.zoneMode, t.snapGrid, t.snapAngle, t.buildCat, t.buildKey, t.lineType, t.lineDraft ? t.lineDraft.length : 0, city.lines.length, t.lineSel, t.lineEdit, t.extendId, city.lines.map((l) => `${l.color}${l.vehicles}`).join(), t.terraMode, t.lockMode, t.circuitMode, t.circuitDraft ? t.circuitDraft.length : 0, !!culture.f1.pts, t.hoodId, city.cfg.parody, olyUnlocked(), culture.expo.stage, areas.sig, t.fillMode, JSON.stringify(t.fill.items)].join('|');
     if (key === optKey && !force) return; optKey = key;
     const el = $('options'); let h = '';
     const sameTab = el.dataset.buildTab === t.buildCat && t.tool === 'build';
@@ -78,9 +87,10 @@ export function makeUI(game) {
           ? `<div class="grp"><input type="text" id="fillPrompt" placeholder="Describe it: cozy plaza with a café feel" value="${esc(t.fill.prompt)}" aria-label="Describe the place you want" /><button class="btn sm" data-act="design" title="Design a named place or stretch without dragging">Design</button></div>${dens}<span class="hint">Drag over an area, or name a stretch: from the Ferry Building to Pier 39.</span>`
           : `<div class="grp">${[['tree', 'Trees'], ['bench', 'Benches'], ['lamp', 'Lamps'], ['planter', 'Planters'], ['fountain', 'Fountains'], ['plaza', 'Plazas']].map(([k, l]) => `<label class="check"><input type="checkbox" data-fill="${k}" ${t.fill.items[k] ? 'checked' : ''}/> ${l}</label>`).join('')}</div>${dens}<span class="hint">Then drag over an area.</span>`;
       } else {
-        const list = CATALOG.filter((c) => c.cat === t.buildCat && !c.hidden);
-        h += buildStrip('items', 'Build items', `${list.map((c) => chip('buildKey', c.k, t.buildKey === c.k, nm(c.name), money(costOf(c.k, 1, 1)) + (c.per ? '/cell' : ''), c.needs === 'olympics' && !olyUnlocked(), c.needs ? 'Win the Olympic bid to unlock' : '')).join('')}${t.buildCat === 'sport' ? chip('buildKey', 'circuit', t.buildKey === 'circuit', 'Street circuit') : ''}`, 'grp items');
+        const list = CATALOG.filter((c) => c.cat === t.buildCat && !c.hidden && !(c.area && !HAS_AREAS));   // nearby-city landmarks only on the regional map
+        h += buildStrip('items', 'Build items', `${list.map((c) => chip('buildKey', c.k, t.buildKey === c.k, nm(c.name), money(costOf(c.k, 1, 1)) + (c.per ? '/cell' : ''), !!lockWhy(c), lockWhy(c))).join('')}${t.buildCat === 'sport' ? chip('buildKey', 'circuit', t.buildKey === 'circuit', 'Street circuit') : ''}`, 'grp items');
         const c = CAT[t.buildKey];
+        h += lockNote(list);
         if (t.buildKey === 'circuit') h += `<div class="grp">${seg('circuitMode', t.circuitMode, [['prebuilt', 'Prebuilt', 'Click to drop a ready-made loop'], ['draw', 'Draw', 'Click each corner, then press Enter']])}${t.circuitDraft ? '<button class="btn sm" data-act="finish">Close the loop</button>' : ''}${culture.f1.pts ? '<button class="btn sm" data-act="race">Race now</button><button class="btn sm ghost" data-act="nocircuit">Remove</button>' : ''}</div>`;
         else if (c && c.rect) h += '<span class="hint">Drag a rectangle.</span>';
         else if (c) {
@@ -89,14 +99,18 @@ export function makeUI(game) {
         }
       }
     } else if (t.tool === 'transit') {
-      h = `<div class="grp">${seg('lineType', t.lineType, Object.entries(LINE_TYPES).map(([k, l]) => [k, l.name]))}</div>`;
-      h += t.lineDraft && t.lineDraft.length ? `<span class="hint">${t.lineDraft.length / 2} stop${t.lineDraft.length === 2 ? '' : 's'}. Click to add more.</span><div class="grp"><button class="btn sm primary" data-act="finish">Finish line</button></div>` : `<span class="hint">${t.lineType === 'ferry' ? 'Click points on the shore to place ferry landings.' : 'Click along streets to place stops.'} Enter finishes the line.</span>`;
-      if (city.lines.length) h += `<div class="grp items">${city.lines.map((l) => `<span class="linechip" style="--c:${l.color}"><i></i>${esc(l.name)}<button data-act="rmline" data-v="${l.id}" aria-label="Remove ${esc(l.name)}">&times;</button></span>`).join('')}</div>`;
+      const sel = city.lines.find((l) => l.id === t.lineSel);
+      h = `<div class="grp">${seg('lineType', t.lineType, Object.entries(LINE_TYPES).map(([k, l]) => [k, l.name, k === 'bart' && !unlocked('bart') ? unlockNote() : '']))}</div>`;
+      if (t.lineDraft && t.lineDraft.length) h += `<span class="hint">${t.lineDraft.length / 2} stop${t.lineDraft.length === 2 ? '' : 's'}${t.extendId ? ' (extending)' : ''}. Click to add more.</span><div class="grp"><button class="btn sm primary" data-act="finish">${t.extendId ? 'Finish extension' : 'Finish line'}</button></div>`;
+      else if (sel) h += `<span class="hint">${t.lineEdit === 'split' ? `Click the stop where ${esc(sel.name)} should end.` : `Editing ${esc(sel.name)}: drag a stop to move it.`}</span><div class="grp"><button class="btn sm" data-act="lineExtend">Extend</button><button class="btn sm" data-act="lineSplit" aria-pressed="${t.lineEdit === 'split'}">Split</button><span>Vehicles</span><button class="btn sm ghost" data-act="lineVeh" data-v="-1" aria-label="Fewer vehicles">−</button><b class="num">${sel.vehicles || '–'}</b><button class="btn sm ghost" data-act="lineVeh" data-v="1" aria-label="More vehicles">+</button></div><div class="grp swatches">${LINE_COLORS.map((c) => `<button class="sw dot" data-act="lineColor" data-v="${c}" aria-pressed="${sel.color === c}" style="--c:${c}" aria-label="Colour ${c}"><i></i></button>`).join('')}<button class="btn sm ghost" data-act="lineSel" data-v="0">Done</button></div>`;
+      else h += `<span class="hint">${t.lineType === 'ferry' ? 'Click points on the shore to place ferry landings.' : t.lineType === 'bart' && !unlocked('bart') ? `${unlockNote()}.` : t.lineType === 'bart' || t.lineType === 'caltrain' ? 'Click to place stations. Tracks run straight between them, in tunnels under the city.' : 'Click along streets to place stops.'} Enter finishes the line.</span><div class="grp"><button class="btn sm ghost" data-act="preset" data-v="bart" ${unlocked('bart') ? '' : 'disabled'}>Add BART</button><button class="btn sm ghost" data-act="preset" data-v="caltrain">Add Caltrain</button></div>`;
+      if (city.lines.length) h += `<div class="grp items">${city.lines.map((l) => `<span class="linechip" style="--c:${l.color}" aria-current="${l.id === t.lineSel}"><i></i><button class="link" data-act="lineSel" data-v="${l.id}" title="Edit ${esc(l.name)}">${esc(l.name)}</button><button data-act="rmline" data-v="${l.id}" aria-label="Remove ${esc(l.name)}">&times;</button></span>`).join('')}</div>`;
     } else if (t.tool === 'terrain') {
       h = `<div class="grp">${seg('terraMode', t.terraMode, [['raise', 'Raise'], ['lower', 'Lower'], ['flatten', 'Flatten'], ['fill', 'Landfill', 'Turn shallow water into land'], ['dig', 'Dig', 'Turn land into water'], ['pier', 'Pier', 'Drag a straight strip of new land']])}</div>
         <div class="grp"><span>Size</span><input type="range" id="terraSize" min="40" max="320" step="10" value="${t.terraSize}" aria-label="Brush size" /></div><span class="hint">${t.terraMode === 'pier' ? 'Drag from the shore out into the water.' : 'Hold and drag. Roads and buildings stay put.'}</span>`;
     }
     el.classList.toggle('build-options', t.tool === 'build' && !game.readOnly);
+    el.classList.toggle('transit-options', t.tool === 'transit');
     el.dataset.buildTab = t.tool === 'build' ? t.buildCat : '';
     el.innerHTML = h; el.hidden = !h; el.scrollLeft = 0;
     for (const row of el.querySelectorAll('[data-build-scroll]')) {
@@ -118,11 +132,17 @@ export function makeUI(game) {
     else if (a === 'site') { game.tools.siteBuild(t.buildKey); }
     else if (a === 'finish') return game.tools.finish();
     else if (a === 'rmline') { game.tools.removeLine(+v); }
+    else if (a === 'lineSel') { const l = city.lines.find((q) => q.id === +v); t.lineSel = l ? l.id : null; t.lineEdit = null; if (l) t.lineType = l.type; }
+    else if (a === 'lineSplit') t.lineEdit = t.lineEdit === 'split' ? null : 'split';
+    else if (a === 'lineExtend') { const l = city.lines.find((q) => q.id === t.lineSel); if (l) { t.lineType = l.type; t.extendId = l.id; t.lineDraft = l.stops.slice(-2); } }
+    else if (a === 'lineVeh') { const l = city.lines.find((q) => q.id === t.lineSel); if (l) game.transit.setVehicles(l.id, (l.vehicles || 1) + +v); }
+    else if (a === 'lineColor') game.transit.recolor(t.lineSel, v);
+    else if (a === 'preset') { const l = game.transit.addPreset(v); if (l) { t.lineSel = l.id; t.lineType = l.type; } }
     else if (a === 'quake') { quake(t.quakeMag); if (game.audio) game.audio.quake(t.quakeMag); }
     else if (a === 'race') { if (raceNow()) toast('Race weekend starts now'); }
     else if (a === 'nocircuit') setCircuit(null);
     else if (a === 'design') { t.fill.prompt = ($('fillPrompt').value || '').trim(); game.designer.fromWords(t.fill.prompt, t.fill.density); }
-    else { t[a] = v; if (a === 'lineType') t.lineDraft = null; }
+    else { t[a] = v; if (a === 'lineType') { t.lineDraft = null; t.lineSel = null; t.extendId = null; } }
     game.tools.cancel(); refresh(true);
   });
   $('options').addEventListener('change', (e) => {
@@ -158,7 +178,7 @@ export function makeUI(game) {
   }
   $('moreBtn').addEventListener('click', (e) => { e.stopPropagation(); moreOpen($('morePop').hidden); });
   $('morePop').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-more]'); if (!b) return; const [tool, mode, , hint] = MORE[b.dataset.more];
+    const b = e.target.closest('[data-more]'); if (!b) return; if (b.dataset.more === 'follow') { moreOpen(false); game.citizen.start(); return; } const [tool, mode, , hint] = MORE[b.dataset.more];
     if (mode) T().lockMode = mode; game.tools.setTool(tool); moreOpen(false); if (hint) toast(hint); refresh(true);
   });
   document.addEventListener('pointerdown', (e) => { if (!$('morePop').hidden && !e.target.closest('#morePop, #moreBtn')) moreOpen(false); });
@@ -265,7 +285,7 @@ export function makeUI(game) {
         <dt>Land value</dt><dd>${lv}%</dd><dt>Satisfaction</dt><dd>${sat}%</dd>
         ${b.vac ? '<dt>Status</dt><dd>Vacant floors</dd>' : ''}${b.fire ? '<dt>Status</dt><dd>On fire</dd>' : ''}
       </dl>
-      ${game.readOnly ? '' : `<button class="btn" data-act="lock" aria-pressed="${!!b.locked}">${b.locked ? 'Historic: locked. Unlock' : 'Lock as historic'}</button>`}`;
+      ${b.res ? '<button class="btn" data-act="follow">Follow a resident</button>' : ''}${game.readOnly ? '' : `<button class="btn" data-act="lock" aria-pressed="${!!b.locked}">${b.locked ? 'Historic: locked. Unlock' : 'Lock as historic'}</button>`}`;
     }
     if (b.sp && b.mood) h += `<div class="sub mood ${b.mood.v > 0 ? 'up' : b.mood.v < 0 ? 'down' : ''}"><b>What people think</b><span>${esc(b.mood.text)}</span></div>`;
     if (!game.readOnly && b.sp && !CAT[b.sp].fixed && !CAT[b.sp].rect) h += `<div class="row turn"><button class="btn sm ghost" data-act="turnB" data-v="-1" aria-label="Turn left 15 degrees">Turn left</button><button class="btn sm ghost" data-act="turnB" data-v="street">Face street</button><button class="btn sm ghost" data-act="turnB" data-v="1" aria-label="Turn right 15 degrees">Turn right</button></div>`;
@@ -286,6 +306,7 @@ export function makeUI(game) {
       if (jc) { const k = jc.dataset.v, cur = game.traffic.nodeCtrl(k), order = ['signal', 'stop', 'free'], nx = order[(order.indexOf(cur) + 1) % 3]; game.traffic.setControl(k, nx); game.traffic.update(0); markDirty(); toast(`Junction: ${game.traffic.CONTROL_NAMES[nx].toLowerCase()}`); showRoad(roadId); }
       return;
     }
+    else if (e.target.closest('[data-act="follow"]') && b) { if (game.citizen.start(b)) { T().selected = null; showInfo(null); game.tools.touch(); } }
     else if (e.target.closest('[data-act="lock"]') && b) { if (b.locked) delete b.locked; else b.locked = true; showInfo(b); }
     else if (e.target.closest('[data-act="turnB"]') && b) { const v = e.target.closest('[data-act="turnB"]').dataset.v, why = turnStructure(game, b, v === 'street' ? 'street' : +v); if (why) toast(why, 'warn'); else { const nb = buildings.get(b.id); T().selected = nb; showInfo(nb); game.tools.touch(); } }
     else if (e.target.closest('[data-act="demolish"]') && b) {

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { makeGame, MISSION, W, sim, city } from './harness.mjs';
 import { permits, reviewDays, appealOdds, context, permitDay, fastTrack, withdraw, HEIGHT_LIMIT, isApplication } from '../js/permits.js';
 import { place, costOf } from '../js/place.js';
-import { serialize, deserialize } from '../js/save.js';
+import { serialize, deserialize, SAVE_V } from '../js/save.js';
 
 const base = { locked: 0, victorian: 0, light: 0, industrial: 0, core: false, hood: '' };
 const tower = (floors, zone = 6) => ({ kind: 'growth', floors, zone });
@@ -107,7 +107,7 @@ test('saves keep the queue and its held lots; old saves load with reviews off', 
   const game = makeGame(); city.cfg.permits = true; sim.rand = () => 0.99;
   const lot = towerLot(); for (let k = 0; k < lot.d; k++) for (let i = 0; i < lot.w; i++) W.zone[(lot.j + k) * W.GX + lot.i + i] = 6;
   sim.permit(lot, 5, 12345, null); const a = permits.queue[0], d = JSON.parse(JSON.stringify(serialize(game)));
-  assert.equal(d.v, 3); game.resetCity(); assert.equal(permits.queue.length, 0); assert.equal(W.held[lot.j * W.GX + lot.i], 0);
+  assert.equal(d.v, SAVE_V); game.resetCity(); assert.equal(permits.queue.length, 0); assert.equal(W.held[lot.j * W.GX + lot.i], 0);
   deserialize(game, d);
   assert.equal(permits.queue.length, 1); assert.equal(permits.queue[0].floors, a.floors); assert.equal(W.held[lot.j * W.GX + lot.i], 1); assert.equal(city.cfg.permits, true);
   delete d.permits; d.v = 2; delete d.city.cfg.permits; deserialize(game, d);
