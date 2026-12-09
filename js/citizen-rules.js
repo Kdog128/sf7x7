@@ -1,6 +1,7 @@
 // The rules of a followed citizen's life, kept pure for tests (citizen.js applies them to the game).
 // jobFor(kind, roll, year) -> { title, salary }   commuteMode(metres, transit, hasLines, roll) -> 'walk' | 'transit' | 'bike' | 'car'
 // rentStep(person, rent) -> { raised, burden, warn, move }   careerStep(job, before, now) -> 'promoted' | 'laid off' | null
+// checkPerson(saved) -> the person, or null when a field doesn't have the type the game writes
 export const FIRST = ['Maria', 'Wei', 'Jamal', 'Priya', 'Diego', 'Hannah', 'Kenji', 'Aaliyah', 'Tomás', 'Grace', 'Sam', 'Noor', 'Luis', 'Mei', 'Andre', 'Sofia', 'Ravi', 'Chloe', 'Marcus', 'Ana', 'Jonah', 'Fatima', 'Elena', 'Kai'];
 export const LAST = ['Gonzalez', 'Chen', 'Washington', 'Patel', 'Ramirez', 'Nguyen', 'Okafor', 'Kim', 'Murphy', 'Rossi', 'Lee', 'Hernandez', 'Wong', 'Cohen', 'Silva', 'Tanaka', 'Johnson', 'Lopez', 'Ahmed', 'Park'];
 // [titles, salary range in $K at 2025 prices] by kind of workplace
@@ -27,7 +28,7 @@ export function commuteMode(metres, transit, hasLines, roll) {
 }
 // a season of rent: more than 6% up is news; more than 45% of pay two seasons running means moving out
 export function rentStep(p, rent) {
-  const burden = (rent * 12) / (p.salary * 1000), warn = burden > 0.45 ? p.warn + 1 : 0;
+  const burden = (rent * 12) / (Math.max(p.salary, 1) * 1000), warn = burden > 0.45 ? p.warn + 1 : 0;
   return { raised: rent > p.rent * 1.06, burden, warn, move: warn >= 2 };
 }
 // a home they can move to: at least a tenth cheaper than now (citizen.js takes the cheapest, the Sunset, Oakland and the like first)
@@ -39,3 +40,14 @@ export function careerStep(before, now) {
 }
 export const promote = (job) => (job.startsWith('senior ') ? job.replace('senior ', 'lead ') : job.startsWith('lead ') ? job : `senior ${job}`);
 export function moodNext(mood, sat, burden, commute) { return Math.max(0, Math.min(1, mood * 0.7 + 0.3 * (sat - Math.max(0, burden - 0.35) - (commute > 40 ? 0.08 : 0)))); }
+// A followed person read back from a save. Saves can be edited or crafted (shared cities, imported files), so the
+// person is used only if every field has the type the game writes.
+const MODE_KEYS = ['car', 'transit', 'walk', 'bike'];
+export function checkPerson(P) {
+  const str = (v) => typeof v === 'string' && v.length <= 80, num = Number.isFinite, opt = (v, f) => v == null || f(v);
+  const ok = !!P && typeof P === 'object' && ['first', 'last', 'job', 'employer'].every((k) => str(P[k]))
+    && ['age', 'since', 'home', 'work', 'mood', 'salary', 'rent', 'warn', 'seed'].every((k) => num(P[k])) && MODE_KEYS.includes(P.mode)
+    && opt(P.line, str) && opt(P.commute, num) && opt(P.share, num) && opt(P.startup, num) && opt(P.startupStatus, str)
+    && Array.isArray(P.favs) && P.favs.every(num) && Array.isArray(P.history) && P.history.every((h) => h && num(h.y) && typeof h.t === 'string');
+  return ok ? P : null;
+}

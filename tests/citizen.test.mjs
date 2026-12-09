@@ -1,7 +1,7 @@
 // The rules of a followed citizen's life (js/citizen-rules.js): jobs and pay, how they commute, rent and moving, careers.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { JOBS, jobFor, commuteMode, rentStep, canMoveTo, careerStep, promote, moodNext, priceAt } from '../js/citizen-rules.js';
+import { JOBS, jobFor, commuteMode, rentStep, canMoveTo, careerStep, promote, moodNext, priceAt, checkPerson } from '../js/citizen-rules.js';
 
 const seq = (...v) => { let k = 0; return () => v[k++ % v.length]; };
 
@@ -42,4 +42,19 @@ test('mood follows the neighbourhood, and rent and long commutes wear it down', 
   assert.ok(moodNext(0.6, 0.6, 0.8, 20) < moodNext(0.6, 0.6, 0.3, 20));
   assert.ok(moodNext(0.6, 0.6, 0.3, 55) < moodNext(0.6, 0.6, 0.3, 20));
   assert.equal(moodNext(0, 0, 3, 90), 0); assert.equal(moodNext(1, 1, 0, 0) <= 1, true);
+});
+
+test('a saved person is used only when every field has the type the game writes', () => {
+  const P = { first: 'Maria', last: 'Chen', job: 'nurse', employer: 'General', age: 31, since: 2025, home: 4, work: 9, mood: 0.6, salary: 120, rent: 3100, warn: 0, seed: 7, mode: 'transit', line: 'N Judah', commute: 22, share: 0, startup: null, startupStatus: null, favs: [3, 5], history: [{ y: 2025, t: 'Moved in.' }] };
+  assert.equal(checkPerson(P), P);
+  assert.equal(checkPerson(null), null); assert.equal(checkPerson('Maria'), null);
+  assert.equal(checkPerson({ ...P, history: [{ y: '<img src=x onerror=alert(1)>', t: 'x' }] }), null);
+  assert.equal(checkPerson({ ...P, history: 'none' }), null); assert.equal(checkPerson({ ...P, mood: '0.6' }), null);
+  assert.equal(checkPerson({ ...P, commute: '<b>' }), null); assert.equal(checkPerson({ ...P, mode: 'teleport' }), null);
+  assert.equal(checkPerson({ ...P, salary: Infinity }), null); assert.equal(checkPerson({ ...P, favs: ['x'] }), null);
+});
+
+test('no pay and no rent never divide by zero', () => {
+  const r = rentStep({ salary: 0, rent: 0, warn: 0 }, 2000);
+  assert.ok(Number.isFinite(r.burden)); assert.equal(r.raised, true);
 });

@@ -14,7 +14,7 @@ import { tech } from './tech.js';
 import { culture } from './culture.js';
 import { CAT } from './structures.js';
 import { rng } from './util.js';
-import { FIRST, LAST, ZONE_KIND, SERVICE_KINDS, jobFor, commuteMode, rentStep, canMoveTo, careerStep, promote, moodNext } from './citizen-rules.js';
+import { FIRST, LAST, ZONE_KIND, SERVICE_KINDS, jobFor, commuteMode, rentStep, canMoveTo, careerStep, promote, moodNext, checkPerson } from './citizen-rules.js';
 
 const MODES = { car: 'Drives', transit: 'Takes transit', walk: 'Walks', bike: 'Bikes' };
 const SPEED = { car: 9, transit: 7.5, walk: 1.4, bike: 4.2 };   // metres a second, door to door, before delays
@@ -150,7 +150,7 @@ export function makeCitizen(game) {
     if (!B(P.work)) { const nw = findJob(r, B(P.home)); if (nw) { takeJob(nw, r); chooseMode(r); note(`The office closed. New job: ${P.job} at ${P.employer}.`); } }
     // rent: the boom pushes it up; above 45% of pay for two seasons they move somewhere clearly cheaper, the Sunset or Oakland first
     const home = B(P.home), rent = Math.round(rentAt(home) * (P.share || 1)), was = P.rent, R = rentStep(P, rent); P.rent = rent;
-    if (R.raised) { note(`Rent went up to ${money(rent / 1000)}.`); say(tech.phase === 'boom' ? `Landlord says it's "the market". Rent up ${Math.round((rent / was - 1) * 100)}% because another startup moved in down the block.` : `Rent up again, ${money(rent / 1000)} now.`); P.mood -= 0.03; }
+    if (R.raised) { note(`Rent went up to ${money(rent / 1000)}.`); say(tech.phase === 'boom' ? `Landlord says it's "the market". Rent up ${Math.round((rent / Math.max(was, 1) - 1) * 100)}% because another startup moved in down the block.` : `Rent up again, ${money(rent / 1000)} now.`); P.mood -= 0.03; }
     P.warn = R.warn;
     if (R.move) {
       const ok = (b) => !b.sp && b.res > 0 && b.id !== P.home && canMoveTo(rentAt(b), rent) && (!HAS_AREAS || areaOpen(areaAt(...at(b))));
@@ -185,9 +185,9 @@ export function makeCitizen(game) {
       <h2>${esc(P.first)} ${esc(P.last)}</h2><div class="kind"><span class="dot"></span>${Math.floor(P.age)} · ${esc(P.job)} at ${esc(P.employer)}</div>
       <p class="life-now"><b>${hours(game.cycle ? sim.time : game.fixedHour)}</b> ${esc(cap(leg ? leg.label : 'at home'))}</p>
       <dl><dt>Home</dt><dd>${esc(home ? hoodOf(home) : '–')}, ${money(P.rent / 1000)}/mo</dd><dt>Work</dt><dd>${esc(work ? hoodOf(work) : '–')}</dd>
-      <dt>Commute</dt><dd>${MODES[P.mode]}${P.mode === 'transit' && P.line ? ` (${esc(P.line)})` : ''}, ${P.commute || '–'} min</dd><dt>Earns</dt><dd>${money(P.salary)} a year</dd>
+      <dt>Commute</dt><dd>${MODES[P.mode]}${P.mode === 'transit' && P.line ? ` (${esc(P.line)})` : ''}, ${esc(P.commute || '–')} min</dd><dt>Earns</dt><dd>${money(P.salary)} a year</dd>
       ${favs.length ? `<dt>Favorite spots</dt><dd>${favs.map(esc).join(', ')}</dd>` : ''}<dt>Mood</dt><dd><span class="life-mood"><i style="width:${Math.round(P.mood * 100)}%"></i></span>${Math.round(P.mood * 100)}%</dd></dl>
-      <h3>Life</h3><ol class="life-history">${P.history.slice(0, 12).map((h) => `<li><b>${h.y}</b>${esc(h.t)}</li>`).join('')}</ol>
+      <h3>Life</h3><ol class="life-history">${P.history.slice(0, 12).map((h) => `<li><b>${esc(h.y)}</b>${esc(h.t)}</li>`).join('')}</ol>
       <div class="row"><label class="check"><input type="checkbox" data-c="cam" ${follow ? 'checked' : ''}/> Camera follows</label><button class="btn sm ghost" data-c="other">Someone else</button></div>`;
     card.hidden = false; if (window.lucide) window.lucide.createIcons();
   }
@@ -204,7 +204,7 @@ export function makeCitizen(game) {
   function stop() { P = null; city.follow = null; plan = null; marker.visible = false; card.hidden = true; }
   return {
     start, stop, update, season,
-    resume() { P = city.follow || null; plan = null; if (P && (!B(P.home) || !B(P.work))) stop(); marker.visible = !!P; if (!P) card.hidden = true; },
+    resume() { P = checkPerson(city.follow); city.follow = P; plan = null; if (P && (!B(P.home) || !B(P.work))) stop(); marker.visible = !!P; if (!P) card.hidden = true; },
     status: () => (P ? { name: `${P.first} ${P.last}`, job: P.job, employer: P.employer, home: hoodOf(B(P.home) || { i: 0, j: 0, w: 1, d: 1 }), mode: P.mode, commute: P.commute, rent: P.rent, mood: +P.mood.toFixed(2), doing: plan && legIdx >= 0 ? plan[legIdx].label : null, x: Math.round(pos.x), z: Math.round(pos.z), history: P.history.length } : null),
     get following() { return !!P; },
     hoodOfBuilding: (b) => hoodOf(b),
