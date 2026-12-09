@@ -16,7 +16,7 @@ import './structures.js';
 import './blocks.js';
 import './decor.js';
 import { city, initCity, resetCity2, stepCity, recompute, dailyEconomy, markDirty, heatTex, heatScale, paintOverlay, priceIndex, post } from './city.js';
-import { tech, initTech, resetTech, techDay, pulse } from './tech.js';
+import { tech, initTech, resetTech, techDay, pulse, eraWave } from './tech.js';
 import { culture, initCulture, resetCulture, cultureDay, stepCulture, stepTips, onAdded as cultureAdded, onRemoved as cultureRemoved } from './culture.js';
 import { makeLife } from './life.js';
 import { makeAudio } from './audio.js';
@@ -83,6 +83,7 @@ const game = {
     const c = city.cfg; c.money = o.money; c.traffic = o.traffic; c.landValue = o.lv !== 'off'; c.ui = o.ui; c.fog = o.fog !== 'off'; c.rain = o.rain !== 'off'; c.sunsets = o.sunsets !== 'off'; c.era = o.era; c.start = o.start;
     if (o.areas === 'open') game.setAreas([], true); c.night = o.night === 'neon' ? 'neon' : 'real';
     sim.year0 = ERAS[o.era].year; sim.growth = +o.growth || 1; city.treasury = Math.round(4000 * priceIndex(sim.year0));
+    eraWave(sim.year0);
     const [x, z] = ll(START[0], START[1]); rig.set(x, z, START[2], 0.5, 0.82);
     const preset = o.start === 'demo' ? 'market' : PRESET_KEYS.includes(o.start) ? o.start : null;
     if (preset) buildPreset(game, preset);
