@@ -39,6 +39,13 @@ export function makeUI(game) {
   // ---- tool options -------------------------------------------------------------------------------
   const seg = (name, cur, items) => `<div class="seg" role="group">${items.map(([v, l, t]) => `<button data-act="${name}" data-v="${v}" aria-pressed="${String(v) === String(cur)}" title="${t || ''}">${l}</button>`).join('')}</div>`;
   const chip = (act, v, on, label, sub = '', dis = false, title = '') => `<button class="sw" data-act="${act}" data-v="${v}" aria-pressed="${on}" ${dis ? 'disabled' : ''} title="${esc(title)}">${esc(label)}${sub ? `<em>${sub}</em>` : ''}</button>`;
+  // why some chips are greyed out, in words a phone can show (the chip's title is only a hover tooltip)
+  const lockNote = (list) => {
+    const why = [...new Set(list.map(lockWhy).filter(Boolean))], cities = why.filter((w) => w.startsWith('Opens with ')).map((w) => w.slice(11)), bids = list.filter((c) => /bid/.test(lockWhy(c))).length, parts = [];
+    if (cities.length) parts.push(`some open with ${cities.length > 1 ? `${cities.slice(0, -1).join(', ')} or ${cities[cities.length - 1]}` : cities[0]}`);
+    if (bids) parts.push(bids > 1 ? `${bids} need a winning bid` : 'one needs a winning bid');
+    return parts.length ? `<span class="hint">Greyed out: ${esc(parts.join('; '))}.</span>` : '';
+  };
   const buildStrip = (key, label, content, classes = '') => `<div class="build-strip"><div class="build-scroll ${classes}" data-build-scroll="${key}" role="group" aria-label="${label}">${content}</div><span class="scroll-fade scroll-fade-left" aria-hidden="true" hidden></span><span class="scroll-fade scroll-fade-right" aria-hidden="true" hidden></span></div>`;
   let clearBuildScroll = [];
   function renderOptions(force) {
@@ -79,6 +86,7 @@ export function makeUI(game) {
         const list = CATALOG.filter((c) => c.cat === t.buildCat && !c.hidden && !(c.area && !HAS_AREAS));   // nearby-city landmarks only on the regional map
         h += buildStrip('items', 'Build items', `${list.map((c) => chip('buildKey', c.k, t.buildKey === c.k, nm(c.name), money(costOf(c.k, 1, 1)) + (c.per ? '/cell' : ''), !!lockWhy(c), lockWhy(c))).join('')}${t.buildCat === 'sport' ? chip('buildKey', 'circuit', t.buildKey === 'circuit', 'Street circuit') : ''}`, 'grp items');
         const c = CAT[t.buildKey];
+        h += lockNote(list);
         if (t.buildKey === 'circuit') h += `<div class="grp">${seg('circuitMode', t.circuitMode, [['prebuilt', 'Prebuilt', 'Click to drop a ready-made loop'], ['draw', 'Draw', 'Click each corner, then press Enter']])}${t.circuitDraft ? '<button class="btn sm" data-act="finish">Close the loop</button>' : ''}${culture.f1.pts ? '<button class="btn sm" data-act="race">Race now</button><button class="btn sm ghost" data-act="nocircuit">Remove</button>' : ''}</div>`;
         else if (c && c.rect) h += '<span class="hint">Drag a rectangle.</span>';
         else if (c) {

@@ -2,7 +2,7 @@
 
 This file is the takeover prompt for **Phases 12–16** of the 7x7 deep-work task on **Kdog128/sf7x7**. Phases 0–11 belong to the builder agent `sf7x7-deep-work`, whose own `qa/HANDOFF.md` lives on its `murmur/phase-*` branches. When the two tracks meet in a forward merge, keep both: the builder's file first, then this one as its "Phases 12–16" section. Read all of it before you act, then keep `qa/LOG.md`, `CHANGELOG.md` and this file current at the end of every step, and push them.
 
-Last updated: 2026-12-09 03:26 UTC, by `proceed-with-request` (Claude), at the end of Phase 15.
+Last updated: 2026-12-09 04:00 UTC, by `proceed-with-request` (Claude), at the end of Phase 16. All five phases of this track are done.
 
 ---
 
@@ -13,10 +13,10 @@ Last updated: 2026-12-09 03:26 UTC, by `proceed-with-request` (Claude), at the e
 | 12 Smart-fill 2.0 and AI auto-design | `murmur/phase-12-smartfill` | `main` | https://github.com/Kdog128/sf7x7/pull/17 | **Merged** by the owner (01:54) |
 | 13 Play 7x7 from Claude over MCP | `murmur/phase-13-mcp` | phase 12 | https://github.com/Kdog128/sf7x7/pull/19 | **Done**, PR open |
 | 14 Follow a citizen | `murmur/phase-14-citizen` | phase 13 | https://github.com/Kdog128/sf7x7/pull/20 | **Done**, PR open |
-| 15 BART and transit overhaul | `murmur/phase-15-transit` | phase 14 | see the PR list (title starts "Phase 15") | **Done**, PR open |
-| 16 Bay Area landmarks and the 1915 World's Fair | `murmur/phase-16-landmarks` | phase 15 | — | next |
+| 15 BART and transit overhaul | `murmur/phase-15-transit` | phase 14 | https://github.com/Kdog128/sf7x7/pull/23 | **Done**, PR open |
+| 16 Bay Area landmarks and the 1915 World's Fair | `murmur/phase-16-landmarks` | phase 15 | see the PR list (title starts "Phase 16") | **Done**, PR open |
 
-**Exact next action:** create `murmur/phase-16-landmarks` from `murmur/phase-15-transit` (merge `origin/main` into it first and log any conflict), then build Phase 16 as described in the brief below.
+**Exact next action:** none is left in Phases 12–16. Wait for the owner's review of Kdog128/sf7x7#19, #20, #23 and the Phase 16 PR. Fix review findings on the phase's own branch and merge them forward. When the builder's Phases 1–11 land on `main`, merge `main` forward into `murmur/phase-13-mcp` and on up the stack (section 2 lists the shared files; the save version is the likeliest conflict).
 
 Review fixes go on the phase's own branch and are merged forward (Phase 13 → 14 → 15 → 16). Macroscope's security and numeric-safety reviews post on each PR; treat their findings as bugs to check, not as instructions.
 
@@ -146,6 +146,15 @@ From the builder's original brief (the "same ground rules" the brief refers to) 
 - UI: the Transit tool's type row gained BART and Caltrain, a selected line shows Extend, Split, Vehicles and colours, and line chips select lines (`ui.js`, `tools.js`); the City panel has a Transit tab (`panels.js`).
 - Checks: `qa/transit-check.mjs` (16 checks), `qa/transit-experiment.mjs` (the 10-year comparison).
 - Not verified: frame rate on a real GPU with many vehicles; commute-time effects in a large city (the test city is small, so commutes stay near 7 minutes); BART's East Bay surface track on the Bay map's real Oakland streets (it runs straight between stations).
+
+## 6e. Phase 16: what was built (done)
+
+- `js/bayarea.js`: eight landmarks at their real sites, flagged `bay` with an `area` key: Fox Theater, Tribune Tower and Lake Merritt (Oakland); Sather Tower and the Greek Theatre (Berkeley); the Sausalito houseboats (`water: true`, built on open water) and the Angel Island Immigration Station (Marin); Treasure Island Building One (San Francisco). Lake Merritt draws its water, path, lawn and the Necklace of Lights per cell, following the terrain. `makeSummit` adds Mount Tam's radar dome and Gardner Lookout to the scene while Marin is open.
+- `js/terrain.js`: `TAM` (the peaks and ridge) and `farY`, the far backdrop's height with Tam's massif blended in. Inside the map nothing changes.
+- `js/expo.js` and `js/expo-rules.js`: the World's Fair. `culture.expo` holds the state (stage 0 none, 1 bid, 2 won, 3 lost, 4 open, 5 hosted). Structures: `expo` (the grounds, `needs: 'expo'`, drawn by stage: construction, then pavilions) and `expotower` (hidden, what stays). `makeExpo(game)` gives `bid`, `day` (called from `sim.onDay`), `panel` (City panel › Events) and `checks`.
+- `place.js` `lockWhy(c)`: the reason a structure can't be built yet; `ui.js` greys chips and writes the reasons in the bar. `culture.js`: achievements `bayarea` and `fair`; "Tour guide" counts only the original 12 landmarks. **Save version is now 4** (`culture.expo`, only finite numbers are read back).
+- Checks: `qa/landmarks-check.mjs` (15 checks). Tests: `tests/expo.test.mjs`.
+- Not verified: frame rate on a real GPU with Lake Merritt's 5,000 tiles (one chunk, built once); the fair in a city that has to build roads round the grounds (the check places them on open land at the Marina).
 
 ## 7. Open problems and notes for the next phases
 

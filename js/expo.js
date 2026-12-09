@@ -103,7 +103,7 @@ export function makeExpo(game) {
   }
   function close() {
     const e = culture.expo, g = grounds(); e.stage = 5;
-    if (g) { const ci = g.i + (g.w >> 1) - 3, cj = g.j + (g.d >> 1) - 3, front = g.front; removeBuilding(g.id); place(game, 'expotower', ci, cj, 6, 6, front, { free: true, quiet: true, relaxed: true }); }
+    if (g) { const ci = g.i + (g.w >> 1) - 3, cj = g.j + (g.d >> 1) - 3, front = g.front; removeBuilding(g.id); place(game, 'expotower', ci, cj, 6, 6, front, { free: true, quiet: true, relaxed: true, now: -100 }); }   // the centre tower already stands: no rise
     culture.live = culture.live.filter((q) => q.k !== 'expo');
     game.ui.toast(`The fair is over. The pavilions come down; the ${nm('Exposition Tower')} stays.`, 'gold'); post('Last night of the fair. They are taking the pavilions down tomorrow, but the tower stays.', 'fest'); markDirty();
   }

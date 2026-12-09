@@ -2,6 +2,23 @@
 
 Player-facing changes, newest first. Each phase ships in its own PR; see `qa/LOG.md` for how the work was done and `qa/HANDOFF.md` for what is open.
 
+## Phase 16: Bay Area landmarks and the 1915 World's Fair
+
+- **Bay Area landmarks at their real sites**, each opening with its nearby city. Until then the chip in Build › Landmarks is greyed out, says which city it waits for, and the bar spells it out for phones.
+  - **Oakland:** the Fox Theater (tiled facade, domed towers, the red FOX blade sign and a lit marquee), Tribune Tower (brick shaft, clock faces, the red hip roof with corner turrets and the red neon), and Lake Merritt, a park with the lake, its arms and channel, a shoreline path and the Necklace of Lights that comes on at night.
+  - **Berkeley:** Sather Tower (granite campanile, open belfry, clocks and spire) and the Greek Theatre (a nine-tier bowl round the orchestra, a colonnaded stage building, eucalyptus).
+  - **Marin:** the Sausalito houseboats (ten painted houseboats on a dock, built on the water and homes for 40 people) and the Angel Island Immigration Station.
+  - **Treasure Island:** Building One, the Streamline Moderne terminal with its stepped tower.
+- **Mount Tam on the skyline.** The real mountain is 2.5 km beyond the map, so it now rises in the backdrop north of the Golden Gate: West, Middle and East Peak and the ridge towards Bolinas. When Marin opens, its summit gets the radar dome on West Peak and the Gardner Lookout on East Peak.
+- **The World's Fair** (City panel › Events), in any era. San Francisco hosted the 1915 Panama-Pacific Exposition, and the Palace of Fine Arts is what it left behind.
+  - **The bid:** it needs 10,000 residents, 50% satisfaction and a landmark. The vote comes a year later, and the chance grows with satisfaction, tourism, landmarks and earlier tries.
+  - **The fairgrounds:** a win unlocks them in Build › Landmarks; build them before the spring opening, two years on.
+  - **The fair:** it runs spring to fall with eight international pavilions in regional building styles (not copies of real buildings) round a central tower. The tower is Beaux-Arts before 1940, space-age to 1990 and a glass spire after.
+  - **The boom:** tourism runs about four times higher while it's on, plus gate takings in Budget mode and visitors posting in the feed.
+  - **What stays:** when the fair closes the pavilions come down and the tower stays as the Exposition Tower.
+- **Achievements:** Bay Area tour (build all eight) and World's Fair (host one). "Tour guide" still counts the original 12 landmarks.
+- **Save version 4** stores the World's Fair. Version 1–3 files load as before, with no fair.
+
 ## Phase 15: BART and transit overhaul
 
 - **BART underground.** A new BART line type and a **Add BART** preset with the real stations from Daly City through Glen Park, the Mission, Civic Center, Powell, Montgomery and Embarcadero, then the Transbay tube to West Oakland and 12th Street. Tracks run in tunnels under the city and under the bay, surface in the East Bay, and every underground station gets a street entrance. BART opens with Daly City or Oakland (or at 25,000 residents on maps without nearby cities); until then the button explains why it's locked.

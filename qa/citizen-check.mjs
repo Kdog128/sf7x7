@@ -73,7 +73,7 @@ const saved = await page.evaluate(async () => {
   return { v: d.v, name, back: back && back.name, oldLoads: true, afterOld, craftedFollowed: g.citizen.status() };
 });
 await advance(page, 200); const injected = await page.evaluate(() => !!document.getElementById('pwn'));
-check('save version is 3 and the followed person survives a round trip', saved.v === 3 && saved.back === saved.name, `${saved.name}`);
+check('save version is 3 or later and the followed person survives a round trip', saved.v >= 3 && saved.back === saved.name, `${saved.name}`);
 check('a v2 save without a followed person loads with nobody followed', saved.oldLoads && saved.afterOld === null);
 check('a crafted save with markup in the followed person is ignored', saved.craftedFollowed === null && !injected);
 
