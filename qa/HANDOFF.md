@@ -2,7 +2,7 @@
 
 You're taking over a long-running task on **Kdog128/sf7x7** from another coding agent. This file is meant to be everything you need. Read all of it before you act. Then keep `qa/LOG.md` (timestamped entries for every start, finish, blocker, plan change and judgment call) and **this file** current at the end of every step, and push both, so the next agent can take over from you the same way.
 
-Last updated: 2026-12-09 05:00 UTC, by `sf7x7-deep-work` (Claude): Phase 8 done, starting Phase 9.
+Last updated: 2026-12-09 05:50 UTC, by `sf7x7-deep-work` (Claude): Phase 9 done, starting Phase 10.
 
 ---
 
@@ -19,12 +19,12 @@ Last updated: 2026-12-09 05:00 UTC, by `sf7x7-deep-work` (Claude): Phase 8 done,
 | 6 Microclimates | `murmur/phase-6-microclimates` | https://github.com/Kdog128/sf7x7/pull/27 (base `murmur/phase-5-permits`) | **Merged** into `main` by the owner (2026-12-09 04:34, the whole stack at once). Notes: `qa/MICROCLIMATE.md`. |
 | 7 Claude citizen feed | `murmur/phase-7-ai-feed` | https://github.com/Kdog128/sf7x7/pull/28 (base `murmur/phase-6-microclimates`) | **Merged** into `main` by the owner (2026-12-09 04:34, the whole stack at once). Notes: `qa/AIFEED.md`. |
 | 8 Timelapse export | `murmur/phase-8-timelapse` | https://github.com/Kdog128/sf7x7/pull/33 (base `main`) | Done, PR open. Notes: `qa/TIMELAPSE.md`. |
-| 9 Final QA and report | `murmur/phase-9-final-qa` | — | **In progress** (see section 5) |
-| 10 Visual pass (added by the owner) | `murmur/phase-10-visual` | — | not started |
+| 9 Final QA and report | `murmur/phase-9-final-qa` | PHASE9PR (base `murmur/phase-8-timelapse`) | Done, PR open. `qa/FINAL_REPORT.md`, `qa/COMPARE.md`. |
+| 10 Visual pass (added by the owner) | `murmur/phase-10-visual` | — | **In progress** (see section 5) |
 | 11 Placement and snapping (added by the owner) | `murmur/phase-11-placement` | — | not started |
 | 12–16 (added by the owner) | `murmur/phase-12-smartfill` … `murmur/phase-16-landmarks` | Kdog128/sf7x7#17 (Phase 12, merged) | **Not this track.** Owned by the parallel agent `proceed-with-request`; its handoff and the verbatim 12–16 brief are the second half of this file. |
 
-**Exact next action:** create `murmur/phase-9-final-qa` from `origin/main`, merge `origin/murmur/phase-8-timelapse` (and `origin/main` again), then do Phase 9 as in section 5.
+**Exact next action:** create `murmur/phase-10-visual` from `origin/main`, merge `origin/murmur/phase-9-final-qa` (which carries Phase 8) and `origin/main`, then do Phase 10 as in section 5.
 
 ---
 
@@ -301,23 +301,27 @@ Judgment calls already made (keep them unless you have a reason; if you change o
 
 ---
 
-## 5. Current phase: Phase 9 (final QA and report)
+## 5. Current phase: Phase 10 (visual pass)
 
-The owner merged Phases 1–7 into `main` at 04:34 (all PRs at once). From Phase 8 on, each phase PR targets `main` unless the previous phase is still open (then stack on it as before). Phase 9's branch `murmur/phase-9-final-qa`: from `origin/main`, merge `origin/murmur/phase-8-timelapse` (open PR) and `origin/main`. Its PR contains **only reports and `progress.md`** (the brief), so commit no code there. Base: `murmur/phase-8-timelapse` while Phase 8 is open, otherwise `main`.
+Branch `murmur/phase-10-visual`: from `origin/main`, merge `origin/murmur/phase-9-final-qa` (which carries Phase 8) and `origin/main`. PR base: the newest open phase branch (`murmur/phase-9-final-qa` while #9 is open), otherwise `main`. The owner's brief is in section 4, item 5 (verbatim). In short:
+- **Lighting:** SSAO or N8AO, better shadow maps, an environment map so glass reflects the sky, AgX or ACES tone mapping with a light grade.
+- **Materials:** facade normal maps and detail textures generated in code (window depth, brick, stone), subtle weathering, per-building colour variation. No downloaded models or texture packs.
+- **Level-of-detail extras when near:** cornices, window frames, rooftop units, fire escapes.
+- **Fix two Phase 0 issues:** the bright teal night ground, and the street camera in trees and lamps.
+- **All new effects only on High and Ultra; Low and Medium look and perform exactly as now.**
+- **Evidence:** before/after for every starter city at day and night; perf HUD numbers before and after at each preset. Note that real-GPU frame rate can't be measured here (the owner tests on a MacBook Air).
 
-Steps (the brief is section 3, Phase 9):
-1. **"Final" build:** `main` + the Phase 8 branch, merged locally in a worktree (for example `/home/murmur/wt-final`, detached; don't push it). Serve it on port 3002, and serve the Phase 0 baseline (`4e448d2`, or the `murmur/phase-0-baseline` tip) on 3001. Both servers start **without `ANTHROPIC_API_KEY`** (section 6, Phase 7 facts).
-2. **Capture matrix:** `node qa/capture.mjs --out qa/screenshots/phase-9-final` with the same defaults as Phase 0 (`qa/BASELINE.md` lists the matrix: 4 starter cities × day, night-real, night-neon × angled, top, street × desktop, mobile, plus the UI surfaces from `qa/ui-surfaces.mjs`). Run it with `QA_BASE=http://localhost:3002`. The Phase 0 shots are not in the repo (deleted per the owner's media rule); recapture the baseline from the 3001 server into `qa/screenshots/phase-9-baseline` with the same seed.
-3. **`qa/COMPARE.md`:** baseline vs final side by side for every shot. The owner stopped a 160-file upload before, so don't upload 160 pairs. Build one labelled contact sheet per city and viewport (rows = time × view; left baseline, right final) with ffmpeg: about 8 sheets plus 1–2 for the UI surfaces. Upload those through `qa/upload.mjs`, and link them with a short note per sheet on what changed and why (which phase).
-4. **Perf matrix:** `node qa/perf.mjs --json qa/perf/final.json` against 3002, compared with `qa/perf/before-*.json` (Phase 1); about 25 minutes, split with `--cities` and `--heavy 0`. Then `npm test` and `npm run qa:smoke`, with the counts.
-5. **`qa/FINAL_REPORT.md`:**
-   - each phase in 2–3 lines with its PR link (Phases 0–8 here; 10 and 11 come later, and 12–16 are the parallel track's)
-   - verified vs not verified (real GPU frame rate, live Claude, live Supabase writes beyond Phase 2, …)
-   - merge conflicts and ordering: logged in `qa/LOG.md` and `qa/MERGE_LOG.md`; the stack merged cleanly on 04:34
-   - remaining bugs ranked (from `qa/BUGS.md`, `qa/BASELINE.md`, `qa/PHASE4.md`, and this run)
-   - top 5 ideas from `qa/IDEAS.md`
-6. **`progress.md`:** append a dated section in the style of the existing entries.
-7. Update `qa/LOG.md` and this file, open the PR, then start Phase 10 (brief in section 4, item 5; Phase 11 is item 9).
+Notes for the build:
+- **three.js is r183, vendored** in `vendor/three/` with only `EffectComposer`, `RenderPass`, `ShaderPass`, `UnrealBloomPass`, `OutputPass` and `MaskPass`. For ambient occlusion, vendor `GTAOPass` (or `SSAOPass`) and its shaders from the **same r183 release** under `vendor/three/postprocessing/`, keeping three's licence. That is not an npm dependency or a CDN. N8AO is a separate package, so prefer GTAO.
+- **The post pipeline** is `js/post.js` (`makePost`: bloom, `GRADE` shader, `OutputPass`), built lazily in `main.js render()` when `game.fx`. Graphics presets: `game.setGfx(...)` and `game.life.setQuality(...)`. Find where low, medium, high and ultra differ (`grep -n "ultra" js/*.js`) and gate every new effect on high/ultra.
+- **Tone mapping:** `renderer.toneMapping` (AgX is available in r183). It must not change Low or Medium, so set it per preset.
+- **Environment map:** `PMREMGenerator.fromScene` of the sky (`js/sky.js`) once per hour of change, used as `scene.environment` for the window and glass materials (`js/buildings.js`, the facade shader around line 535). High and Ultra only.
+- **Facade detail:** `js/buildings.js` already has a window shader (`pulse()` grid, `lod`). Add normal-like shading (window recess, brick or stone courses) in that shader behind a define or uniform that Low and Medium never turn on, and hash the per-building colour variation from `b.seed`.
+- **Near detail:** extra instanced meshes (cornice strips, window frames, rooftop units, fire escapes) built per chunk only within about 300 m on High and Ultra, through the `Batcher` (`js/batch.js`) LOD machinery.
+- **Night teal ground:** terrain colour at night (`js/terrain.js` ground shader and `SURVEY_GLSL`, `js/sky.js` night colours). The owner asks for this fix in general, not only on High; Phase 0 item 5.
+- **Street camera:** `game.setCam('street')` in `main.js`. Step along the street until no tree, lamp or building is within about 12 m (idea 1 in `qa/IDEAS.md`).
+- **Timelapse snapshots render through `render()`,** so they pick up the new look on High and Ultra. Check them.
+- **Evidence:** `qa/pair.mjs` (`--before 3001 --after 3000`) for each starter at day and night, per preset; `qa/perf.mjs` or `window.perfSample` at Low, Medium, High and Ultra before and after. The owner rules apply: labelled pairs only for what changed.
 
 ## 6. Open problems and findings for later phases
 
@@ -339,6 +343,8 @@ Other notes:
 - `qa/IDEAS.md` has five ideas so far.
 
 Half-finished work: none outside section 5.
+
+Phase 9 facts for later: the trial merge of the parallel track's open PRs (Kdog128/sf7x7#19, #20, #23, #26) into `main` + Phase 8 conflicts in up to 13 files, including **`js/save.js` (v3 here vs v4 there)**. `qa/FINAL_REPORT.md` has the recommended order. No agent was reachable on this machine to tell, so it is recorded there and here. `qa/compare-sheets.mjs` builds baseline/final contact sheets. `qa/ui-surfaces.mjs` now handles the cloud example loading (it used to expect an error).
 
 Phase 8 facts for later: `js/timelapse.js` (`makeTimelapse`: `day()`, `frame()`, `capture()`, `reset()`, `tl.shots`; `makePlayer`, `record`, `bindDialog`). Snapshots take one extra render every 2 game days, so Phase 10 changes to `render()` or post-processing also change snapshots; check them. `qa/timelapse-shots.mjs` (`--plan grid@0,downtown@6,sprawl@12`) makes a city that keeps growing for 20 years.
 

@@ -86,3 +86,17 @@ Verified in the browser: audio level with an analyser (ambience about 0.02 RMS, 
 - UI: road details panel (click a road in Inspect), Upgrade mode in Roads, Traffic section in City panel Economy tab with busiest roads, traffic overlay as colored ribbons per direction, jam posts and tip.
 - Verified locally: presets run 0.1 to 0.5 ms a frame for the model, max road load 11 to 28 percent in presets, a 14x stress load produced jams over 100 percent, save/load keeps junction overrides, undo restores road type.
 - Nov 10: Historic locks and Disasters moved into a More menu in the bottom toolbar. Inspect, Bulldoze and Lock no longer show a hint bar; the options bar only appears for tools with settings. Lock and Unlock show a one-line toast and the More button reads Locking or Unlocking while active.
+
+## Deep-work pass: QA, performance, bugs, tests and four features (Dec 9)
+- Phase 0: QA tooling under `qa/` (Playwright with software GL: capture matrix, UI surfaces, 20-year fast-forwards, cloud checks) and a ranked audit (`qa/BASELINE.md`). Cloud saves were down at the time because the Supabase project was paused; the owner restored it.
+- Phase 1, performance: buildings, furniture and roads draw in chunk blocks; street furniture is dropped beyond 2.6 km; empty meshes are hidden; mover shadows only near the camera. Draw calls about halved in the starter cities and cut by three quarters in the 677K-resident city. `?perf=1` shows a HUD (`qa/PERF.md`).
+- Phase 2, bugs: cloud failures explain themselves, back off and time out (the old "CORS error" was the paused project). Landmarks build on the nearest free lot when their real site is taken. The locked east edge stays grey. Phone top bar fixed (`qa/BUGS.md`).
+- Phase 3: `npm test` (a headless game harness) and `npm run qa:smoke` (real browser). The tests found two bugs: a 1-cell zoning brush painted four cells, and booms raised land value everywhere.
+- Phase 4: Olympics, hand-drawn transit, the 1999 era and sound played through. Eras start inside their tech wave. Undo refunds Budget costs. Budget balance retuned (roads cost money, operations scale, windfalls capped) (`qa/PHASE4.md`).
+- Phase 5: permit queue and NIMBY hearings. Proposed signs on held lots, appeals, fast-track and withdraw, three policies, a Permits tab. Saves are v3 (`qa/PERMITS.md`).
+- Phase 6: microclimates. A terrain-based fog field (the Sunset foggy, the Mission sunny) affects land value, satisfaction, shops and event weather; a Microclimate overlay; the fog bank follows it through the day (`qa/MICROCLIMATE.md`).
+- Phase 7: a citizen feed written by Claude (off by default, once a season, quiet fallback, `?feedmock=1`) (`qa/AIFEED.md`).
+- Phase 8: timelapse. Orbit snapshots every 2 game days, playback with a title card, `.webm` export with an image-sequence fallback (`qa/TIMELAPSE.md`).
+- Phase 9: every Phase 0 shot retaken on the final build, side by side (`qa/COMPARE.md`); perf matrix rerun (draw calls still at the Phase 1 level); 97 tests pass; `qa/FINAL_REPORT.md`.
+Verified in the browser (software GL) with scripted real input, before/after pairs and inspected recordings; the console stays empty in every scripted run.
+Not verified: frame rate on a real GPU, a live Claude call (tested against a fake model only), Safari and Firefox. The open parallel-track PRs (Phases 13–16) conflict with `main` in up to 13 files, including the save version (v3 here, v4 there); `qa/FINAL_REPORT.md` gives the merge order.

@@ -122,6 +122,16 @@ Times are UTC. Newest entries at the bottom.
 - 2026-12-09 04:50 Fixes from the captures: foggy middays washed snapshots out (a snapshot now waits up to two days for clear weather). On phones the new top-bar button pushed the collapse button off screen (the Phase 2 bug again), so at ≤480 px the button hides and the dialog is reached from Menu › City › Timelapse. The image-sequence links were unreadable (now chips).
 - 2026-12-09 04:55 Snapshot cost on the 20-year city: 766 ms vs a 333 ms frame on Low, 1,165 vs 671 ms on High (SwiftShader), once every 2 game days. Recording transcoded from 60 MB to 7 MB (VP9, every frame kept) and inspected frame by frame (576 distinct frames). Seven pieces of evidence uploaded. Wrote `qa/TIMELAPSE.md`, a CHANGELOG entry and two ideas.
 
+## Phase 9: final QA and report
+
+- 2026-12-09 05:05 `murmur/phase-9-final-qa` from `origin/main` (Phases 1–7 merged), then merged `origin/murmur/phase-8-timelapse`. No conflicts. Final = this branch's code; baseline = the Phase 0 branch tip `4e7e768` (no game-code changes from the audited `d52d44a`), served from the `/home/murmur/wt-p0` worktree on 3001.
+- 2026-12-09 05:08 Capture matrix: 72 shots on each build, about 3 minutes each, no console messages.
+- 2026-12-09 05:10 **UI script broke on both builds:** it expected the cloud example to fail (Phase 0's paused project). Now it photographs the loaded example and returns to the start screen. 69 UI shots on each build.
+- 2026-12-09 05:20 Perf matrix against the final build, one city per run. The heavy case needed a second run: my 300 s limit killed the first. Draw calls at the year-20 opening view: 593 (Phase 0) → 293 (Phase 1) → 297 (final). Heavy far view 1,024 → 181 → 181.
+- 2026-12-09 05:30 `qa/COMPARE.md`: 141 pairs as 15 contact sheets (`qa/compare-sheets.mjs`), not 282 uploads, since the owner stopped a bulk upload before. Checked the sync code is masked (menu shots) or not shown (phone menu, start-screen list). The sheets show that same-seed starters now generate different buildings (a 35-floor office tower in Market Street). Probed: the final build starts in the boom, so this most likely follows from Phase 4's day-1 AI wave.
+- 2026-12-09 05:40 **Finding:** a trial merge of the parallel track's open PRs (Phases 13–16) into `main` + Phase 8 conflicts in 5, 7, 12 and 13 files. Their Phase 14 writes save v4 from a base without Phase 5's v3. No other agent was reachable on this machine, so it is in `qa/FINAL_REPORT.md` with a merge order.
+- 2026-12-09 05:46 Wrote `qa/FINAL_REPORT.md` and appended a dated section to `progress.md`. `npm test` 97 pass, `npm run qa:smoke` ok.
+
 ## Phases 12–16: parallel track (agent `proceed-with-request`)
 
 The owner sent the Phase 12–16 brief to a new agent while the builder (`sf7x7-deep-work`) was still on Phase 1, so these phases run as a second stacked track. Each is its own branch and PR.
