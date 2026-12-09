@@ -38,7 +38,7 @@ export const POLICIES = [
   { k: 'heightLimit', name: 'Height limits', note: 'Towers over 20 floors take longer and draw appeals', fx: { sat: 0.01 } },
 ];
 const defaults = () => ({
-  cfg: { permits: false, permitFloors: 8, money: 'unlimited', traffic: 'sim', landValue: true, parody: false, wxAuto: true, fog: true, rain: true, sunsets: true, fogAmt: 1, rainAmt: 1, gfx: 'auto', ui: 'bottom', sound: true, tips: true, era: 'today', start: 'empty', areas: 'grow', night: 'real' },
+  cfg: { permits: false, permitFloors: 8, aiFeed: false, money: 'unlimited', traffic: 'sim', landValue: true, parody: false, wxAuto: true, fog: true, rain: true, sunsets: true, fogAmt: 1, rainAmt: 1, gfx: 'auto', ui: 'bottom', sound: true, tips: true, era: 'today', start: 'empty', areas: 'grow', night: 'real' },
   treasury: 3000, income: 0, expense: 0, breakdown: {},
   tax: { R: 9, C: 9, O: 9, I: 9 }, hoodTax: {}, subsidy: { R: false, C: false, O: false, I: false }, policies: {}, custom: [], taxEvents: [],
   sat: 0.6, lvAvg: 0.3, noiseAvg: 0, trafficAvg: 0, transitShare: 0, tourism: 0, rent: 0, heat: 0,
@@ -52,6 +52,14 @@ export function resetCity2(keepCfg = true) { const cfg = city.cfg; Object.assign
 const PARODY = new Map();
 export function addParody(real, fake) { if (fake) PARODY.set(real, fake); }
 export const nm = (s) => (city.cfg.parody && PARODY.has(s) ? PARODY.get(s) : s);
+// the same for free text (feed posts, including ones written before parody names were switched on): every real name
+// in it becomes its parody
+let parodyRe = null, parodyN = 0;
+export function parodize(text) {
+  if (!city.cfg.parody || !PARODY.size) return text;
+  if (parodyN !== PARODY.size) { parodyN = PARODY.size; parodyRe = new RegExp(`\\b(${[...PARODY.keys()].sort((a, b) => b.length - a.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\b`, 'g'); }
+  return text.replace(parodyRe, (m) => PARODY.get(m));
+}
 for (const c of Object.values(CAT)) if (c.parody) addParody(c.name, c.parody);
 
 // ---- neighbourhoods --------------------------------------------------------------------------------
@@ -84,8 +92,10 @@ export function paintHood(x, z, r, id) { const i0 = Math.floor((x - r - MAP.minX
 const HANDLES = ['sunset_susan', 'karl_the_fog', 'mission_mike', 'nopa_nate', 'richmond_rae', 'soma_sam', 'bernal_bea', 'tenderloin_tom', 'marina_max', 'castro_cal', 'excelsior_eve', 'dogpatch_dee', 'noe_nina', 'haight_hal', 'muni_diaries', 'bart_bard', 'fog_watch', 'burrito_index', 'sf_rent_watch', 'twin_peaks_tess'];
 let feedListener = null;
 export function onFeed(fn) { feedListener = fn; }
-export function post(text, kind = 'life', who = null) {
+// src: who wrote it when it isn't the game's own lines ('claude', or 'mock' for ?feedmock=1); the feed labels those
+export function post(text, kind = 'life', who = null, src = '') {
   const p = { d: sim.day, y: yearOf(), who: who || HANDLES[Math.floor(Math.random() * HANDLES.length)], text, kind };
+  if (src) p.src = src;
   city.feed.unshift(p); if (city.feed.length > 120) city.feed.length = 120;
   if (feedListener) feedListener(p);
   return p;

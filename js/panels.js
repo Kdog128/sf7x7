@@ -2,7 +2,7 @@
 // plus the overlay legend, neighborhood labels and the feed ticker.
 import { stats, buildings, TIERS, tierOf, CELL } from './world.js';
 import { sim, yearOf, SEASONS, seasonOf } from './sim.js';
-import { city, POLICIES, money, hoodCenters, hoodName, onFeed, markDirty, nm, OVERLAYS, OVERLAY_NOTE, bpos, priceIndex, jobsTotal } from './city.js';
+import { city, POLICIES, money, hoodCenters, hoodName, onFeed, markDirty, nm, parodize, OVERLAYS, OVERLAY_NOTE, bpos, priceIndex, jobsTotal } from './city.js';
 import { tech, STAGES, startWave, startBust, waveLabel } from './tech.js';
 import { culture, FAME, fameTier, ROOM, roomTier, venueRank, artistById, addArtist, KIND_LABEL, LEAGUES, standings, FESTS, festState, festReady, holdFest, olyChecks, startBid, ACH, raceNow, quake } from './culture.js';
 import { fmt } from './util.js';
@@ -57,7 +57,8 @@ export function makePanels(game, { $, esc, toast, icons, refresh }) {
     return h;
   }
   const dateOf = (p) => `${SEASONS[(p.d - 1) % 4]} ${p.y}`;
-  const feed = () => (city.feed.length ? city.feed.map((p) => `<article class="post k-${p.kind}"><header><b>@${esc(p.who)}</b><span>${dateOf(p)}</span></header><p>${esc(p.text)}</p></article>`).join('') : '<p class="note">Nobody has posted yet. Give them a city to talk about.</p>');
+  const by = (p) => (p.src ? `<i class="by" title="${p.src === 'mock' ? 'A mock post (?feedmock=1)' : 'Written by Claude'}">AI</i>` : '');
+  const feed = () => (city.feed.length ? city.feed.map((p) => `<article class="post k-${p.kind}"><header><b>@${esc(p.who)}</b><span>${by(p)}${dateOf(p)}</span></header><p>${esc(parodize(p.text))}</p></article>`).join('') : '<p class="note">Nobody has posted yet. Give them a city to talk about.</p>');
   function techTab() {
     const act = tech.startups.filter((s) => s.status === 'active' || s.status === 'public'), list = (techAll ? tech.startups.slice().reverse() : act.slice().sort((a, b) => b.val - a.val)).slice(0, 80), ST = { acquired: 'Acquired', closed: 'Closed', public: 'Public' };
     let h = `<h3>Economy</h3>${row('Now', waveLabel())}${row('Heat', (city.heat >= 0 ? '+' : '') + Math.round(city.heat * 100))}${row('Startups', act.length)}${row('IPOs', tech.ipos)}`;
@@ -193,7 +194,7 @@ export function makePanels(game, { $, esc, toast, icons, refresh }) {
   $('drawerBody').addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; const id = e.target.id; if (id === 'artName') $('drawerBody').querySelector('[data-a="addartist"]').click(); else if (id === 'hoodName') $('drawerBody').querySelector('[data-a="rename"]').click(); });
 
   // ---- ticker, legend, labels --------------------------------------------------------------------------
-  onFeed((p) => { $('ticker').hidden = false; $('tickWho').textContent = '@' + p.who; $('tickText').textContent = p.text; $('ticker').classList.remove('pop'); void $('ticker').offsetWidth; $('ticker').classList.add('pop'); if (open && tab === 'feed') render(); });
+  onFeed((p) => { $('ticker').hidden = false; $('tickWho').textContent = '@' + p.who; $('tickText').textContent = parodize(p.text); $('ticker').classList.remove('pop'); void $('ticker').offsetWidth; $('ticker').classList.add('pop'); if (open && tab === 'feed') render(); });
   $('ticker').addEventListener('click', () => { tab = 'feed'; toggle(true); });
   function legend() {
     const k = game.overlay, el = $('legend'); if (!k || k === 'none') { el.hidden = true; return; }

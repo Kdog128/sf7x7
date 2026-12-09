@@ -14,6 +14,7 @@ import { initCulture, resetCulture, cultureDay, onAdded, onRemoved } from '../js
 import { makeTraffic } from '../js/traffic.js';
 import { initPermits, permitDay, resetPermits } from '../js/permits.js';
 import { placePermitted } from '../js/place.js';
+import { feedDay, stepFeed, resetFeed } from '../js/aifeed.js';
 import '../js/structures.js';
 import '../js/blocks.js';
 
@@ -35,7 +36,7 @@ export function makeGame() {
     afterLoad() { game.traffic.reset(); recompute(); },
     resetCity() {
       W.resetWorld(); roads.clear(); resetSim(); game.undo.clear(); setEdits([]);
-      game.setAreas([], false); resetCity2(true); resetTech(); resetCulture(); resetPermits(); game.traffic.reset();
+      game.setAreas([], false); resetCity2(true); resetTech(); resetCulture(); resetPermits(); resetFeed(); game.traffic.reset();
       sim.day = 1; sim.time = 10; sim.year0 = 2025; sim.rand = Math.random; toasts.length = 0;
     },
   };
@@ -47,13 +48,13 @@ export function makeGame() {
   W.state.hooks.removed = (b) => { onRemoved(b); markDirty(); };
   initCity(game); initTech(game); initCulture(game);
   initPermits(game, { cellsChanged: refreshCells, place: (a) => placePermitted(game, a) });
-  sim.onDay = () => { let len = 0; for (const s of roads.segs.values()) len += s.len; recompute(); dailyEconomy(len); techDay(); cultureDay(); pulse(); permitDay(); };
+  sim.onDay = () => { let len = 0; for (const s of roads.segs.values()) len += s.len; recompute(); dailyEconomy(len); techDay(); cultureDay(); permitDay(); if (!feedDay('Test City')) pulse(); };
   game.resetCity();
   return game;
 }
 
 // Advance the simulation by n game days in 0.25 s steps, as the game does at 4x speed.
-export function day(g, n = 1) { const end = sim.day + n; let k = 0; while (sim.day < end && k++ < n * 4000) { stepSim(0.25, g.clock); g.clock += 0.25; } }
+export function day(g, n = 1) { const end = sim.day + n; let k = 0; while (sim.day < end && k++ < n * 4000) { stepSim(0.25, g.clock); stepFeed(); g.clock += 0.25; } }
 
 // A seeded Math.random-like source, so growth is the same every run.
 export function seeded(seed = 1) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }

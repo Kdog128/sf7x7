@@ -215,6 +215,8 @@ details[open] { display: grid; gap: var(--space-2); }
 .post header { display: flex; justify-content: space-between; font-size: var(--text-xs); color: var(--muted); }
 .post header b { color: var(--accent); font-weight: 500; }
 .post.k-tech header b { color: #a99be6; } .post.k-night header b { color: #e08ab0; } .post.k-sport header b { color: #8fc27a; } .post.k-fest header b { color: #e0a050; }
+.post .by { font-style: normal; font-size: 10px; letter-spacing: 0.04em; color: var(--muted); border: 1px solid var(--border); border-radius: 3px; padding: 0 3px; margin-right: var(--space-2); }   /* posts written by Claude */
+.check-note { margin: -4px 0 var(--space-2) calc(16px + var(--space-2)); }
 .drawer table { width: 100%; border-collapse: collapse; font-size: var(--text-xs); }
 .drawer th { text-align: left; color: var(--muted); font-weight: 500; padding: var(--space-1) 0; }
 .drawer td { padding: 5px 4px 5px 0; border-top: 1px solid var(--border); vertical-align: top; font-variant-numeric: tabular-nums; }

@@ -17,6 +17,7 @@ import { makePanels } from './panels.js';
 import { fmt } from './util.js';
 import { bindBuildScroll, buildScrollOffset } from './build-scroll.js';
 import { releaseAll } from './permits.js';
+import { aiOn, mock as feedMock, feedNote } from './aifeed.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -204,6 +205,7 @@ export function makeUI(game) {
     const segs = { growthSeg: sim.growth, scrollSeg: t.scroll, gfxSeg: city.cfg.gfx, camSeg: game.camMode, uiSeg: city.cfg.ui, trafficSeg: city.cfg.traffic, moneySeg: city.cfg.money };
     for (const id in segs) document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === String(segs[id]))));
     $('landValue').checked = city.cfg.landValue; $('permitsOn').checked = !!city.cfg.permits; $('tipsOn').checked = city.cfg.tips; $('parody').checked = city.cfg.parody; $('parody').disabled = !!game.readOnly;
+    $('aiFeedOn').checked = aiOn(); $('aiFeedOn').disabled = feedMock || !!game.readOnly; $('aiFeedNote').textContent = feedNote();
     $('cashChip').hidden = city.cfg.money !== 'budget';
     const hud = $('hud'); hud.classList.toggle('ui-side', city.cfg.ui === 'side'); hud.classList.toggle('ui-ro', !!game.readOnly);
     const tm = !!city.cfg.topMin; $('topRight').classList.toggle('min', tm); $('topMin').setAttribute('aria-expanded', String(!tm)); $('topMin').title = tm ? 'Show all controls' : 'Collapse controls'; $('topMin').setAttribute('aria-label', $('topMin').title);
@@ -358,6 +360,7 @@ export function makeUI(game) {
   segClick('uiSeg', (v) => { city.cfg.ui = v; setHud(true); }); segClick('trafficSeg', (v) => { city.cfg.traffic = v; markDirty(); }); segClick('moneySeg', (v) => { city.cfg.money = v; });
   $('landValue').addEventListener('change', (e) => { city.cfg.landValue = e.target.checked; markDirty(); });
   $('permitsOn').addEventListener('change', (e) => { city.cfg.permits = e.target.checked; if (!e.target.checked) releaseAll(); panels.render(); });
+  $('aiFeedOn').addEventListener('change', (e) => { city.cfg.aiFeed = e.target.checked; refresh(); });
   $('tipsOn').addEventListener('change', (e) => { city.cfg.tips = e.target.checked; if (!e.target.checked) $('tip').hidden = true; });
   $('parody').addEventListener('change', (e) => { city.cfg.parody = e.target.checked; refresh(true); if (infoId) showInfo(buildings.get(infoId)); panels.render(); });
   $('stats').addEventListener('change', (e) => { $('debug').style.display = e.target.checked ? '' : 'none'; }); $('debug').style.display = 'none';

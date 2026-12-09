@@ -29,6 +29,7 @@ import { cloud } from './cloud.js';
 import { makePost } from './post.js';
 import { makePerf } from './perf.js';
 import { initPermits, permitDay, updateSigns, resetPermits } from './permits.js';
+import { feedDay, stepFeed, resetFeed } from './aifeed.js';
 import { placePermitted } from './place.js';
 import { PRESETS, PRESET_KEYS, EXAMPLES, buildPreset } from './presets.js';
 
@@ -76,7 +77,7 @@ const game = {
   resetCity() {
     resetWorld(); roads.clear(); rRender.clear(); bRender.clear(); resetSim(); forests.reset(); game.undo.clear();
     const bb = setEdits([]); if (bb) { const G = MAP.G / CELL; updateLand(Math.floor(bb[0] * G) - 2, Math.floor(bb[1] * G) - 2, Math.ceil(bb[2] * G) + 2, Math.ceil(bb[3] * G) + 2); }
-    game.setAreas([], false); resetCity2(true); resetTech(); resetCulture(); resetPermits(); game.life.reset(); game.traffic.reset(); game.setOverlay('none');
+    game.setAreas([], false); resetCity2(true); resetTech(); resetCulture(); resetPermits(); resetFeed(); game.life.reset(); game.traffic.reset(); game.setOverlay('none');
     sim.day = 1; sim.time = 10; sim.year0 = 2025; game.tools.state.selected = null; game.tools.cancel(); game.ui.showInfo(null); game.cloudId = null; game.cloudName = '';
   },
   // o: the start-screen choices
@@ -146,7 +147,7 @@ W.hooks.added = (b) => { game.life.onAdded(b); cultureAdded(b); markDirty(); };
 W.hooks.removed = (b) => { cultureRemoved(b); markDirty(); };
 sim.onDay = () => {
   let len = 0; for (const s of roads.segs.values()) len += s.len;
-  recompute(); dailyEconomy(len); techDay(); cultureDay(); pulse(); permitDay(); game.checkAreas();
+  recompute(); dailyEconomy(len); techDay(); cultureDay(); permitDay(); if (!feedDay(document.getElementById('cityName').textContent)) pulse(); game.checkAreas();
   if (city.cfg.money === 'budget' && city.treasury < 0 && sim.day % 2 === 0) game.ui.toast('The treasury is in the red', 'warn');
 };
 game.ui = makeUI(game);
@@ -173,7 +174,7 @@ function tick(dt) {
   if (game.mode === 'play' && game.speed > 0) {
     simDt = dt * game.speed; simAcc += simDt; let n = 0;
     while (simAcc >= 0.25 && n++ < 8) { if (!game.readOnly) stepSim(0.25, game.clock); else { sim.time += 0.25 * (24 / 180); if (sim.time >= 24) sim.time -= 24; } simAcc -= 0.25; }
-    if (!game.readOnly) { stepCity(dt); stepCulture(dt * Math.min(game.speed, 2)); stepTips(dt); }
+    if (!game.readOnly) { stepCity(dt); stepCulture(dt * Math.min(game.speed, 2)); stepTips(dt); stepFeed(); }
   }
   perf.sim(ts);
   const hour = game.viewHour();
