@@ -18,7 +18,7 @@ export function makeTools(game) {
   const T = {
     tool: 'inspect', roadType: 'street', roadMode: 'straight', zoneId: 1, zoneMode: 'brush', brush: 3,
     snapGrid: true, snapAngle: true, blockW: 96, blockH: 176, blocksX: 3, blocksZ: 3, stampRot: 0, clip: null, scroll: 'auto', chain: null, ctrl: null, selected: null, hover: null,
-    buildCat: 'park', buildKey: 'park', buildRot: 2, buildTurn: 0, buildSnap: true, fill: { items: { tree: true, bench: true, lamp: true, planter: false, fountain: false, plaza: false }, density: 0.5, prompt: '' },
+    buildCat: 'park', buildKey: 'park', buildRot: 2, buildTurn: 0, buildSnap: true, fillMode: 'design', fill: { items: { tree: true, bench: true, lamp: true, planter: false, fountain: false, plaza: false }, density: 0.5, prompt: '' },
     lineType: 'bus', lineDraft: null, terraMode: 'raise', terraSize: 90, lockMode: 'lock', disaster: 'fire', quakeMag: 6.5, circuitMode: 'prebuilt', circuitDraft: null, hoodId: 0, hoodSize: 160,
   };
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), keys = new Set();
@@ -281,7 +281,7 @@ export function makeTools(game) {
   function refreshHover() {
     if (!hoverDirty) return; hoverDirty = false;
     const h = (T.hover = groundAt(lastPtr.x, lastPtr.y));
-    terrainU.uBrush.value.w = 0; terrainU.uRectOn.value = 0;
+    terrainU.uBrush.value.w = 0; terrainU.uRectOn.value = 0; if (game.designer) game.designer.outline(terrainU);
     if (T.tool === 'road') updateRoadPreview(); else { clearPreview(); const rs = T.tool === 'inspect' && T.roadSel && roads.segs.get(T.roadSel); if (rs) addPreview(rs.pts, ROAD_TYPES[rs.type].half, true); }
     if (T.tool === 'zone' && h) {
       terrainU.uPrevCol.value.set(T.zoneId ? ZONES[T.zoneId].color : '#d2533c');
@@ -442,7 +442,10 @@ export function makeTools(game) {
     else if (d.mode === 'zrect') { if (g) { undo.begin('zone'); paintRect(d.a, g, T.zoneId); undo.commit(); } }
     else if (d.mode === 'brect') { if (d.moved && g && Math.hypot(g.x - d.a.x, g.z - d.a.z) > 6) bulldozeRect(d.a, g); else bulldozeAt(e.clientX, e.clientY, g); }
     else if (d.mode === 'srect') { if (g && d.moved) buildRect(d.a, g); }
-    else if (d.mode === 'fillrect') { if (g && d.moved) { const n = smartFill(game, d.a, g, T.fill.items, T.fill.density); game.ui.toast(n ? `Smart-fill placed ${n} item${n === 1 ? '' : 's'}` : 'No empty land in that area', n ? '' : 'warn'); } }
+    else if (d.mode === 'fillrect') {
+      if (g && d.moved && T.fillMode === 'design') game.designer.fromDrag(d.a, g, T.fill.prompt, T.fill.density);
+      else if (g && d.moved) { const n = smartFill(game, d.a, g, T.fill.items, T.fill.density); game.ui.toast(n ? `Smart-fill placed ${n} item${n === 1 ? '' : 's'}` : 'Nothing to place there: tick an item, or pick open land', n ? '' : 'warn'); }
+    }
     else if (d.mode === 'pier') { if (g && Math.hypot(g.x - d.a.x, g.z - d.a.z) > 20) { if (!pier(game, d.a, g, Math.max(12, T.terraSize * 0.35))) game.ui.toast('Nothing to fill there', 'warn'); } }
     else if (d.mode === 'lrect') {
       if (d.moved && g && Math.hypot(g.x - d.a.x, g.z - d.a.z) > 6) lockRect(d.a, g);

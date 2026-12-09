@@ -10,7 +10,7 @@ import { city, nm, money, dateLabel, hoodName, hoodAt, bpos, sample, grid, OVERL
 import { tech, waveLabel } from './tech.js';
 import { culture, artistById, FAME, fameTier, ROOM, roomTier, venueRank, LEAGUES, quake, raceNow, setCircuit, olyUnlocked } from './culture.js';
 import { LINE_TYPES } from './life.js';
-import { costOf, parsePrompt, ERAS, turnStructure } from './place.js';
+import { costOf, ERAS, turnStructure } from './place.js';
 import { PRESETS, PRESET_KEYS, EXAMPLES } from './presets.js';
 import { cloud, syncCode, setSyncCode, isPersisted } from './cloud.js';
 import { makePanels } from './panels.js';
@@ -40,7 +40,7 @@ export function makeUI(game) {
   const buildStrip = (key, label, content, classes = '') => `<div class="build-strip"><div class="build-scroll ${classes}" data-build-scroll="${key}" role="group" aria-label="${label}">${content}</div><span class="scroll-fade scroll-fade-left" aria-hidden="true" hidden></span><span class="scroll-fade scroll-fade-right" aria-hidden="true" hidden></span></div>`;
   let clearBuildScroll = [];
   function renderOptions(force) {
-    const t = T(), key = [t.tool, t.roadType, t.roadMode, t.clip ? t.clip.segs.length : 0, t.zoneId, t.zoneMode, t.snapGrid, t.snapAngle, t.buildCat, t.buildKey, t.lineType, t.lineDraft ? t.lineDraft.length : 0, city.lines.length, t.terraMode, t.lockMode, t.circuitMode, t.circuitDraft ? t.circuitDraft.length : 0, !!culture.f1.pts, t.hoodId, city.cfg.parody, olyUnlocked(), JSON.stringify(t.fill.items)].join('|');
+    const t = T(), key = [t.tool, t.roadType, t.roadMode, t.clip ? t.clip.segs.length : 0, t.zoneId, t.zoneMode, t.snapGrid, t.snapAngle, t.buildCat, t.buildKey, t.lineType, t.lineDraft ? t.lineDraft.length : 0, city.lines.length, t.terraMode, t.lockMode, t.circuitMode, t.circuitDraft ? t.circuitDraft.length : 0, !!culture.f1.pts, t.hoodId, city.cfg.parody, olyUnlocked(), t.fillMode, JSON.stringify(t.fill.items)].join('|');
     if (key === optKey && !force) return; optKey = key;
     const el = $('options'); let h = '';
     const sameTab = el.dataset.buildTab === t.buildCat && t.tool === 'build';
@@ -68,9 +68,11 @@ export function makeUI(game) {
     } else if (t.tool === 'build') {
       h = buildStrip('tabs', 'Build categories', seg('buildCat', t.buildCat, [...CATS, ['fill', 'Smart-fill']]), 'build-tabs');
       if (t.buildCat === 'fill') {
-        h += `<div class="grp">${[['tree', 'Trees'], ['bench', 'Benches'], ['lamp', 'Lamps'], ['planter', 'Planters'], ['fountain', 'Fountains'], ['plaza', 'Plazas']].map(([k, l]) => `<label class="check"><input type="checkbox" data-fill="${k}" ${t.fill.items[k] ? 'checked' : ''}/> ${l}</label>`).join('')}</div>
-          <div class="grp"><span>Density</span><input type="range" id="fillDens" min="0.1" max="1" step="0.05" value="${t.fill.density}" aria-label="Density" /></div>
-          <div class="grp"><input type="text" id="fillPrompt" placeholder="Or describe it: leafy and well lit" value="${esc(t.fill.prompt)}" aria-label="Describe the detail you want" /><button class="btn sm" data-act="prompt">Apply</button></div><span class="hint">Then drag over an area.</span>`;
+        const dens = `<div class="grp"><span>Density</span><input type="range" id="fillDens" min="0.1" max="1" step="0.05" value="${t.fill.density}" aria-label="Density" /></div>`;
+        h += `<div class="grp">${seg('fillMode', t.fillMode, [['design', 'Design', 'Describe a place, then drag over an area. You get a preview to accept, re-roll or tweak.'], ['scatter', 'Scatter', 'Scatter the ticked items over an area']])}</div>`;
+        h += t.fillMode === 'design'
+          ? `<div class="grp"><input type="text" id="fillPrompt" placeholder="Describe it: cozy plaza with a café feel" value="${esc(t.fill.prompt)}" aria-label="Describe the place you want" /><button class="btn sm" data-act="design" title="Design a named place or stretch without dragging">Design</button></div>${dens}<span class="hint">Drag over an area, or name a stretch: from the Ferry Building to Pier 39.</span>`
+          : `<div class="grp">${[['tree', 'Trees'], ['bench', 'Benches'], ['lamp', 'Lamps'], ['planter', 'Planters'], ['fountain', 'Fountains'], ['plaza', 'Plazas']].map(([k, l]) => `<label class="check"><input type="checkbox" data-fill="${k}" ${t.fill.items[k] ? 'checked' : ''}/> ${l}</label>`).join('')}</div>${dens}<span class="hint">Then drag over an area.</span>`;
       } else {
         const list = CATALOG.filter((c) => c.cat === t.buildCat && !c.hidden);
         h += buildStrip('items', 'Build items', `${list.map((c) => chip('buildKey', c.k, t.buildKey === c.k, nm(c.name), money(costOf(c.k, 1, 1)) + (c.per ? '/cell' : ''), c.needs === 'olympics' && !olyUnlocked(), c.needs ? 'Win the Olympic bid to unlock' : '')).join('')}${t.buildCat === 'sport' ? chip('buildKey', 'circuit', t.buildKey === 'circuit', 'Street circuit') : ''}`, 'grp items');
@@ -115,18 +117,10 @@ export function makeUI(game) {
     else if (a === 'quake') { quake(t.quakeMag); if (game.audio) game.audio.quake(t.quakeMag); }
     else if (a === 'race') { if (raceNow()) toast('Race weekend starts now'); }
     else if (a === 'nocircuit') setCircuit(null);
-    else if (a === 'prompt') applyPrompt();
+    else if (a === 'design') { t.fill.prompt = ($('fillPrompt').value || '').trim(); game.designer.fromWords(t.fill.prompt, t.fill.density); }
     else { t[a] = v; if (a === 'lineType') t.lineDraft = null; }
     game.tools.cancel(); refresh(true);
   });
-  async function applyPrompt() {
-    const t = T(), text = ($('fillPrompt').value || '').trim(); t.fill.prompt = text; if (!text) return;
-    let r = null;
-    try { const res = await fetch('./api/detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: text }) }); if (res.ok) { const j = await res.json(); if (j && j.items) r = j; } } catch { /* no server: fall back to the local reading */ }
-    const local = !r; if (!r) r = parsePrompt(text);
-    t.fill.items = { tree: !!r.items.tree, bench: !!r.items.bench, lamp: !!r.items.lamp, planter: !!r.items.planter, fountain: !!r.items.fountain, plaza: !!r.items.plaza }; t.fill.density = Math.min(1, Math.max(0.1, +r.density || 0.5));
-    toast(local ? 'Prompt read by keywords. Drag over an area to apply.' : 'Prompt read by Claude. Drag over an area to apply.'); refresh(true);
-  }
   $('options').addEventListener('change', (e) => {
     const t = T(), el = e.target;
     if (el.dataset.act) t[el.dataset.act] = el.checked;
@@ -140,9 +134,10 @@ export function makeUI(game) {
     if (el.id === 'fillPrompt') { t.fill.prompt = el.value; return; }
     refresh();
   });
-  $('options').addEventListener('keydown', (e) => { if (e.target.id === 'fillPrompt' && e.key === 'Enter') { e.preventDefault(); applyPrompt(); } });
+  $('options').addEventListener('keydown', (e) => { if (e.target.id === 'fillPrompt' && e.key === 'Enter') { e.preventDefault(); const t = T(); t.fill.prompt = e.target.value.trim(); game.designer.fromWords(t.fill.prompt, t.fill.density); } });
   $('options').addEventListener('input', (e) => {
     const t = T(), id = e.target.id, v = +e.target.value;
+    if (id === 'fillPrompt') { t.fill.prompt = e.target.value; return; }
     if (id === 'brush') t.brush = v; else if (id === 'terraSize') t.terraSize = v; else if (id === 'fillDens') t.fill.density = v; else if (id === 'hoodSize') t.hoodSize = v; else if (id === 'quakeMag') { t.quakeMag = v; $('magLbl').textContent = v.toFixed(1); } else return;
     game.tools.touch();
   });
