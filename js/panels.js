@@ -8,7 +8,7 @@ import { culture, FAME, fameTier, ROOM, roomTier, venueRank, artistById, addArti
 import { fmt } from './util.js';
 import { HAS_AREAS, AREAS, areaOpen, ll } from './terrain.js';
 
-const TABS = [['economy', 'Economy'], ['hoods', 'Neighborhoods'], ['feed', 'Feed'], ['tech', 'Startups'], ['night', 'Nightlife'], ['sports', 'Sports'], ['events', 'Events'], ['graphs', 'Graphs'], ['ach', 'Awards']];
+const TABS = [['economy', 'Economy'], ['hoods', 'Neighborhoods'], ['feed', 'Feed'], ['tech', 'Startups'], ['night', 'Nightlife'], ['sports', 'Sports'], ['events', 'Events'], ['transit', 'Transit'], ['graphs', 'Graphs'], ['ach', 'Awards']];
 const RAMPS = { lv: '#963c32,#cdaa50,#5a965f', sat: '#963c32,#cdaa50,#5a965f', dens: '#46465a,#785aaa,#d7a0d7', traffic: '#5a965f,#cdaa50,#aa3c32', noise: '#5a965f,#cdaa50,#aa3c32', transit: '#3c4650,#3c78be,#96cdeb', svc: '#464646,#328c8c,#96dccd' };
 
 export function makePanels(game, { $, esc, toast, icons, refresh }) {
@@ -55,7 +55,7 @@ export function makePanels(game, { $, esc, toast, icons, refresh }) {
     return h;
   }
   const dateOf = (p) => `${SEASONS[(p.d - 1) % 4]} ${p.y}`;
-  const feed = () => (city.feed.length ? city.feed.map((p) => `<article class="post k-${p.kind}"><header><b>@${esc(p.who)}</b><span>${dateOf(p)}</span></header><p>${esc(p.text)}</p></article>`).join('') : '<p class="note">Nobody has posted yet. Give them a city to talk about.</p>');
+  const feed = () => (city.feed.length ? city.feed.map((p) => `<article class="post k-${esc(p.kind)}"><header><b>@${esc(p.who)}${p.kind === 'ai' ? '<em class="tag-ai">AI</em>' : ''}</b><span>${dateOf(p)}</span></header><p>${esc(p.text)}</p></article>`).join('') : '<p class="note">Nobody has posted yet. Give them a city to talk about.</p>');
   function techTab() {
     const act = tech.startups.filter((s) => s.status === 'active' || s.status === 'public'), list = (techAll ? tech.startups.slice().reverse() : act.slice().sort((a, b) => b.val - a.val)).slice(0, 80), ST = { acquired: 'Acquired', closed: 'Closed', public: 'Public' };
     let h = `<h3>Economy</h3>${row('Now', waveLabel())}${row('Heat', (city.heat >= 0 ? '+' : '') + Math.round(city.heat * 100))}${row('Startups', act.length)}${row('IPOs', tech.ipos)}`;
@@ -97,6 +97,7 @@ export function makePanels(game, { $, esc, toast, icons, refresh }) {
     else if (o.stage === 1) h += `<p class="note">Bid filed. The vote is in ${SEASONS[(o.day - 1) % 4].toLowerCase()} ${sim.year0 + Math.floor((o.day - 1) / 4)}.</p>`;
     else if (o.stage === 2) h += `<p class="note">The Games open in summer ${sim.year0 + Math.floor((o.day - 1) / 4)}. ${[...buildings.values()].some((b) => b.sp === 'olympic') ? 'The Olympic park is ready.' : 'Build the Olympic park under Build, Sports before then.'}</p>`;
     else h += '<p class="note">San Francisco has hosted the Games.</p>';
+    h += game.expo.panel(esc, ro);
     if (!ro) h += `<h3>Disasters</h3><p class="note">Only when you ask for them.</p><div class="row"><button class="btn sm" data-a="firetool">Start a fire</button><button class="btn sm danger" data-a="quake">Earthquake, magnitude ${game.tools.state.quakeMag.toFixed(1)}</button></div>${slider('mag', 'Magnitude', game.tools.state.quakeMag, 5, 8.2, 0.1, game.tools.state.quakeMag.toFixed(1))}`;
     return h;
   }
@@ -116,7 +117,7 @@ export function makePanels(game, { $, esc, toast, icons, refresh }) {
     }
   }
   function ach() { const n = ACH.filter((a) => culture.ach[a[0]]).length; return `<p class="note">${n} of ${ACH.length} earned.</p>${ACH.map((a) => { const y = culture.ach[a[0]]; return `<div class="ach ${y ? 'got' : ''}"><i>${y ? '&#9733;' : '&#9734;'}</i><span>${a[1]}<em>${a[2]}${y ? `. Earned in ${y}` : ''}</em></span></div>`; }).join('')}`; }
-  const RENDER = { economy, hoods, feed, tech: techTab, night, sports, events, graphs, ach };
+  const RENDER = { economy, hoods, feed, tech: techTab, night, sports, events, graphs, ach, transit: () => game.transit.panel(esc, game.readOnly) };
   function render() {
     if (!open) return;
     document.querySelectorAll('#tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
@@ -124,13 +125,14 @@ export function makePanels(game, { $, esc, toast, icons, refresh }) {
     if (keep) return; // do not rebuild under someone typing or dragging a slider
     const openDetails = [...body.querySelectorAll('details[open]')].map((d) => d.querySelector('summary').textContent), top = body.scrollTop;
     body.innerHTML = RENDER[tab](); for (const d of body.querySelectorAll('details')) if (openDetails.includes(d.querySelector('summary').textContent)) d.open = true;
-    body.scrollTop = top; if (tab === 'graphs') drawGraphs();
+    body.scrollTop = top; if (tab === 'graphs') drawGraphs(); if (tab === 'transit') game.transit.draw(body);
   }
 
   // ---- actions ---------------------------------------------------------------------------------------
   $('drawerBody').addEventListener('click', (e) => {
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, v = b.dataset.v, T = game.tools.state;
-    if (a === 'hood') openHood = openHood === +v ? 0 : +v;
+    if (a.startsWith('tr-')) { game.transit.action(a, v); if (a === 'tr-go') { toggle(false); return; } }
+    else if (a === 'hood') openHood = openHood === +v ? 0 : +v;
     else if (a === 'goroad') { const sg = game.roads.segs.get(+v); if (sg) { fly((sg.pts[0] + sg.pts[2]) / 2, (sg.pts[1] + sg.pts[3]) / 2, 420); game.tools.setTool('inspect'); toggle(false); game.ui.showRoad(+v); } return; }
     else if (a === 'goarea') { const [x, z] = ll(...AREAS[+v].c); fly(x, z, 3200); }
     else if (a === 'openall') game.openAllAreas();
@@ -147,6 +149,7 @@ export function makePanels(game, { $, esc, toast, icons, refresh }) {
     else if (a === 'race') { if (raceNow()) { fly(culture.f1.pts[0], culture.f1.pts[1], 1200); toast('Race weekend starts now'); } }
     else if (a === 'circuit') { T.buildCat = 'sport'; T.buildKey = 'circuit'; game.tools.setTool('build'); toggle(false); return; }
     else if (a === 'bid') startBid();
+    else if (a === 'expo-bid') game.expo.bid();
     else if (a === 'firetool') { game.tools.setTool('disaster'); toggle(false); return; }
     else if (a === 'quake') { quake(T.quakeMag); if (game.audio) game.audio.quake(T.quakeMag); }
     else if (a === 'goev') { const [x, z] = v.split(',').map(Number); fly(x, z, 1100); }
@@ -161,6 +164,7 @@ export function makePanels(game, { $, esc, toast, icons, refresh }) {
   $('drawerBody').addEventListener('change', (e) => {
     const el = e.target, d = el.dataset;
     if (d.sub) city.subsidy[d.sub] = el.checked; else if (d.pol) city.policies[d.pol] = el.checked; else if (d.cpol) city.custom[+d.cpol].on = el.checked; else if (d.fest) festState(d.fest).on = el.checked;
+    else if (d.trpol) { city.policies.transitUpzone = el.checked; toast(el.checked ? 'Busy stations can grow taller now' : 'Station areas keep their old height limits'); }
     else if (el.id === 'hoodLabels') { showLabels = el.checked; labelKey = ''; } else if (el.id === 'techRandom') tech.random = el.checked; else if (el.id === 'techAll') { techAll = el.checked; render(); }
     else return;
     markDirty();
@@ -175,7 +179,7 @@ export function makePanels(game, { $, esc, toast, icons, refresh }) {
   $('drawerBody').addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; const id = e.target.id; if (id === 'artName') $('drawerBody').querySelector('[data-a="addartist"]').click(); else if (id === 'hoodName') $('drawerBody').querySelector('[data-a="rename"]').click(); });
 
   // ---- ticker, legend, labels --------------------------------------------------------------------------
-  onFeed((p) => { $('ticker').hidden = false; $('tickWho').textContent = '@' + p.who; $('tickText').textContent = p.text; $('ticker').classList.remove('pop'); void $('ticker').offsetWidth; $('ticker').classList.add('pop'); if (open && tab === 'feed') render(); });
+  onFeed((p) => { $('ticker').hidden = false; $('tickWho').textContent = '@' + p.who + (p.kind === 'ai' ? ' · AI' : ''); $('tickText').textContent = p.text; $('ticker').classList.remove('pop'); void $('ticker').offsetWidth; $('ticker').classList.add('pop'); if (open && tab === 'feed') render(); });
   $('ticker').addEventListener('click', () => { tab = 'feed'; toggle(true); });
   function legend() {
     const k = game.overlay, el = $('legend'); if (!k || k === 'none') { el.hidden = true; return; }

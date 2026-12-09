@@ -167,6 +167,17 @@ export function coastDist(x, z) {
 
 const swells = SWELLS.map(([lon, lat, h, rx, rz]) => [...ll(lon, lat), h * HS, rx * K, rz * K]);
 const hills = HILLS.map(([lon, lat, h, r]) => [...ll(lon, lat), h * HS, r * K]);
+// Mount Tamalpais, 2.5 km beyond the regional map's north-west corner, so it only shapes the backdrop: West, Middle and
+// East Peak on a broad massif, and the ridge running west towards Bolinas [lon, lat, summit height, radius]. Its summit features are in bayarea.js.
+export const TAM = { west: [-122.5964, 37.9235, 755, 950], middle: [-122.5875, 37.9262, 730, 800], east: [-122.5786, 37.9293, 784, 900], base: [-122.5880, 37.9180, 420, 3000], ridge: [-122.6300, 37.9300, 470, 2600] };
+const tam = Object.values(TAM).map(([lon, lat, h, r]) => [...ll(lon, lat), h * HS, r * K]);
+function tamRise(x, z) { let e = 0; for (const [tx, tz, h, r] of tam) { const q = ((x - tx) ** 2 + (z - tz) ** 2) / (r * r); if (q < 9) e += (h * Math.exp(-q)) ** 3; } return Math.cbrt(e); }
+// the height of the far backdrop at one of its vertices (d: distance to the shore); the summit features sit on it
+export function farY(x, z, d = coastDist(x, z)) {
+  if (d <= 0) return Math.max(d * 0.1, -26);
+  const y = lerp(d * 0.1, analyticHeight(x, z, d), smoothstep(90, 520, d)), t = tamRise(x, z);
+  return Math.cbrt(Math.max(y, 0) ** 3 + t * t * t);   // smooth maximum of the ranges and the mountain
+}
 function analyticHeight(x, z, d) {
   if (d <= 0) return -0.6 - 26 * (1 - Math.exp(d / 260));
   let g = 5;
@@ -451,7 +462,7 @@ export function buildTerrain(scene, zoneTex, GX, GZ) {
       if (onEdge) y = heightAt(x, z);
       else {
         if (Math.abs(d) < CG * 2.5) d = exactDist(x, z);
-        y = d <= 0 ? Math.max(d * 0.1, -26) : lerp(d * 0.1, analyticHeight(x, z, d), smoothstep(90, 520, d)) + 0.4;
+        y = farY(x, z, d) + (d > 0 ? 0.4 : 0);
       }
       hs[j * CN + i] = y; pos[o] = x; pos[o + 1] = y; pos[o + 2] = z;
       if (d <= 0) mix3(C.shallow, C.deep, smoothstep(0, 9, -y - 0.6), col);

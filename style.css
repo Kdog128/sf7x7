@@ -392,6 +392,8 @@ figure canvas { width: 100%; height: 76px; background: oklch(1 0 0 / 0.04); bord
 button.link { background: none; border: 0; padding: 0 0 0 8px; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
 button.link:hover { text-decoration: underline; }
 @media (max-width: 720px) { .options .hint { white-space: normal; font-size: var(--text-xs); } }
+/* phones: the transit bar wraps into rows so the hint and the line chips stay readable instead of squeezing */
+@media (max-width: 720px) { .options.transit-options { flex-wrap: wrap; row-gap: var(--space-2); } .options.transit-options .grp { flex-wrap: wrap; flex-shrink: 1; min-width: 0; } .options.transit-options .hint { flex: 1 1 100%; padding: 0; } }
 /* starter cities on the start screen */
 .presets { margin-top: var(--space-4); max-width: 440px; display: grid; gap: var(--space-2); }
 .preset { display: grid; gap: 2px; text-align: left; padding: var(--space-3) var(--space-4); background: oklch(0.18 0.012 75 / 0.8); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); transition: background 160ms var(--ease), border-color 160ms var(--ease); }
@@ -470,3 +472,40 @@ button.link:hover { text-decoration: underline; }
 .design-ctl { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--text-xs); }
 .design-ctl input[type='range'] { width: 88px; accent-color: var(--accent); }
 .design-ctl select { height: 32px; font-size: var(--text-xs); padding: 0 var(--space-2); }
+
+/* Menu > Claude: the pairing code reads like the save names around it, the state dot like a status light */
+.pair { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.pair-code { font-family: var(--font-display); font-size: var(--text-xl); font-weight: 600; letter-spacing: 0.08em; color: var(--accent); }
+.pair-state { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--text-xs); }
+.pair-state i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); opacity: 0.5; }
+.pair-state i.wait { background: var(--accent); opacity: 1; } .pair-state i.on { background: #8fc27a; opacity: 1; box-shadow: 0 0 0 3px oklch(0.75 0.12 140 / 0.25); }
+#mcpSec .row input[type='text'] { font-size: var(--text-xs); }
+.tag-ai { font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: var(--accent-ink); background: var(--accent); border-radius: 3px; padding: 0 4px; margin-left: 6px; vertical-align: 1px; }
+.post.k-ai header b { color: var(--accent); }
+a.btn { text-decoration: none; }
+
+/* Life card: the followed citizen, on the left so it never covers the building details on the right */
+.info.life { left: var(--space-3); right: auto; top: 132px; width: 288px; max-height: calc(100vh - 300px); overflow-y: auto; padding: var(--space-4); animation: rise 260ms var(--ease); }
+.life h2 { font-family: var(--font-display); font-size: var(--text-lg); }
+.life .kind .dot { background: var(--accent); }
+.life-now { margin: var(--space-2) 0; color: var(--text); } .life-now b { color: var(--accent); font-variant-numeric: tabular-nums; margin-right: var(--space-1); }
+.life h3 { font-size: var(--text-xs); color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin: var(--space-3) 0 var(--space-1); }
+.life-mood { display: inline-block; width: 64px; height: 6px; border-radius: 3px; background: oklch(1 0 0 / 0.1); margin-right: var(--space-2); vertical-align: 1px; overflow: hidden; } .life-mood i { display: block; height: 100%; background: var(--accent); }
+.life-history { list-style: none; padding: 0; display: grid; gap: 6px; font-size: var(--text-xs); color: var(--text); }
+.life-history b { color: var(--muted); font-weight: 500; margin-right: var(--space-2); font-variant-numeric: tabular-nums; }
+.life .row { margin-top: var(--space-3); justify-content: space-between; align-items: center; }
+@media (max-width: 720px) { .info.life { left: var(--space-2); right: var(--space-2); top: auto; bottom: 156px; width: auto; max-height: 40vh; } }
+
+/* Transit tab: thin bars in each line's colour, the line name as a direct label, values in text colour */
+.tbars { display: grid; gap: 6px; margin: var(--space-1) 0 var(--space-2); }
+.tbar { display: grid; grid-template-columns: minmax(0, 7.5rem) 1fr 4.5rem; align-items: center; gap: var(--space-2); font-size: var(--text-xs); }
+.tbar span { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tbar i { position: relative; height: 8px; } .tbar em { display: block; height: 100%; border-radius: 0 4px 4px 0; min-width: 2px; }
+.tbar b { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; } .tbar b small { color: var(--muted); font-size: 10px; }
+.tbars.crowd .tbar u { position: absolute; left: 66.7%; top: -3px; bottom: -3px; width: 2px; background: var(--text); opacity: 0.55; }
+.tline { border-top: 1px solid var(--border); padding: var(--space-2) 0; }
+.tline header { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-1); } .tline header i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.tline header span { color: var(--muted); font-size: var(--text-xs); margin-left: auto; } .tline .spark { width: 100%; height: 40px; margin-top: var(--space-1); }
+.linechip[aria-current='true'] { border-color: var(--accent); }
+.linechip button.link { width: auto; height: auto; border-radius: 0; padding: 0; color: var(--text); font-size: inherit; font-weight: 500; } .linechip button.link:hover { background: none; color: var(--accent); text-decoration: none; }
+.sw.dot { width: 28px; padding: 0; justify-content: center; } .sw.dot i { width: 14px; height: 14px; border-radius: 50%; background: var(--c); }

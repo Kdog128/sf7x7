@@ -23,7 +23,7 @@ test('rejects other methods, bad sites and a missing key', async () => {
   assert.equal((await call(h, {}, { method: 'GET' })).status, 405);
   assert.equal((await call(h, { prompt: 'x', site: { ...site, rows: ['==='] } })).status, 400);
   assert.equal((await call(h, { prompt: 'x', site: { ...site, w: 99 } })).status, 400);
-  assert.deepEqual(await call(h, { prompt: 'x', site }), { status: 503, body: { error: 'not configured' } });
+  assert.deepEqual(await call(h, { prompt: 'x', site }), { status: 200, body: { plan: null, error: 'not configured' } });
 });
 
 test('mock mode answers with the built-in planner and no model call', async () => {
@@ -54,13 +54,13 @@ test('a refusal, a cut-off answer or a model error is a 502, so the game falls b
   assert.deepEqual(await call(down, { prompt: 'x', site }), { status: 502, body: { error: 'model answered 529' } });
 });
 
-test('per-session and per-day caps answer 429', async () => {
+test('per-session and per-day caps answer with no plan, so the game falls back', async () => {
   const m = fakeModel(), h = makeHandler({ env: { ANTHROPIC_API_KEY: 'k' }, fetch: m.fetch });
   for (let k = 0; k < 20; k++) assert.equal((await call(h, { prompt: `p${k}`, site, session: 'one' }, { ip: `9.9.9.${k}` })).status, 200);
-  assert.equal((await call(h, { prompt: 'p20', site, session: 'one' })).status, 429);
+  assert.deepEqual((await call(h, { prompt: 'p20', site, session: 'one' })).body, { plan: null, error: 'limit' });
   const day = makeHandler({ env: { ANTHROPIC_API_KEY: 'k', DESIGN_DAILY_CAP: '2' }, fetch: m.fetch });
   await call(day, { prompt: 'a', site, session: 'a' }, { ip: '1' }); await call(day, { prompt: 'b', site, session: 'b' }, { ip: '2' });
-  assert.equal((await call(day, { prompt: 'c', site, session: 'c' }, { ip: '3' })).status, 429);
+  assert.equal((await call(day, { prompt: 'c', site, session: 'c' }, { ip: '3' })).body.error, 'limit');
 });
 
 test('site text is sanitised before it reaches the prompt', () => {
