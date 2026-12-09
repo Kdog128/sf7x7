@@ -1,0 +1,116 @@
+{
+ "label": "before",
+ "base": "http://localhost:3001",
+ "buildings": {
+  "straight": {
+   "gap": {
+    "n": 33,
+    "min": 3.3,
+    "max": 3.3,
+    "spread": 0,
+    "mean": 3.3
+   },
+   "angle": {
+    "n": 33,
+    "min": 0,
+    "max": 0,
+    "spread": 0,
+    "mean": 0
+   }
+  },
+  "diagonal": {
+   "gap": {
+    "n": 33,
+    "min": 4,
+    "max": 4,
+    "spread": 0,
+    "mean": 4
+   },
+   "angle": {
+    "n": 33,
+    "min": 0,
+    "max": 0,
+    "spread": 0,
+    "mean": 0
+   }
+  },
+  "curve": {
+   "gap": {
+    "n": 33,
+    "min": 1,
+    "max": 4.3,
+    "spread": 3.3,
+    "mean": 3.8
+   },
+   "angle": {
+    "n": 33,
+    "min": 0,
+    "max": 0,
+    "spread": 0,
+    "mean": 0
+   }
+  },
+  "corner": {
+   "faces": [
+    "street",
+    "street",
+    "street",
+    "avenue",
+    "street",
+    "avenue"
+   ],
+   "avenue": 2,
+   "of": 6
+  },
+  "close": {
+   "switches": 39,
+   "of": 39
+  },
+  "row": {
+   "gaps": [
+    3.3,
+    3.3,
+    3.3
+   ],
+   "spread": 0
+  },
+  "landmarkCurve": {
+   "angle": {
+    "n": 7,
+    "min": 0,
+    "max": 0,
+    "spread": 0,
+    "mean": 0
+   }
+  }
+ },
+ "roads": {
+  "nearJunction": {
+   "created": 1,
+   "startGap": 0
+  },
+  "shortOfStreet": {
+   "created": 3,
+   "endToStreet": 0
+  },
+  "tiny": {
+   "created": 1,
+   "lens": [
+    8
+   ]
+  },
+  "nearParallel": {
+   "created": 1,
+   "angleToStreet": 7
+  },
+  "nearPerpendicular": {
+   "created": 6,
+   "angleToStreet": 84.7
+  },
+  "nearMidpoint": {
+   "created": 3,
+   "endToMidpoint": 10.1
+  }
+ },
+ "problems": []
+}

@@ -2,6 +2,16 @@
 
 Player-facing changes, newest first. Each phase ships in its own PR; see `qa/LOG.md` for how the work was done and `qa/HANDOFF.md` for what is open.
 
+## Phase 11: Placement and snapping
+
+- **Buildings snap better.**
+  - The ghost keeps facing one street instead of flickering between two close ones.
+  - Corner lots face the bigger street.
+  - The setback from the kerb stays even on curves and diagonals.
+  - The street a building will face is highlighted, and the options bar says why a spot isn't allowed.
+- **Drag along a street with the Build tool to place a row** (one undo step).
+- **Roads snap to 15°, 45° and 90° counted from the streets around them,** so parallel and perpendicular are exact on any street. An end near the middle of a road joins it there. A length and angle readout shows while you draw. Segments shorter than 12 m aren't built.
+
 ## Phase 10: Visual pass
 
 - **Night looks like night.** The ground no longer glows teal after dark; it darkens to a warm grey, so lamps and lit windows carry the scene. On every preset.

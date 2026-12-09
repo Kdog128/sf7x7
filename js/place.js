@@ -32,16 +32,18 @@ export function turnedLot(key, x, z, ang) {
   const bb = turnBox(mw, md, x, z, yaw), L = { ...bb, front, yaw, mw, md, cx: x, cz: z };
   L.cells = footCells(L); return L;
 }
-// Nearest street within `range`: the lot is turned to face it and set back from the kerb. Null when no street is close.
-export function snapToStreet(game, key, x, z, range = 70, extra = 0) {
-  const s = game.roads.nearestSeg(x, z, range); if (!s || s.seg.type === 'highway') return null;
+// Nearest street within `range` (or the street `pick`, from snap.js pickStreet): the lot is turned to face it and set
+// back from the kerb. Null when no street is close.
+export function snapToStreet(game, key, x, z, range = 70, extra = 0, pick = null) {
+  const s = pick || game.roads.nearestSeg(x, z, range); if (!s || s.seg.type === 'highway') return null;
   const p = s.seg.pts, cu = s.seg.cum; let q = 0; while (q < cu.length - 2 && cu[q + 1] < s.s) q++;
   const tx = p[q * 2 + 2] - p[q * 2], tz = p[q * 2 + 3] - p[q * 2 + 1], tl = Math.hypot(tx, tz) || 1;
   let nx = -tz / tl, nz = tx / tl; if ((s.x - x) * nx + (s.z - z) * nz < 0) { nx = -nx; nz = -nz; }   // n: from the lot towards the street
   const ang = Math.atan2(nz, nx) + extra, first = turnedLot(key, x, z, ang), deep = ((first.front & 1 ? CAT[key].w : CAT[key].d) * CELL) / 2;
-  const rt = ROAD_TYPES[s.seg.type]; let back = rt.half + rt.walk + deep + 1, L = null;
-  // step back from the kerb until the footprint clears the road cells (a turned lot crosses the road raster at its corners)
-  for (let k = 0; k < 8; k++, back += 3) { L = turnedLot(key, s.x - nx * back, s.z - nz * back, ang); const cells = L.cells || footCells(L); if (!cells.some((o) => road[o])) break; }
+  const rt = ROAD_TYPES[s.seg.type]; let back = rt.half + rt.walk + deep + (first.yaw ? 3.5 : 1), L = null;   // a turned lot's corners need more room
+  // step back from the kerb until the footprint clears the road cells (a turned lot crosses the road raster at its
+  // corners); half-metre steps keep the setback even
+  for (let k = 0; k < 48; k++, back += 0.5) { L = turnedLot(key, s.x - nx * back, s.z - nz * back, ang); const cells = L.cells || footCells(L); if (!cells.some((o) => road[o])) break; }
   return L;
 }
 export function checkPlace(key, i, j, w, d, relaxed = false, cells = null) {
