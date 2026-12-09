@@ -35,6 +35,7 @@
       <button class="icon" id="sunBtn" data-pop="sunPop" aria-label="Time of day" title="Time of day" aria-expanded="false"><i data-lucide="sun-moon"></i></button>
       <button class="icon" id="wxBtn" data-pop="wxPop" aria-label="Weather" title="Weather" aria-expanded="false"><i data-lucide="cloud-fog"></i></button>
       <button class="icon" id="ovBtn" data-pop="ovPop" aria-label="Overlays" title="Overlays" aria-expanded="false"><i data-lucide="layers"></i></button>
+      <button class="icon" id="tlBtn" aria-label="Timelapse" title="Timelapse"><i data-lucide="clapperboard"></i></button>
       <button class="icon" id="soundBtn" aria-label="Sound" title="Sound" aria-pressed="true"><i data-lucide="volume-2"></i></button>
       <button class="icon" id="topMin" aria-label="Collapse controls" title="Collapse controls" aria-expanded="true"><i data-lucide="chevrons-right"></i></button>
       <div class="pop-over" id="sunPop" hidden>
@@ -136,6 +137,17 @@
   </div>
 </main>
 
+<div class="modal" id="tlDialog" hidden role="dialog" aria-modal="true" aria-labelledby="tlTitle">
+  <div class="modal-card wide">
+    <div class="modal-head"><h2 id="tlTitle">Timelapse</h2><button class="icon" id="tlClose" aria-label="Close timelapse"><i data-lucide="x"></i></button></div>
+    <canvas class="tl-canvas" id="tlCanvas" width="854" height="480" aria-label="Timelapse preview"></canvas>
+    <p class="note" id="tlNote"></p>
+    <div class="field"><span>Length</span><div class="seg" id="tlLen" role="group" aria-label="Length"><button data-v="15">15 s</button><button data-v="30">30 s</button><button data-v="60">60 s</button></div></div>
+    <div class="row tl-acts"><button class="btn" id="tlPlay">Play</button><button class="btn primary" id="tlExport">Export .webm</button></div>
+    <p class="note" id="tlStatus" role="status"></p>
+    <div class="tl-frames" id="tlFrames" hidden></div>
+  </div>
+</div>
 <div class="modal" id="menu" hidden role="dialog" aria-modal="true" aria-labelledby="menuTitle">
   <div class="modal-card">
     <div class="modal-head"><h2 id="menuTitle">Menu</h2><button class="icon" id="menuClose" aria-label="Close menu"><i data-lucide="x"></i></button></div>
@@ -182,6 +194,7 @@
         <button class="btn" id="newCity">New city</button>
         <button class="btn" id="newDemo">Starter cities</button>
       </div>
+      <button class="btn" id="tlMenuBtn"><i data-lucide="clapperboard"></i> Timelapse</button>
       <div class="confirm" id="confirm" hidden><span id="confirmMsg"></span><button class="btn danger" id="confirmYes">Replace city</button><button class="btn ghost" id="confirmNo">Cancel</button></div>
     </section>
     <p class="credit">Coastline, streets and neighborhoods: DataSF and US Census Bureau cartographic boundaries.</p>

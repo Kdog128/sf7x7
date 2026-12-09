@@ -20,6 +20,7 @@ import { fmt } from './util.js';
 import { bindBuildScroll, buildScrollOffset } from './build-scroll.js';
 import { releaseAll } from './permits.js';
 import { aiOn, mock as feedMock, feedNote } from './aifeed.js';
+import { bindDialog as bindTimelapse } from './timelapse.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -443,6 +444,7 @@ export function makeUI(game) {
   $('tipOff').addEventListener('click', () => { $('tip').hidden = true; city.cfg.tips = false; refresh(); });
 
   const panels = makePanels(game, { $, esc, toast, icons, refresh: () => refresh(true) });
+  bindTimelapse(game);
   $('cityBtn').addEventListener('click', () => panels.toggle());
 
   // ---- per-frame-ish update ------------------------------------------------------------------------

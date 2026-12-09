@@ -40,9 +40,13 @@ async function desktop() {
   await click(page, '#startDemo');
   await snap(page, 'start-starter-cities', 'Starter cities list, including the "Kdog\'s Project" example that loads from the cloud.');
   await click(page, '[data-ex="kdog"]'); await page.waitForTimeout(3000);
-  await snap(page, 'start-example-cloud-error', 'Opening the cloud example while the Supabase project does not resolve.');
+  // in Phase 0 the Supabase project was down and these two showed errors; with it back, the example loads the city
+  if (await page.evaluate(() => window.game.mode === 'play')) {
+    await snap(page, 'start-example-cloud', 'The cloud example loaded from the start screen.');
+    await page.goto(url()); await ready(page);
+  } else await snap(page, 'start-example-cloud-error', 'Opening the cloud example while the Supabase project does not resolve.');
   await click(page, '#startCloud'); await page.waitForTimeout(3000);
-  await snap(page, 'start-load-saved-error', '"Load a saved city" while the Supabase project does not resolve.');
+  await snap(page, 'start-load-saved-error', '"Load a saved city": the list for this browser (an error while the Supabase project does not resolve).');
 
   logs.push(`---- desktop ${city}`);
   await startCity(page, { city });
