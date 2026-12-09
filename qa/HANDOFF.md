@@ -21,10 +21,10 @@ Last updated: 2026-12-09 07:05 UTC, by `sf7x7-deep-work` (Claude): Phase 11 done
 | 8 Timelapse export | `murmur/phase-8-timelapse` | https://github.com/Kdog128/sf7x7/pull/33 (base `main`) | Done, PR open. Notes: `qa/TIMELAPSE.md`. |
 | 9 Final QA and report | `murmur/phase-9-final-qa` | https://github.com/Kdog128/sf7x7/pull/34 (base `murmur/phase-8-timelapse`) | Done, PR open. `qa/FINAL_REPORT.md`, `qa/COMPARE.md`. |
 | 10 Visual pass (added by the owner) | `murmur/phase-10-visual` | https://github.com/Kdog128/sf7x7/pull/35 (base `murmur/phase-9-final-qa`) | Done, PR open. Notes: `qa/VISUAL.md`. |
-| 11 Placement and snapping (added by the owner) | `murmur/phase-11-placement` | PHASE11PR (base `murmur/phase-10-visual`) | Done, PR open. Notes: `qa/PLACEMENT.md`. |
+| 11 Placement and snapping (added by the owner) | `murmur/phase-11-placement` | https://github.com/Kdog128/sf7x7/pull/36 (base `murmur/phase-10-visual`) | Done, PR open. Notes: `qa/PLACEMENT.md`. |
 | 12–16 (added by the owner) | `murmur/phase-12-smartfill` … `murmur/phase-16-landmarks` | Kdog128/sf7x7#17 (Phase 12, merged) | **Not this track.** Owned by the parallel agent `proceed-with-request`; its handoff and the verbatim 12–16 brief are the second half of this file. |
 
-**Exact next action:** every builder phase (0–11) has a PR. Nothing is left to build on this track. Answer review comments and CI failures on the open PRs (Kdog128/sf7x7#33, #34, #35 and the Phase 11 PR) when they arrive. After a merge, a stacked PR may need its base branch merged in; resolve and log any conflicts. Don't start Phases 12–16: they belong to the parallel agent.
+**Exact next action:** every builder phase (0–11) has a PR. Nothing is left to build on this track. Answer review comments and CI failures on the open PRs (Kdog128/sf7x7#33, #34, #35, #36) when they arrive. After a merge, a stacked PR may need its base branch merged in; resolve and log any conflicts. Don't start Phases 12–16: they belong to the parallel agent.
 
 ---
 
@@ -304,7 +304,7 @@ Judgment calls already made (keep them unless you have a reason; if you change o
 ## 5. Current state: every builder phase is done
 
 - Phases 0–7: merged into `main`.
-- Phases 8–11: open PRs, stacked in order: Kdog128/sf7x7#33 (base `main`) → #34 → #35 → the Phase 11 PR. Merge them in that order. Retarget each to `main` before merging, as `qa/MERGE_LOG.md` describes.
+- Phases 8–11: open PRs, stacked in order: Kdog128/sf7x7#33 (base `main`) → #34 → #35 → #36. Merge them in that order. Retarget each to `main` before merging, as `qa/MERGE_LOG.md` describes.
 - The parallel track (Phases 12–16) has Kdog128/sf7x7#32 to integrate its stack with `main`. Its save v4 must include Phase 5's permit queue (v3); see `qa/FINAL_REPORT.md`.
 
 If something comes back:
