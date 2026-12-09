@@ -9,6 +9,7 @@ Headless Chromium with software WebGL (SwiftShader), driven by Playwright. Start
 | `fastforward.mjs` | Fast-forwards a starter city (Budget mode by default) and records residents, tier, treasury, satisfaction and draw calls at chosen years, with screenshots and a yearly series. `--pattern` lays a zoned block grid first. |
 | `patterns.mjs` | The scripted "players" for long runs: `grid`, `downtown`, `sprawl`, `transit`. |
 | `cloud-check.mjs` | Cloud paths with a fresh sync code (read-only): "Load a saved city", the menu's save list, the cloud example city. |
+| `perf.mjs` | Perf matrix: draw calls, triangles, geometries, textures and frame cost per starter city × year × fx on/off × opening/far view, plus the Kdog cloud city. `--json` writes the rows. |
 | `upload.mjs` | Uploads new or changed media from a screenshot folder through `murmur upload --pr-embed` and records file → URL in `qa/evidence/<phase>.json`. `--links file.md` points that report's `screenshots/<phase>/…` links at the uploads. |
 
 For repeatable shots the scripts seed `Math.random`, hold the weather clear, fix the hour and step the frame clock with `window.advanceTime` instead of real time. Every run appends its browser console to `qa/logs/<folder>-console.txt` (committed). If `pngquant` is installed, PNGs are shrunk with it.
