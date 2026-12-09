@@ -2,7 +2,7 @@
 
 You're taking over a long-running task on **Kdog128/sf7x7** from another coding agent. This file is meant to be everything you need. Read all of it before you act. Then keep `qa/LOG.md` (timestamped entries for every start, finish, blocker, plan change and judgment call) and **this file** current at the end of every step, and push both, so the next agent can take over from you the same way.
 
-Last updated: 2026-12-09 07:30 UTC, by `sf7x7-deep-work` (Claude): Phase 11 done; every builder phase has a PR; review fixes on #34 and #35 merged forward.
+Last updated: 2026-12-09 07:45 UTC, by `sf7x7-deep-work` (Claude): Phase 11 done; every builder phase has a PR; review fixes on #34, #35 and #37 done and merged forward.
 
 ---
 
