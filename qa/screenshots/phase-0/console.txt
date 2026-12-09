@@ -36,3 +36,9 @@
 ==== fastforward.mjs --city market --pattern grid --years 0,5,10,20 --out qa/screenshots/phase-0 --start 150 --json /home/murmur/scratch/ff-grid.json (2026-12-08T23:52:22.725Z) ====
 ---- fast-forward market budget years 0,5,10,20
 
+==== cloud-check.mjs --out qa/screenshots/phase-0 --start 158 (2026-12-09T00:08:03.148Z) ====
+---- load a saved city, fresh sync code
+---- example city from the cloud
+example loaded in 1088 ms: {"mode":"play","map":"region","pop":676522,"year":2128,"buildings":150852,"roads":4174,"err":""}
+example opening view: {"draws":393,"tris":4301716}
+
