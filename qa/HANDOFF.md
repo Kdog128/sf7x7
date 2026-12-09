@@ -2,7 +2,7 @@
 
 You're taking over a long-running task on **Kdog128/sf7x7** from another coding agent. This file is meant to be everything you need. Read all of it before you act. Then keep `qa/LOG.md` (timestamped entries for every start, finish, blocker, plan change and judgment call) and **this file** current at the end of every step, and push both, so the next agent can take over from you the same way.
 
-Last updated: 2026-12-09 00:20 UTC, by `sf7x7-deep-work` (Claude), during Phase 1, step 2.
+Last updated: 2026-12-09 01:55 UTC, by `sf7x7-deep-work` (Claude): Phase 1 done, starting Phase 2.
 
 ---
 
@@ -10,9 +10,9 @@ Last updated: 2026-12-09 00:20 UTC, by `sf7x7-deep-work` (Claude), during Phase 
 
 | Phase | Branch | PR | State |
 |---|---|---|---|
-| 0 Baseline audit | `murmur/phase-0-baseline` | https://github.com/Kdog128/sf7x7/pull/15 (base `main`) | Done. The merge agent holds it until the screenshot-delete commit exists; that commit (`09099f5`) is pushed on `murmur/phase-1-perf`. |
-| 1 Performance | `murmur/phase-1-perf` | not opened yet (open with base `murmur/phase-0-baseline`) | **In progress, step 2 of 6** (see section 5) |
-| 2 Known bugs | `murmur/phase-2-bugs` | — | not started |
+| 0 Baseline audit | `murmur/phase-0-baseline` | https://github.com/Kdog128/sf7x7/pull/15 | **Merged** into `main` (`4e448d2`) by the owner. |
+| 1 Performance | `murmur/phase-1-perf` | https://github.com/Kdog128/sf7x7/pull/18 (base `main`) | Done, PR open. Report: `qa/PERF.md`. |
+| 2 Known bugs | `murmur/phase-2-bugs` | — | **In progress** (see section 5) |
 | 3 Test suite | `murmur/phase-3-tests` | — | not started |
 | 4 Untested paths and balance | `murmur/phase-4-coverage-balance` | — | not started |
 | 5 Permit queue and NIMBY | `murmur/phase-5-permits` | — | not started |
@@ -24,7 +24,7 @@ Last updated: 2026-12-09 00:20 UTC, by `sf7x7-deep-work` (Claude), during Phase 
 | 11 Placement and snapping (added by the owner) | `murmur/phase-11-placement` | — | not started |
 | 12–16 (added by the owner) | `murmur/phase-12-…` to `murmur/phase-16-…` | — | **blocked: the text was never received** (see section 4, item 9) |
 
-**Exact next action:** on `murmur/phase-1-perf`, measure the "before" perf matrix against the baseline code and the "after" matrix against this branch (section 5, step 2), then carry on with steps 3–6.
+**Exact next action:** on `murmur/phase-2-bugs`, work through section 5 (Phase 2), starting with item 1 (cloud save list CORS).
 
 ---
 
@@ -301,43 +301,22 @@ Judgment calls already made (keep them unless you have a reason; if you change o
 
 ---
 
-## 5. Current phase: Phase 1 (performance), step by step
+## 5. Current phase: Phase 2 (known bugs)
 
-Branch `murmur/phase-1-perf` (pushed). It is `main` (`a57dfbc`) + Phase 0 (`9660924`, `4e7e768`) + the delete commit `09099f5` + WIP commit `eea5f55`. No PR yet.
+Branch `murmur/phase-2-bugs`: created from `origin/main` (`78015f4`), then `origin/murmur/phase-1-perf` (`ee2c7b6`, a fast-forward) and `origin/main` were merged. No conflicts. Open the PR with **base `murmur/phase-1-perf`** (the merge agent retargets it), or base `main` if Phase 1 has been merged by then.
 
-1. **Done: perf HUD and tooling (`eea5f55`).**
-   - `js/perf.js`: `?perf=1` shows fps, frame time (and worst), sim ms, render ms, draws, triangles, geometries, textures and shader count. It's a no-op unless on. `main.js` brackets the sim (stepSim loop, stepCity, culture, traffic model) and the render.
-   - `window.perfSample(n)` in `main.js`: times n scripted frames, split into tick and render.
-   - `js/batch.js` (`Batcher`): buildings, road surfaces and street furniture are still emitted per 256 m chunk but drawn as **one mesh per 2×2 chunks**. Street furniture (`RoadRenderer` props) shares the building material, so it joins the building batches as source `PROPS`. `RoadRenderer` now takes `bRender` instead of its material.
-   - Visual check: static scenes match the baseline (PSNR about 38 dB at the opening view, with only pngquant noise and moving cars or people different).
-   - `qa/perf.mjs`: the perf matrix.
-2. **Next: measure.**
-   - Baseline ("before"): serve `murmur/phase-0-baseline` (same game code as `main`) on :3001 and run `QA_BASE=http://localhost:3001 node qa/perf.mjs --json qa/perf/phase-1-before.json`.
-   - Then this branch: `node qa/perf.mjs --json qa/perf/phase-1-after-batch.json`.
-   - The matrix: 4 starter cities × years 0, 5, 20 × opening and far view × fx on and off, plus "Kdog's Project" (`?example=kdog`, about 677K residents, the case that matches the 2,040-draw reading in `progress.md`). It takes about 10 minutes per run. Commit the JSON (text).
-3. **Profile.** Draw calls by subsystem, from a heavy scripted city (patterns grid + downtown + sprawl, 80 days, about 24K residents, before batching):
-   - Opening view, 209 calls: buildings 20 + their shadow 36, street furniture 24 + shadow 39, roads 24, cars and people (instanced) 19 + shadow 12, terrain tiles 11, forest 7, overlay and sky about 20.
-   - Far view, 489 calls: buildings 65 + shadow 90, furniture 68 + shadow 94, roads 73.
-   - So per-chunk meshes in both the main pass and the shadow pass dominate, and batching targets exactly that.
-   - Still to do: a CPU profile (Chrome DevTools Protocol `Profiler.start`/`stop` through `page.context().newCDPSession(page)`) on the Kdog city, then decide on further fixes:
-     - building LOD by distance: a simplified far mesh per chunk without setbacks, crowns or rooftop clutter. Keep the hook generic, because Phase 10 adds *near* detail LOD.
-     - distance culling for cars and people in `js/life.js`: instanced, `frustumCulled = false`.
-     - instancing the tech startup sprites (`js/tech.js`, up to 16 `Sprite` calls).
-     - skipping small props in the shadow pass when the camera is far.
-4. Re-measure the same matrix after each fix. Target: at least a 50% cut in draw calls at year 20 with no visible loss at the default zoom. Explain if you miss it.
-5. Write `qa/PERF.md`: method, the before/after table, profile findings, what was fixed, what wasn't and why. Remember these are SwiftShader numbers.
-6. Open the PR: title `Phase 1: performance [murmur:sf7x7/sf7x7-deep-work]`, **base `murmur/phase-0-baseline`**. Body: Problem, What changed, before/after numbers (no screenshots unless a change is visible; if LOD changes the look at all, upload one labeled pair), how tested, known limits. Mention that it contains the Phase 0 screenshot delete (`09099f5`). Then update this file and the log, and start Phase 2 (merge the latest phase-1 and `main` first).
+For each bug: repro steps, one "before" screenshot or console log, the root cause in 1–3 sentences, the fix, one "after" screenshot (one labeled pair per change: `node qa/pair.mjs`, before = `main` or the Phase 1 branch served on :3001). Write it up in `qa/BUGS.md`.
 
-Guardrails to respect (from `.macroscope/check-run-agents/*.md`, which review every PR):
-- No per-frame allocations in the render or simulation loop.
-- No file over 700 lines (new systems get their own module).
-- A save format change needs a version bump and migration.
-- Guard every division that can hit zero, and normalize no zero-length vectors (NaN pixels get spread over the frame by bloom).
-- Escape user text with `esc()`.
-- Every new system must be wired in and started.
-- Don't modify `.macroscope/`.
+1. **Cloud save list CORS preflight error.** The live project works now (preflight 200, `Access-Control-Allow-Origin: *`). The project was paused during the audit and its DNS was gone (NXDOMAIN). Plan:
+   - Reproduce failure modes with Playwright `page.route` (DNS failure, a 503 or 520 **without** CORS headers like a paused or restarting gateway, a hang or timeout, a 4xx with a JSON message) and record exactly what the console says for each. The likely real cause is the gateway answering without CORS headers while a project is paused or waking, which Chrome reports as a CORS failure.
+   - Then harden `js/cloud.js` and the menu and title UI: classify errors (offline, can't reach the server, server error, rejected), retry only idempotent reads with backoff (about 0.5, 1.5 and 4 s), never auto-retry a save without an id (it could create a duplicate row), use a timeout via `AbortController`, show a clear error with a "Try again" button in the list instead of blanking it, and never fail silently (the 5-minute cloud autosave currently swallows errors with `.catch(() => {})`).
+   - Don't touch the Supabase schema. If a live round trip is needed, use a fresh sync code and delete the rows afterwards.
+2. **Landmark placement on the Compressed and region ("SF and neighbors") maps.** The old "Bay Area" map is retired; the region map replaced it. Script "Build at real site" (`game.tools.siteBuild(key)`) for Transamerica and Salesforce Tower on `?map=compact` and the region map, with and without a starter city. Find whether failures come from overlap with starter content, footprint scaling or coordinate mapping (`js/place.js`: `siteOf`, `placeAtSite`, `place`).
+3. **Water strip on the east edge.** Verify the region map's east edge (and compact) with a top-down screenshot. Fix if needed (`js/terrain.js`).
+4. **Landmarks at real size on compressed maps.** Decide whether they should scale with the map (`K`: compact 0.5, region 0.6), write the reasoning, and implement it if it's clearly better. Mind saves: a size change must not break loading old saves.
+5. **Severity-high small bugs from Phase 0:** the phone top bar (Menu and City panel buttons off-screen at 390 px; CSS in `style.css` around the "Layout v2" block and `@media (max-width: 720px)`). **Not** the night ground or the street camera (Phase 10).
 
----
+Then: update `qa/LOG.md` and this file, open the PR, and start Phase 3 (merge the latest phase-2 and `main` first).
 
 ## 6. Open problems and findings for later phases
 
@@ -355,10 +334,12 @@ From `qa/BASELINE.md`, top 10 (ranked):
 
 Other notes:
 - The cloud example "Kdog's Project" loads with its saved speed (4x).
-- `tests/build-scroll.test.mjs` runs with `node --test tests/` (Node's runner). There's no `npm test` yet (Phase 3).
+- `tests/build-scroll.test.mjs` runs with `node --test tests/build-scroll.test.mjs` (7 tests pass; `node --test tests/` fails on Node 22 because a bare directory isn't a test pattern). There's no `npm test` yet (Phase 3).
 - `qa/IDEAS.md` has five ideas so far.
 
-Half-finished work: none outside section 5. The Phase 1 WIP is committed and pushed in `eea5f55`.
+Half-finished work: none outside section 5.
+
+Phase 1 facts for later: `js/batch.js` (`Batcher`, with `lod: { src, dist }`) draws buildings and furniture in 2×2-chunk blocks and roads in 4×4. Furniture is dropped beyond 2.6 km. `?perf=1` HUD; `window.perfSample(n)`. `qa/perf.mjs` is the perf matrix (about 25 minutes for everything; split with `--cities` and `--heavy 0`). `qa/pair.mjs` makes one labeled before/after pair. Phase 9 reruns `qa/perf.mjs` and compares with `qa/perf/before-*.json` and `after-*.json`.
 
 ---
 
