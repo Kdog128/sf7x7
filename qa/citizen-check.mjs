@@ -63,15 +63,19 @@ const moved = await page.evaluate(() => {
 });
 check('priced out after two expensive seasons, they move somewhere cheaper', moved.from !== moved.to && /Priced out/.test(moved.last), moved.last);
 
-// 6. saves: the person comes back after a round trip; a v2 save (no follow) still loads
+// 6. saves: the person comes back after a round trip; a v2 save (no follow) still loads; a crafted one is ignored
 const saved = await page.evaluate(async () => {
   const S = await import('./js/save.js'), g = window.game, name = g.citizen.status().name, d = S.serialize(g);
   S.deserialize(g, JSON.parse(JSON.stringify(d))); const back = g.citizen.status();
-  const old = JSON.parse(JSON.stringify(d)); old.v = 2; delete old.city.follow; S.deserialize(g, old);
-  return { v: d.v, name, back: back && back.name, oldLoads: true, afterOld: g.citizen.status() };
+  const old = JSON.parse(JSON.stringify(d)); old.v = 2; delete old.city.follow; S.deserialize(g, old); const afterOld = g.citizen.status();
+  // a crafted save: markup where the game writes a year is dropped, not rendered
+  const bad = JSON.parse(JSON.stringify(d)); bad.city.follow.history.unshift({ y: '<img id="pwn" src="x">', t: 'x' }); S.deserialize(g, bad);
+  return { v: d.v, name, back: back && back.name, oldLoads: true, afterOld, craftedFollowed: g.citizen.status() };
 });
+await advance(page, 200); const injected = await page.evaluate(() => !!document.getElementById('pwn'));
 check('save version is 3 and the followed person survives a round trip', saved.v === 3 && saved.back === saved.name, `${saved.name}`);
 check('a v2 save without a followed person loads with nobody followed', saved.oldLoads && saved.afterOld === null);
+check('a crafted save with markup in the followed person is ignored', saved.craftedFollowed === null && !injected);
 
 await context.close(); await browser.close();
 saveConsole(out, logs, 'citizen-check');

@@ -9,7 +9,7 @@ import { city, post, hoodAt, hoodName, money, markDirty, dateLabel } from './cit
 import { CAT, CATALOG } from './structures.js';
 import { place, placeLot, placeAtSite, siteOf, snapToStreet, turnedLot, checkPlace, costOf } from './place.js';
 import { PLACES } from './designer.js';
-import { makeDispatcher, newCode, channelName, ZONE_IDS } from './mcp-tools.js';
+import { makeDispatcher, newCode, channelName, ZONE_IDS, TOOLS } from './mcp-tools.js';
 import { joinChannel } from './relay.js';
 import { pointInRing } from './util.js';
 
@@ -146,7 +146,7 @@ export function makeMcp(game) {
   // ---- the relay ----------------------------------------------------------------------------------------
   async function onCommand(p) {
     if (!p || !p.id || S.seen.has(p.id)) return; S.seen.add(p.id); if (S.seen.size > 500) S.seen = new Set([...S.seen].slice(-200));
-    const r = await dispatch(p.tool, p.args); S.calls++; S.last = p.tool; S.lastAt = Date.now(); render();
+    const r = await dispatch(p.tool, p.args); S.calls++; S.last = Object.hasOwn(TOOLS, p.tool) ? p.tool : 'unknown tool'; S.lastAt = Date.now(); render();
     if (S.ch) S.ch.send('res', { id: p.id, ...r });
   }
   async function connect() {
