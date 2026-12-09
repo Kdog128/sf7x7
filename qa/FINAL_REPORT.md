@@ -84,7 +84,7 @@ This covers the builder track (`sf7x7-deep-work`), Phases 0–8 of the original 
 | kdog | — | far | on | 676,522 | 1024 → 181 → **181** | 4865 → 4452 → **4390** | 9.95M |
 | kdog | — | far | off | 676,522 | 1009 → 166 → **166** | 4692 → 4114 → **3905** | 9.95M |
 
-Frame times are SwiftShader medians of 12 frames with a 1-pixel `readPixels` sync. Compare them between columns, not with a GPU.
+Frame times are SwiftShader medians of 12 frames with a 1-pixel `readPixels` sync. Compare them between columns, not with a GPU. That sync is also why the perf runs log "GPU stall due to ReadPixels" driver warnings (`qa/logs/perf-console.txt`): they come from the measuring harness, not the game.
 
 </details>
 
