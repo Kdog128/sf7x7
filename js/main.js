@@ -159,7 +159,7 @@ sim.onDay = () => {
   recompute(); dailyEconomy(len); techDay(); cultureDay(); permitDay(); if (!feedDay(document.getElementById('cityName').textContent)) pulse(); game.timelapse.day(); game.checkAreas();
   if (city.cfg.money === 'budget' && city.treasury < 0 && sim.day % 2 === 0) game.ui.toast('The treasury is in the red', 'warn');
 };
-game.hq = makeHQ({ renderer, scene, sky, buildingMat: bRender.mat });
+game.hq = makeHQ({ renderer, scene, sky, buildings: bRender });
 game.timelapse = makeTimelapse(game, {
   rig, camera, canvas, render: () => render(),
   prepare() { rRender.update(rig.target.x, rig.target.z, 400); bRender.update(rig.target.x, rig.target.z, 400, camera.position); terrain.updateLOD(camera.position); sky.update(camera, rig.target, rig.dist, game.clock); },

@@ -1,12 +1,13 @@
 // High and Ultra graphics extras: ambient occlusion (js/post.js ao()), softer, larger sun shadows, an environment map
-// of the sky for the building glass, and the facade detail in js/buildings.js (the HQ define: wall materials, window
-// frames and depth, weathering, a shade per building). Low and Medium never build any of it, so they look and cost what
-// they did before.
+// of the sky for the building glass, the facade detail in js/buildings.js (the HQ define: wall materials, window
+// frames and depth, weathering, a shade per building) and the near detail geometry (js/detail.js). Low and Medium
+// never build any of it, so they look and cost what they did before.
 // Used by main.js: makeHQ(...) once; set(on) from setGfx and the automatic quality steps; update(dt) every frame;
 // post(p) when the post-processing chain is first built.
 import * as THREE from 'three';
 
-export function makeHQ({ renderer, scene, sky, buildingMat }) {
+export function makeHQ({ renderer, scene, sky, buildings }) {
+  const buildingMat = buildings.mat;
   let on = false, post = null, pmrem = null, envRT = null, envScene = null, envMat = null, acc = 0;
   const seen = { zen: new THREE.Color(-1, 0, 0), hor: new THREE.Color() };
   // the sky as a small gradient sphere: zenith, horizon and ground, from the live sky colours
@@ -37,7 +38,7 @@ export function makeHQ({ renderer, scene, sky, buildingMat }) {
       renderer.shadowMap.type = on ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; renderer.shadowMap.needsUpdate = true;
       buildingMat.defines = on ? { HQ: '' } : {}; buildingMat.envMapIntensity = 0.55;
       if (on) buildEnv(); else { buildingMat.envMap = null; if (envRT) { envRT.dispose(); envRT = null; } }
-      recompile();
+      buildings.setDetail(on); recompile();
     },
     // rebuild the environment map when the sky has visibly changed (dawn, dusk, weather), at most once a second
     update(dt) {

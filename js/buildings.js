@@ -1,4 +1,5 @@
 // Procedural prewar buildings. Every building is generated from its seed, so no two are alike.
+import { emitDetail } from './detail.js';
 import * as THREE from 'three';
 import { MAP, heightAt } from './terrain.js';
 import { CELL, CXN, CH, buildings, chunkBuildings } from './world.js';
@@ -6,7 +7,7 @@ import { rng, clamp } from './util.js';
 import { Batcher } from './batch.js';
 
 const hx = (s) => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
-const sh = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+export const sh = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const P = {
   // painted wood and stucco: muted pastels, the way the city's rowhouses are actually painted
@@ -87,7 +88,7 @@ function wall(m, ax, az, bx, bz, y0, y1, nx, nz, c, W) {
   const cc = m.v(bx, y1, bz, nx, 0, nz, u1, v1, c), d = m.v(ax, y1, az, nx, 0, nz, 0, v1, c);
   m.quad(a, b, cc, d);
 }
-function box(m, x0, z0, x1, z1, y0, y1, wc, rc, W = null, mask = 15) {
+export function box(m, x0, z0, x1, z1, y0, y1, wc, rc, W = null, mask = 15) {
   if (x1 < x0) { const s = x0; x0 = x1; x1 = s; } if (z1 < z0) { const s = z0; z0 = z1; z1 = s; }
   setWin(m, mask & 1 ? W : null); wall(m, x1, z0, x0, z0, y0, y1, 0, -1, wc, mask & 1 ? W : null);
   setWin(m, mask & 2 ? W : null); wall(m, x1, z1, x1, z0, y0, y1, 1, 0, wc, mask & 2 ? W : null);
@@ -165,7 +166,11 @@ function frame(b) {
 }
 export const lotBase = (b) => frame(b).baseY;
 // local box helper
+// facade boxes (with windows) are recorded while `rec` is set, for the High and Ultra near detail (js/detail.js)
+let rec = null;
+export const recordBoxes = (list) => { rec = list; };
 function lbox(m, F, lx0, lz0, lx1, lz1, y0, y1, wc, rc, W, mask = 15) {
+  if (rec && W) rec.push([F.X(lx0, lz0), F.Z(lx0, lz0), F.X(lx1, lz1), F.Z(lx1, lz1), y0, y1, wc, W]);
   box(m, F.X(lx0, lz0), F.Z(lx0, lz0), F.X(lx1, lz1), F.Z(lx1, lz1), y0, y1, wc, rc, W, F.rot(mask));
 }
 function lroof(m, F, lx0, lz0, lx1, lz1, y0, h, rc, wc, gable, ridgeLocal) {
@@ -560,12 +565,12 @@ export function makeBuildingMaterial() {
             if (kind > 0.5) {
               vec2 sc = kind < 1.5 ? vec2(6.0, 18.0) : vec2(2.5, 6.0), bu = vUv2 * sc; bu.x += 0.5 * mod(floor(bu.y), 2.0);
               vec2 bf = fract(bu), bfw = fw * sc, jw = vec2(kind < 1.5 ? 0.07 : 0.035) * vec2(1.0, sc.y / sc.x * 0.5);
-              float fade = near * (1.0 - smoothstep(0.12, 0.45, max(bfw.x, bfw.y)));
+              float fade = near * (1.0 - smoothstep(0.08, 0.3, max(bfw.x, bfw.y)));
               float joint = max(1.0 - smoothstep(0.0, jw.x + bfw.x, min(bf.x, 1.0 - bf.x)), 1.0 - smoothstep(0.0, jw.y + bfw.y, min(bf.y, 1.0 - bf.y))) * fade;
               float bv = h21(floor(bu) + seed);
-              diffuseColor.rgb *= mix(1.0, kind < 1.5 ? 0.84 + 0.3 * bv : 0.93 + 0.12 * bv, fade);
-              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.48, 0.45) * (kind < 1.5 ? 1.0 : 0.8), joint * 0.55);
-              hgt -= joint * 0.25;
+              diffuseColor.rgb *= mix(1.0, kind < 1.5 ? 0.92 + 0.15 * bv : 0.95 + 0.08 * bv, fade);
+              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.48, 0.45) * (kind < 1.5 ? 1.0 : 0.8), joint * 0.32);
+              hgt -= joint * 0.2 * (1.0 - mask);   // no joints across the glass
             }
             float frame = clamp(rv - mask, 0.0, 1.0) * near;                                    // window frames: dark mullions on curtain walls, light or dark elsewhere
             bool darkFrame = ww > 0.62 || h21(vec2(seed, 9.0)) < 0.4;
@@ -578,7 +583,7 @@ export function makeBuildingMaterial() {
             float dHx = dFdx(hgt) * near, dHy = dFdy(hgt) * near;
             vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
             float det = dot(sx, r1);
-            normal = normalize(abs(det) * normal - sign(det) * (dHx * r1 + dHy * r2) * 0.6);
+            normal = normalize(abs(det) * normal - sign(det) * (dHx * r1 + dHy * r2) * 0.35);
           }
           #endif
           float r1 = h21(cell + seed * vec2(0.731, 1.371)), r2 = h21(cell.yx * 1.7 + seed), fr = h21(vec2(cell.y * 3.1 + 0.5, seed));
@@ -605,21 +610,27 @@ export function makeBuildingMaterial() {
 // ---- chunk renderer ----------------------------------------------------------------------------
 // Buildings are emitted per chunk and drawn in batched blocks (batch.js). Street furniture from the road
 // renderer uses the same material, so it goes into the same batches as source PROPS.
-export const BUILDINGS = 0, PROPS = 1;
-// street furniture (trees, lamps, benches, signs) is left out of blocks further than this from the eye (metres)
-const FURNITURE_LOD = 2600;
+export const BUILDINGS = 0, PROPS = 1, DETAIL = 2;
+// street furniture (trees, lamps, benches, signs) is left out of blocks further than this from the eye, and the High and
+// Ultra near detail (cornices, rooftop units, fire escapes) beyond DETAIL_LOD (metres)
+const FURNITURE_LOD = 2600, DETAIL_LOD = 700;
 export class BuildingRenderer {
   constructor(scene) {
-    this.scene = scene; this.mat = makeBuildingMaterial(); this.mb = new MeshBuilder();
-    this.batch = new Batcher(scene, this.mat, 2, { castShadow: true, receiveShadow: true, lod: { src: PROPS, dist: FURNITURE_LOD } }); this.dirty = new Set();
+    this.scene = scene; this.mat = makeBuildingMaterial(); this.mb = new MeshBuilder(); this.md = new MeshBuilder(); this.detail = false;
+    this.batch = new Batcher(scene, this.mat, 3, { castShadow: true, receiveShadow: true, lod: [{ src: PROPS, dist: FURNITURE_LOD }, { src: DETAIL, dist: DETAIL_LOD }] }); this.dirty = new Set();
   }
   get verts() { return this.batch.verts; }
   markDirty(c) { this.dirty.add(c); }
   rebuild(c) {
-    const ids = chunkBuildings[c], mb = this.mb; mb.reset();
-    for (const id of ids) emitBuilding(mb, buildings.get(id));
-    this.batch.set(BUILDINGS, c, mb.part());
+    const ids = chunkBuildings[c], mb = this.mb, md = this.md; mb.reset(); if (this.detail) md.reset();
+    for (const id of ids) {
+      const b = buildings.get(id); if (!this.detail) { emitBuilding(mb, b); continue; }
+      const boxes = []; recordBoxes(boxes); emitBuilding(mb, b); recordBoxes(null); emitDetail(md, b, boxes, mb);
+    }
+    this.batch.set(BUILDINGS, c, mb.part()); this.batch.set(DETAIL, c, this.detail ? md.part() : null);
   }
+  // High and Ultra: emit the near detail with every chunk (all chunks are re-emitted over the next frames)
+  setDetail(on) { if (on === this.detail) return; this.detail = on; for (let c = 0; c < chunkBuildings.length; c++) if (chunkBuildings[c] && chunkBuildings[c].length) this.dirty.add(c); }
   // Rebuild dirty chunks nearest the focus first, within a time budget, then the blocks they belong to.
   update(fx, fz, budgetMs = 7, eye = null) {
     if (this.dirty.size) {
