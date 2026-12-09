@@ -17,7 +17,7 @@ Last updated: 2026-12-09 04:28 UTC, by `sf7x7-deep-work` (Claude): Phase 7 done,
 | 4 Untested paths and balance | `murmur/phase-4-coverage-balance` | https://github.com/Kdog128/sf7x7/pull/24 (base `murmur/phase-3-tests`) | Done, PR open. Report: `qa/PHASE4.md`. |
 | 5 Permit queue and NIMBY | `murmur/phase-5-permits` | https://github.com/Kdog128/sf7x7/pull/25 (base `murmur/phase-4-coverage-balance`) | Done, PR open. Notes: `qa/PERMITS.md`. Save v3. |
 | 6 Microclimates | `murmur/phase-6-microclimates` | https://github.com/Kdog128/sf7x7/pull/27 (base `murmur/phase-5-permits`) | Done, PR open. Notes: `qa/MICROCLIMATE.md`. |
-| 7 Claude citizen feed | `murmur/phase-7-ai-feed` | PHASE7PR (base `murmur/phase-6-microclimates`) | Done, PR open. Notes: `qa/AIFEED.md`. |
+| 7 Claude citizen feed | `murmur/phase-7-ai-feed` | https://github.com/Kdog128/sf7x7/pull/28 (base `murmur/phase-6-microclimates`) | Done, PR open. Notes: `qa/AIFEED.md`. |
 | 8 Timelapse export | `murmur/phase-8-timelapse` | — | **In progress** (see section 5) |
 | 9 Final QA and report | `murmur/phase-9-final-qa` | — | not started |
 | 10 Visual pass (added by the owner) | `murmur/phase-10-visual` | — | not started |
