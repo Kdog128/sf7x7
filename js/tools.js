@@ -7,7 +7,7 @@ import { clamp } from './util.js';
 import { makeZoning } from './zoning.js';
 import { CAT } from './structures.js';
 import { dimsOf, siteOf, checkPlace, place, placeLot, placeAtSite, turnedLot, snapToStreet, smartFill, terraform, pier, costOf, lotCentre } from './place.js';
-import { city, markDirty, paintHood, money, canAfford, spend, priceIndex, nm } from './city.js';
+import { city, markDirty, paintHood, money, canAfford, spend, priceIndex, nm, roadCost } from './city.js';
 import { ignite, prebuiltCircuit, circuitOk, setCircuit, culture } from './culture.js';
 import { LINE_TYPES } from './life.js';
 
@@ -163,17 +163,24 @@ export function makeTools(game) {
     const off = CELL / 2, x = T.snapGrid ? Math.round((h.x - off) / CELL) * CELL + off : h.x, z = T.snapGrid ? Math.round((h.z - off) / CELL) * CELL + off : h.z, c = [1, 0, -1, 0][T.stampRot & 3], sn = [0, 1, 0, -1][T.stampRot & 3];
     return T.clip.segs.map((sg) => ({ type: sg.type, pts: sg.pts.map((v, k, p) => (k & 1 ? r1(z + p[k - 1] * sn + v * c) : r1(x + v * c - p[k + 1] * sn))) }));
   }
-  function stampRoads(list, label) { // list: [{type, pts}]
-    undo.begin(label); let n = 0; for (const l of list) if (roads.add(l.type, l.pts).ok) n++; undo.commit();
-    if (!n) game.ui.toast('No room for that here', 'warn'); return n;
+  // Build roads as one undo step and charge for them in Budget mode: the estimate from the drawn lines, scaled to the
+  // length actually added (stretches along an existing road are free). Null when the treasury cannot pay.
+  const netLen = () => { let l = 0; for (const q of roads.segs.values()) l += q.len; return l; };
+  function payRoads(label, list) { // list: [{type, pts}]
+    const est = list.reduce((c, l) => c + roadCost(l.type, l.pts), 0), drawn = list.reduce((c, l) => { const cl = cumLen(l.pts); return c + cl[cl.length - 1]; }, 0);
+    if (!canAfford(est)) { game.ui.toast(`Not enough in the treasury (${money(est)})`, 'warn'); return null; }
+    undo.begin(label); const l0 = netLen(), res = list.map((l) => roads.add(l.type, l.pts)), added = netLen() - l0;
+    undo.logCash(spend(drawn > 0 ? est * clamp(added / drawn, 0, 1) : 0)); undo.commit();
+    return res;
   }
-
+  function stampRoads(list, label) {
+    const res = payRoads(label, list); if (!res) return 0;
+    const n = res.filter((r) => r.ok).length; if (!n) game.ui.toast('No room for that here', 'warn'); return n;
+  }
   function commitRoad(pts) {
-    undo.begin('road');
-    const res = roads.add(T.roadType, pts);
-    undo.commit();
-    if (!res.ok) game.ui.toast(res.reason, 'warn');
-    return res.ok;
+    const res = payRoads('road', [{ type: T.roadType, pts }]); if (!res) return false;
+    if (!res[0].ok) game.ui.toast(res[0].reason, 'warn');
+    return res[0].ok;
   }
   function updateRoadPreview() {
     clearPreview();
@@ -198,7 +205,9 @@ export function makeTools(game) {
     const s = roads.segs.get(id); if (!s) return false;
     let pts = s.pts.slice();
     if (s.type === type) { if (type !== 'oneway') { game.ui.toast(`Already a ${ROAD_TYPES[type].name.toLowerCase()}`); return false; } const r = []; for (let k = pts.length - 2; k >= 0; k -= 2) r.push(pts[k], pts[k + 1]); pts = r; }
-    undo.begin('road'); roads.removeRaw(id); roads.addRaw({ type, pts }); undo.commit(); markDirty(); game.ui.refresh();
+    const cost = Math.max(0, roadCost(type, pts) - roadCost(s.type, pts));   // an upgrade pays the difference; a downgrade is free
+    if (!canAfford(cost)) { game.ui.toast(`Not enough in the treasury (${money(cost)})`, 'warn'); return false; }
+    undo.begin('road'); roads.removeRaw(id); roads.addRaw({ type, pts }); undo.logCash(spend(cost)); undo.commit(); markDirty(); game.ui.refresh();
     game.ui.toast(s.type === type ? 'One-way direction flipped' : `Changed to ${ROAD_TYPES[type].name.toLowerCase()}`);
     return true;
   }

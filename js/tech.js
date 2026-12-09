@@ -95,7 +95,7 @@ function promote(s, taken) {
   if (s.stage >= 3 && b && !b.sp && (b.zone === 5 || b.zone === 6 || b.zone === 9)) mark(b, s, true);
   if (s.stage === 4) { s.val = Math.max(s.val, 1000 + Math.round(Math.random() * 900)); game.ui.toast(`${s.name} is now a unicorn`, 'gold'); post(`${s.name} just hit a $${(s.val / 1000).toFixed(1)}B valuation. My landlord heard.`, 'tech'); }
   if (s.stage === 5) {
-    s.status = 'public'; tech.ipos++; const cash = Math.round(s.val * 0.002 * 1000) / 1; if (city.cfg.money === 'budget') city.treasury += cash * priceIndex() * 0.2;
+    s.status = 'public'; tech.ipos++; const cash = Math.round(s.val * 0.002 * 1000) / 1; if (city.cfg.money === 'budget') city.treasury += Math.min(cash * priceIndex() * 0.2, 2 * city.income);   // IPO tax: at most two seasons of income, so a boom helps without paying for the whole city
     game.ui.toast(`${s.name} goes public`, 'gold'); post(`${s.name} rang the bell this morning. ${s.staff.toLocaleString('en-US')} employees, a lot of new homebuyers.`, 'tech', 'sf_biz_times'); city.boost = (city.boost || 0) + 0.01;
   }
 }

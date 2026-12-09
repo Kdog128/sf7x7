@@ -98,6 +98,18 @@ export function fx() {
 export const priceIndex = (y = yearOf()) => Math.exp((y - 2025) * 0.034);
 export const money = (k) => { const v = Math.abs(k), s = k < 0 ? '-' : ''; return v >= 1e6 ? `${s}$${(v / 1e6).toFixed(2)}B` : v >= 1000 ? `${s}$${(v / 1000).toFixed(v >= 1e4 ? 1 : 2)}M` : v > 0 && v < 10 ? `${s}$${Math.round(v * 1000).toLocaleString('en-US')}` : `${s}$${Math.round(v)}K`; };
 export const canAfford = (cost) => city.cfg.money !== 'budget' || city.treasury >= cost;
+// What building a road costs in Budget mode, in the treasury's units ($1,000): per metre by type, three times as much
+// over water (a bridge), at today's prices. Roads were free to build, which made Budget mode generous (Phase 4).
+export const ROAD_COST = { street: 0.03, oneway: 0.03, avenue: 0.05, boulevard: 0.08, highway: 0.15, ramp: 0.1 };
+export function roadCost(type, pts) {
+  let c = 0;
+  for (let k = 2; k < pts.length; k += 2) {
+    const ax = pts[k - 2], az = pts[k - 1], bx = pts[k], bz = pts[k + 1], len = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(len / 16)); let wet = 0;
+    for (let q = 0; q < n; q++) { const t = (q + 0.5) / n; if (heightAt(ax + (bx - ax) * t, az + (bz - az) * t) < 0.5) wet++; }
+    c += len * (1 + (2 * wet) / n);
+  }
+  return c * (ROAD_COST[type] || ROAD_COST.street) * priceIndex();
+}
 // charge the treasury in Budget mode; returns what was charged, for undo (game.undo.logCash)
 export function spend(cost) { if (city.cfg.money !== 'budget') return 0; city.treasury -= cost; return cost; }
 
@@ -204,12 +216,14 @@ export function dailyEconomy(roadsLen) {
   const inc = { Residential: stats.pop * 0.0045 * (t.R / 9), Commercial: stats.jobsC * 0.006 * (t.C / 9), Office: stats.jobsO * 0.009 * (t.O / 9) * f.incO, Industrial: stats.jobsI * 0.007 * (t.I / 9), Visitors: city.tourism * 4 };
   let income = 0; for (const k in inc) { inc[k] *= lvK * incMul * P; income += inc[k]; }
   let up = 0; for (const b of buildings.values()) if (b.sp && CAT[b.sp]) up += CAT[b.sp].per ? CAT[b.sp].up * b.w * b.d : CAT[b.sp].up;
-  const exp = { Roads: roadsLen * 0.00006 * P, Services: up * P, Transit: city.lines.reduce((s, l) => s + 2 + (l.stops.length / 2) * 0.4, 0) * P, Policies: f.cost * (stats.pop / 1000) * P, Subsidies: 'RCOI'.split('').reduce((s, k) => s + (city.subsidy[k] ? 0.9 * (stats.pop / 1000) : 0), 0) * P };
+  const exp = { Roads: roadsLen * 0.0004 * P, Operations: stats.pop * 0.002 * (1 + stats.pop / 150000) * P, Services: up * P,   // operations: running a city costs more per head as it grows (x1.5 at 75,000)
+    Transit: city.lines.reduce((s, l) => s + 2 + (l.stops.length / 2) * 0.4, 0) * P, Policies: f.cost * (stats.pop / 1000) * P, Subsidies: 'RCOI'.split('').reduce((s, k) => s + (city.subsidy[k] ? 0.9 * (stats.pop / 1000) : 0), 0) * P };
   let expense = 0; for (const k in exp) expense += exp[k];
   city.income = income; city.expense = expense; city.breakdown = { inc, exp };
   if (city.cfg.money === 'budget') city.treasury += income - expense;
   for (const e of city.taxEvents) e.days--; city.taxEvents = city.taxEvents.filter((e) => e.days > 0);
-  if (seasonOf() === 1 && stats.pop > 1500 && Math.random() < 0.55) { const e = { ...TAX_EVENTS[Math.floor(Math.random() * TAX_EVENTS.length)] }; city.taxEvents.push(e); if (e.cash) { if (city.cfg.money === 'budget') city.treasury += e.cash * P; } post(`${e.name}. ${e.text}`, 'tax', 'sf_budget_office'); }
+  // tax events; a windfall is worth at most two seasons of income
+  if (seasonOf() === 1 && stats.pop > 1500 && Math.random() < 0.55) { const e = { ...TAX_EVENTS[Math.floor(Math.random() * TAX_EVENTS.length)] }; city.taxEvents.push(e); if (e.cash) { if (city.cfg.money === 'budget') city.treasury += Math.min(e.cash * P, 2 * income); } post(`${e.name}. ${e.text}`, 'tax', 'sf_budget_office'); }
   const h = city.hist; h.pop.push(stats.pop); h.jobs.push(jobsTotal()); h.sat.push(Math.round(city.sat * 100)); h.lv.push(Math.round(city.lvAvg * 100)); h.cash.push(Math.round(city.treasury)); h.traffic.push(Math.round(city.trafficAvg * 100)); h.heat.push(Math.round(city.heat * 100));
   for (const k in h) if (h[k].length > 480) h[k].shift();
 }
