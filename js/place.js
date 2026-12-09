@@ -11,6 +11,8 @@ import { STREETS } from './data/streets.js';
 import { clamp, hash2 } from './util.js';
 
 export const dimsOf = (key, front) => { const c = CAT[key]; return front & 1 ? [c.d, c.w] : [c.w, c.d]; };
+// centre of a built lot in world metres
+export const lotCentre = (b) => (b.yaw ? [b.cx, b.cz] : [MAP.minX + (b.i + b.w / 2) * CELL, MAP.minZ + (b.j + b.d / 2) * CELL]);
 export function siteOf(key) { // real-world position of a landmark, as a lot
   const c = CAT[key]; if (!c || !c.site) return null; const [x, z] = ll(...c.site), front = 2, [w, d] = dimsOf(key, front);
   return { i: toI(x) - (w >> 1), j: toJ(z) - (d >> 1), w, d, front, x, z };
@@ -84,7 +86,20 @@ export function placeAtSite(game, key, s, opts = {}) {
       const ang = FRONT_ANG[L.front] + L.yaw, M = turnedLot(key, s.x, s.z, ang), b2 = placeLot(game, key, M, { ...o, quiet: true }); if (b2) return b2;
     }
   }
-  return place(game, key, s.i, s.j, s.w, s.d, s.front, o);
+  return place(game, key, s.i, s.j, s.w, s.d, s.front, { ...o, quiet: true }) || nearSite(game, key, s, o);
+}
+// The real site is taken (a starter district, roads or the player's own buildings): the nearest free lot on dry land
+// within about 300 m, facing its street. Says why when there is none. Starter grids keep real block sizes on the smaller
+// maps, so on Compressed SF the Market Street starter covers the Salesforce Tower site.
+function nearSite(game, key, s, o) {
+  const c = CAT[key], q = { ...o, relaxed: false, quiet: true };
+  for (let r = 3; r * CELL <= 300; r += 2) for (let a = 0; a < 16; a++) {
+    const x = s.x + Math.cos((a * Math.PI) / 8) * r * CELL, z = s.z + Math.sin((a * Math.PI) / 8) * r * CELL, L = c.fixed ? null : snapToStreet(game, key, x, z, 60);
+    const b = L ? placeLot(game, key, L, q) : place(game, key, toI(x) - (s.w >> 1), toJ(z) - (s.d >> 1), s.w, s.d, s.front, q);
+    if (b) return b;
+  }
+  if (!o.quiet) game.ui.toast(`The real site is taken and there is no free lot within 300 m. ${checkPlace(key, s.i, s.j, s.w, s.d, true)}.`, 'warn');
+  return null;
 }
 // Turn a structure that is already built: by 15 degree steps, or to face its nearest street. Keeps its id, so venues and teams stay linked.
 export function turnStructure(game, b, how) {

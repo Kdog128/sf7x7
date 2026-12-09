@@ -5,7 +5,7 @@ import { CELL, GX, GZ, zone, road, bid, land, buildings, removeBuilding, refresh
 import { ROAD_TYPES, previewGeometry, cumLen, nearestOn } from './roads.js';
 import { clamp } from './util.js';
 import { CAT } from './structures.js';
-import { dimsOf, siteOf, checkPlace, place, placeLot, placeAtSite, turnedLot, snapToStreet, smartFill, terraform, pier, costOf } from './place.js';
+import { dimsOf, siteOf, checkPlace, place, placeLot, placeAtSite, turnedLot, snapToStreet, smartFill, terraform, pier, costOf, lotCentre } from './place.js';
 import { city, markDirty, paintHood, money, canAfford, spend, priceIndex, nm } from './city.js';
 import { ignite, prebuiltCircuit, circuitOk, setCircuit, culture } from './culture.js';
 import { LINE_TYPES } from './life.js';
@@ -500,7 +500,7 @@ export function makeTools(game) {
     state: T,
     setTool(t) { if (game.readOnly) t = 'inspect'; if (T.lineDraft && T.lineDraft.length >= 4 && t !== 'transit') finishLine(); T.tool = t; T.chain = null; T.ctrl = null; T.lineDraft = null; T.circuitDraft = null; drag = null; hoverDirty = true; canvas.style.cursor = t === 'inspect' ? 'grab' : 'crosshair'; game.ui.refresh(); },
     finish() { if (T.tool === 'transit') finishLine(); else if (T.tool === 'build' && T.buildKey === 'circuit' && T.circuitDraft) { const d = T.circuitDraft; T.circuitDraft = null; if (d.length < 8) game.ui.toast('A circuit needs at least 4 corners', 'warn'); else if (!circuitOk(d)) game.ui.toast('The circuit needs dry land all the way round', 'warn'); else setCircuit(game.life.snapLoop(d, 60) || d); } hoverDirty = true; game.ui.refresh(true); },
-    removeLine, siteBuild(key) { const s = siteOf(key); if (!s) return null; undo.begin('build'); const b = placeAtSite(game, key, s); undo.commit(); if (b && game.react) game.react(b); if (b) { game.ui.toast(`${nm(CAT[key].name)} built at its real site`, 'gold'); rig.set(s.x, s.z, Math.max(700, CAT[key].h * 5), rig.gYaw, 0.5, false); } return b; },
+    removeLine, siteBuild(key) { const s = siteOf(key); if (!s) return null; undo.begin('build'); const b = placeAtSite(game, key, s); undo.commit(); if (b && game.react) game.react(b); if (b) { const [bx, bz] = lotCentre(b), near = Math.hypot(bx - s.x, bz - s.z) > 40; game.ui.toast(near ? `${nm(CAT[key].name)} built ${Math.round(Math.hypot(bx - s.x, bz - s.z) / 10) * 10} m from its real site, which is taken` : `${nm(CAT[key].name)} built at its real site`, 'gold'); rig.set(bx, bz, Math.max(700, CAT[key].h * 5), rig.gYaw, 0.5, false); } return b; },
     cancel() { T.chain = null; T.ctrl = null; hoverDirty = true; },
     touch() { hoverDirty = true; }, retype,
     update(dt) {
