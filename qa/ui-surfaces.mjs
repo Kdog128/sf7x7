@@ -117,6 +117,7 @@ async function desktop() {
   await click(page, '#menuBtn'); await page.waitForTimeout(2500);
   await snap(page, 'menu', 'Menu: cloud saves (with the save-server error), settings, city.');
   await page.evaluate(() => { for (const d of document.querySelectorAll('#menu details')) d.open = true; });
+  await page.evaluate(() => { document.getElementById('syncCode').value = 'sf-sync-code-hidden-in-screenshots'; });   // never photograph a real sync code
   await snap(page, 'menu-expanded', 'Menu with "Sync code and files" and "More settings" open.');
   await page.evaluate(() => { document.querySelector('#menu .modal-card').scrollTop = 9999; });
   await snap(page, 'menu-expanded-lower', 'Menu scrolled to the bottom.');

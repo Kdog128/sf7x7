@@ -9,7 +9,7 @@
 // clear and the day-night cycle is stopped, so the same shot from two branches can be compared.
 import { chromium } from 'playwright';
 import { mkdirSync, readdirSync, appendFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, basename } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 export const BASE = process.env.QA_BASE || 'http://localhost:3000';
@@ -82,10 +82,11 @@ export async function shot(page, file) {
   await page.screenshot({ path: file });
   return file;
 }
-// Every scripted run appends its console to one console.txt beside its screenshots, under a header.
+// Every scripted run appends its console under a header to qa/logs/<folder>-console.txt, which is committed;
+// the screenshots themselves are not (see upload.mjs).
 export function saveConsole(dir, logs, title = 'run') {
-  mkdirSync(dir, { recursive: true });
-  appendFileSync(join(dir, 'console.txt'), `==== ${title} (${new Date().toISOString()}) ====\n${logs.length ? logs.join('\n') : '(no console output)'}\n\n`);
+  mkdirSync('qa/logs', { recursive: true });
+  appendFileSync(join('qa/logs', `${basename(dir)}-console.txt`), `==== ${title} (${new Date().toISOString()}) ====\n${logs.length ? logs.join('\n') : '(no console output)'}\n\n`);
 }
 // Shrink every PNG in a folder with pngquant when it is installed (about 2.5x smaller, no visible change).
 export function compress(dir) {

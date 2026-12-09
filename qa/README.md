@@ -8,5 +8,9 @@ Headless Chromium with software WebGL (SwiftShader), driven by Playwright. Start
 | `ui-surfaces.mjs` | Every main UI surface through real clicks: start screen and options, each tool's options bar, Build categories, City panel tabs, overlays, Highlight view, building and road panels, menu, phone layout. |
 | `fastforward.mjs` | Fast-forwards a starter city (Budget mode by default) and records residents, tier, treasury, satisfaction and draw calls at chosen years, with screenshots and a yearly series. `--pattern` lays a zoned block grid first. |
 | `patterns.mjs` | The scripted "players" for long runs: `grid`, `downtown`, `sprawl`, `transit`. |
+| `cloud-check.mjs` | Cloud paths with a fresh sync code (read-only): "Load a saved city", the menu's save list, the cloud example city. |
+| `upload.mjs` | Uploads new or changed media from a screenshot folder through `murmur upload --pr-embed` and records file → URL in `qa/evidence/<phase>.json`. `--links file.md` points that report's `screenshots/<phase>/…` links at the uploads. |
 
-For repeatable shots the scripts seed `Math.random`, hold the weather clear, fix the hour and step the frame clock with `window.advanceTime` instead of real time. Every run appends its browser console to `console.txt` beside its screenshots. If `pngquant` is installed, PNGs are shrunk with it.
+For repeatable shots the scripts seed `Math.random`, hold the weather clear, fix the hour and step the frame clock with `window.advanceTime` instead of real time. Every run appends its browser console to `qa/logs/<folder>-console.txt` (committed). If `pngquant` is installed, PNGs are shrunk with it.
+
+**Media is not committed.** `qa/screenshots/` is gitignored. Each phase shares only before/after pairs of what it changed (same scene, camera and time of day), uploaded with `upload.mjs` and embedded in its PR. Changes with no visible effect, like perf fixes, are shown with before/after numbers instead. The full matrix runs only in the final QA phase. Check every image for secrets before uploading. `ui-surfaces.mjs` replaces the sync code with a placeholder before it photographs the menu.
