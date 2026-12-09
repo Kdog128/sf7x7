@@ -47,7 +47,7 @@ export function refsNear(roads, from, x, z) {
 export function snapAngle(from, x, z, refs, tol = 0.07) {
   const dx = x - from.x, dz = z - from.z, len = Math.hypot(dx, dz); if (len < 1) return null;
   const a = Math.atan2(dz, dx); let best = null;
-  for (const r of refs) { const k = Math.round((a - r) / STEP), sa = r + k * STEP, e = Math.abs(Math.atan2(Math.sin(a - sa), Math.cos(a - sa))); if (e < tol && (!best || e < best.e)) best = { sa, e, k, r }; }
+  for (const r of refs) { const k = Math.round((a - r) / STEP), sa = r + k * STEP, e = Math.abs(Math.atan2(Math.sin(a - sa), Math.cos(a - sa))); if (e < tol && (!best || e < best.e - 0.002)) best = { sa, e, k, r }; }   // earlier refs (streets) win near-ties with the axes
   if (!best) return null;
   const l = len * Math.cos(best.e);
   return { x: from.x + Math.cos(best.sa) * l, z: from.z + Math.sin(best.sa) * l, deg: Math.round(Math.abs(((best.k * 15) % 180 + 180) % 180)) };

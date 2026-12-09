@@ -6,7 +6,7 @@
 //   roads (real mouse clicks with the Roads tool): a start 5 m from a junction, an end 6 m short of a street at 37°, a
 //     4 m segment, a line 3° off parallel 20 m from a street, one 87° off a street, and an end 6 m from a midpoint.
 // Writes qa/placement/<label>.json and a screenshot per case under qa/screenshots/<out>/.
-//   node qa/placement-audit.mjs --label before --base http://localhost:3001 [--out phase-11]
+//   node qa/placement-audit.mjs --label before --base http://localhost:3001 [--out phase-11] [--video DIR]
 import { launch, openPage, ready, setTime, advance, shot } from './capture.mjs';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -14,7 +14,7 @@ import { join } from 'node:path';
 const o = Object.fromEntries(process.argv.slice(2).reduce((a, v, k, all) => (v.startsWith('--') ? [...a, [v.slice(2), all[k + 1]]] : a), []));
 const label = o.label || 'after', base = o.base || 'http://localhost:3000', out = join('qa/screenshots', o.out || 'phase-11');
 mkdirSync(out, { recursive: true }); mkdirSync('qa/placement', { recursive: true });
-const browser = await launch(), { page, context, logs } = await openPage(browser, { seed: 7 });
+const browser = await launch(), { page, context, logs } = await openPage(browser, { seed: 7, video: o.video || null });   // --video DIR records the whole run
 await page.goto(`${base}/?start=market&go=1&permits=off`); await ready(page);
 await page.evaluate(() => { const g = window.game; g.city.cfg.tips = false; document.getElementById('tip').hidden = true; g.setSpeed(0); });
 await setTime(page, 13, 'real');
