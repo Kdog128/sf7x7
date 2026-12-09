@@ -289,7 +289,7 @@ export function makeTraffic(game) {
     for (const m of [poles, heads, lamps, signs, arms]) m.instanceMatrix.needsUpdate = true; if (lamps.instanceColor) lamps.instanceColor.needsUpdate = true;
   }
   api.frame = (dt, night, vclock = game.clock) => {
-    const vis = game.mode === 'play'; for (const m of [poles, heads, lamps, signs, arms]) m.visible = vis; if (!vis) return;
+    const vis = game.mode === 'play'; for (const m of [poles, heads, lamps, signs, arms]) m.visible = vis && m.count > 0; if (!vis) return;   // empty instanced meshes still cost a draw call
     propAcc += dt; if (propAcc > 0.6) { propAcc = 0; gatherProps(); }
     drawProps(vclock, night);
   };

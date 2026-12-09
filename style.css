@@ -215,6 +215,8 @@ details[open] { display: grid; gap: var(--space-2); }
 .post header { display: flex; justify-content: space-between; font-size: var(--text-xs); color: var(--muted); }
 .post header b { color: var(--accent); font-weight: 500; }
 .post.k-tech header b { color: #a99be6; } .post.k-night header b { color: #e08ab0; } .post.k-sport header b { color: #8fc27a; } .post.k-fest header b { color: #e0a050; }
+.post .by { font-style: normal; font-size: 10px; letter-spacing: 0.04em; color: var(--muted); border: 1px solid var(--border); border-radius: 3px; padding: 0 3px; margin-right: var(--space-2); }   /* posts written by Claude */
+.check-note { margin: -4px 0 var(--space-2) calc(16px + var(--space-2)); }
 .drawer table { width: 100%; border-collapse: collapse; font-size: var(--text-xs); }
 .drawer th { text-align: left; color: var(--muted); font-weight: 500; padding: var(--space-1) 0; }
 .drawer td { padding: 5px 4px 5px 0; border-top: 1px solid var(--border); vertical-align: top; font-variant-numeric: tabular-nums; }
@@ -458,6 +460,11 @@ button.link:hover { text-decoration: underline; }
   .hud.ui-side .bottom { max-width: 100%; }
   .hud.ui-side .options.build-options { flex: 0 1 auto; width: 100%; }
 }
+/* dev-only perf readout (?perf=1), js/perf.js */
+.perf-hud { position: fixed; left: 8px; top: 8px; z-index: 50; margin: 0; pointer-events: none; font: 11px/1.45 ui-monospace, Menlo, monospace; color: #d8f0cf; background: oklch(0.15 0.01 75 / 0.72); padding: 6px 8px; border-radius: 4px; white-space: pre; }
+/* a cloud list that failed to load: the reason and a retry, in the list's own place */
+.slots li.cloud-fail { grid-template-columns: 1fr auto; border-color: color-mix(in oklch, var(--danger) 45%, transparent); color: var(--danger); font-size: var(--text-sm); }
+.slots li.cloud-fail .btn { color: var(--text); }
 
 /* Smart-fill design preview: sits above the options bar, same panel and type treatment as the dock */
 .design-bar { width: min(600px, 100%); padding: var(--space-3) var(--space-4); display: grid; gap: var(--space-2); animation: rise 220ms var(--ease); }
@@ -470,3 +477,21 @@ button.link:hover { text-decoration: underline; }
 .design-ctl { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--text-xs); }
 .design-ctl input[type='range'] { width: 88px; accent-color: var(--accent); }
 .design-ctl select { height: 32px; font-size: var(--text-xs); padding: 0 var(--space-2); }
+/* Phone top bar: the clock row alone fills a 390 px screen, so the City panel and Menu buttons sit beside the
+   feed ticker on the second row instead of being pushed off the right edge */
+@media (max-width: 720px) {
+  .top { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .top-right { display: contents; }
+  .top-right .clock { grid-column: 1 / -1; grid-row: 1; justify-self: stretch; min-width: 0; }
+  .top-right.min .clock { justify-self: end; }
+  .ticker { grid-column: 1; grid-row: 2; }
+  #cityBtn { grid-column: 2; grid-row: 2; }
+  #menuBtn { grid-column: 3; grid-row: 2; }
+}
+@media (max-width: 480px) { .clock .icon { width: 34px; } }
+/* permit review: feed posts and the Permits tab */
+.post.k-permit header b { color: #dcb466; }
+.drawer .permit { padding: var(--space-2) 0; border-top: 1px solid var(--border); }
+.drawer .permit .kv em { display: block; font-style: normal; color: var(--muted); font-size: var(--text-xs); }
+.drawer .permit.appealed .kv b { color: var(--danger); }
+.drawer .permit .row { margin-top: var(--space-1); gap: var(--space-2); flex-wrap: wrap; }

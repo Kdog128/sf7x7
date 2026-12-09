@@ -59,7 +59,7 @@ export function makeFinder(game) {
       return { b, index: cursor + 1, of: hits.length };
     },
     update(dt) {
-      const vis = on.size > 0 && game.mode === 'play'; beams.visible = rings.visible = vis; if (!vis) return;
+      const vis = on.size > 0 && game.mode === 'play'; beams.visible = rings.visible = vis && beams.count > 0; if (!vis) return;   // an empty InstancedMesh still costs a draw call
       acc += dt; if (acc > 1) { acc = 0; collect(); draw(); } else if (Math.abs(game.rig.dist - lastDist) > lastDist * 0.08) draw();
       mat.opacity = 0.32 + 0.12 * Math.sin(game.clock * 2.4);
     },

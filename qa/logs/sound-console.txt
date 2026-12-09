@@ -1,0 +1,9 @@
+==== play-sound.mjs (2026-12-09T03:19:45.357Z) ====
+(no console output)
+
+==== play-sound.mjs (2026-12-09T03:20:35.992Z) ====
+(no console output)
+
+==== play-sound.mjs (2026-12-09T03:26:35.700Z) ====
+03:26:02.733 [warning] The ScriptProcessorNode is deprecated. Use AudioWorkletNode instead. (https://bit.ly/audio-worklet)
+

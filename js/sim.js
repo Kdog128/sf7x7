@@ -1,5 +1,5 @@
 // Demand, growth and upgrades. Buildings appear on zoned cells that front a road.
-import { CELL, GX, GZ, zone, road, bid, land, buildings, stats, addBuilding, removeBuilding, tierOf, state as W, inGrid, ZONES, cellX, cellZ } from './world.js';
+import { CELL, GX, GZ, zone, road, bid, land, held, buildings, stats, addBuilding, removeBuilding, tierOf, state as W, inGrid, ZONES, cellX, cellZ } from './world.js';
 import { coastDist } from './terrain.js';
 import { design, lotBase, MAX_LEVEL } from './buildings.js';
 import { clamp, smoothstep } from './util.js';
@@ -20,7 +20,7 @@ export function refreshCells(i0, j0, i1, j1) {
   i0 = Math.max(0, i0); j0 = Math.max(0, j0); i1 = Math.min(GX - 1, i1); j1 = Math.min(GZ - 1, j1);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const o = j * GX + i, z = zone[o];
-    const ok = z && !bid[o] && !road[o] && land[o] && (access(i - 1, j) || access(i + 1, j) || access(i, j - 1) || access(i, j + 1));
+    const ok = z && !bid[o] && !road[o] && land[o] && !held[o] && (access(i - 1, j) || access(i + 1, j) || access(i, j - 1) || access(i, j + 1));
     setFrontier(o, ok ? z : 0);
   }
 }
@@ -30,6 +30,7 @@ export const frontierSize = (z) => lists[z].length;
 export const sim = {
   demand: { R: 0.3, C: 0, O: 0, I: 0 }, growth: 1, acc: 0, uacc: 0, time: 10, day: 1, lastBuilt: null, rand: Math.random,
   year0: 2025, mod: { R: 0, C: 0, O: 0, I: 0 }, upMul: 1, fc: 72, capBonus: null, styleFor: null, onDay: null,
+  permit: null,   // permits.js: (lot, level, seed, oldBuilding) => true when the building became a permit application
 };
 export const yearOf = (day = sim.day) => sim.year0 + Math.floor((day - 1) / 4);
 export const SEASONS = ['Winter', 'Spring', 'Summer', 'Fall'];
@@ -65,7 +66,7 @@ function tryPlace(o, rnd) {
   const f = fronts[Math.floor(rnd() * fronts.length)], [fx, fz] = DIRS[f], ax = -fz, az = fx; // (ax,az): along the street
   // weighted shuffle of lot sizes
   const opts = LOTS[z].map((l) => [l, Math.pow(rnd(), 1 / l[2])]).sort((a, b) => b[1] - a[1]).map((e) => e[0]);
-  const free = (ci, cj) => { if (!inGrid(ci, cj)) return false; const q = cj * GX + ci; return zone[q] === z && !bid[q] && !road[q] && land[q]; };
+  const free = (ci, cj) => { if (!inGrid(ci, cj)) return false; const q = cj * GX + ci; return zone[q] === z && !bid[q] && !road[q] && land[q] && !held[q]; };
   for (const [w, d] of opts) {
     const start = Math.floor(rnd() * w);
     for (let k = 0; k < w; k++) {
@@ -138,7 +139,7 @@ export function stepSim(dt, now) {
     const cell = l[Math.floor(rnd() * l.length)];
     if (z === 12 && !nearWater(cell)) continue; // ports need the waterfront
     const lot = tryPlace(cell, rnd);
-    if (lot) spawn(lot, 1, Math.floor(rnd() * 0x7fffffff), now);
+    if (lot) { const seed = Math.floor(rnd() * 0x7fffffff); if (!(sim.permit && sim.permit(lot, 1, seed, null))) spawn(lot, 1, seed, now); }
   }
   // upgrades
   sim.uacc = Math.min(sim.uacc + rate * 0.5 * sim.upMul * dt, 20);
@@ -147,8 +148,10 @@ export function stepSim(dt, now) {
     const k = Math.floor(rnd() * ids.length), b = buildings.get(ids[k]);
     if (!b) { ids[k] = ids[ids.length - 1]; ids.pop(); continue; }
     if (b.sp || b.locked || b.fire || sim.demand[GROUP[b.zone]] < 0.12 || sim.day - b.born < 1 || b.level >= levelCap(b)) continue;
+    const seed = Math.floor(rnd() * 0x7fffffff), lot = { i: b.i, j: b.j, w: b.w, d: b.d, zone: b.zone, front: b.front };
+    if (sim.permit && sim.permit(lot, b.level + 1, seed, b)) continue;   // a tall upgrade waits for its permit
     removeBuilding(b.id);
-    spawn({ i: b.i, j: b.j, w: b.w, d: b.d, zone: b.zone, front: b.front }, b.level + 1, Math.floor(rnd() * 0x7fffffff), now);
+    spawn(lot, b.level + 1, seed, now);
   }
 }
 export { CELL };

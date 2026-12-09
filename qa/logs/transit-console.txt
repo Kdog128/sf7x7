@@ -1,0 +1,9 @@
+==== play-transit.mjs --out qa/screenshots/phase-4/transit (2026-12-09T03:00:57.272Z) ====
+(no console output)
+
+==== play-transit.mjs --out qa/screenshots/phase-4/transit (2026-12-09T03:01:48.189Z) ====
+(no console output)
+
+==== play-transit.mjs --out qa/screenshots/phase-4/transit (2026-12-09T03:02:13.511Z) ====
+(no console output)
+

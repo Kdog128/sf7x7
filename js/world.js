@@ -1,4 +1,5 @@
 // Grid state for the city: zoning, road occupancy, building registry and the overlay texture.
+// Overlay byte per cell: bits 0-3 zone, 16 paved, 32 built, 64 held by a permit application.
 import * as THREE from 'three';
 import { MAP, heightAt, coastDist, HAS_AREAS, areaAt, areaOpen } from './terrain.js';
 
@@ -32,6 +33,7 @@ export const zone = new Uint8Array(GX * GZ);
 export const road = new Uint8Array(GX * GZ);   // bit0 any road, bit1 road that gives lot access
 export const bid = new Int32Array(GX * GZ);    // building id per cell (0 = none)
 export const land = new Uint8Array(GX * GZ);   // 1 = buildable land
+export const held = new Uint8Array(GX * GZ);   // 1 = held by a permit application (permits.js): nothing else builds there
 const overlay = new Uint8Array(GX * GZ);
 
 export const cellX = (i) => MAP.minX + i * CELL;
@@ -70,6 +72,7 @@ export function refreshOverlay(i0, j0, i1, j1) {
     const o = j * GX + i, b = bid[o];
     let v = zone[o];
     if (b) { const B = buildings.get(b); v |= 32; if (B && B.zone !== 1 && !B.green) v |= 16; }
+    else if (held[o]) v |= 64;   // a lot held by a permit application: bare earth (terrain shader)
     overlay[o] = v;
   }
   overlayDirty = true;
@@ -136,7 +139,7 @@ export function removeBuilding(id) {
 }
 export function tierOf(pop) { let t = 0; for (let k = 0; k < TIERS.length; k++) if (pop >= TIERS[k][1]) t = k; return t; }
 export function resetWorld() {
-  zone.fill(0); road.fill(0); bid.fill(0); overlay.fill(0); overlayDirty = true;
+  zone.fill(0); road.fill(0); bid.fill(0); held.fill(0); overlay.fill(0); overlayDirty = true;
   buildings.clear(); for (const s of chunkBuildings) s.clear();
   stats.pop = stats.jobsC = stats.jobsO = stats.jobsI = stats.count = 0; state.nextId = 1;
 }

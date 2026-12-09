@@ -1,4 +1,6 @@
 // Save / load. Quick slots live in memory for this tab; cloud saves and files are the durable paths.
+// Versions: 1 (roads, zones, buildings), 2 (map, terrain edits, city, tech, culture), 3 (permit queue). Older files load
+// as they are; anything a version lacks starts empty.
 import { MAP, MAPMODE, terra, setEdits, areas } from './terrain.js';
 import { GX, GZ, CELL, zone, buildings, stats, refreshOverlay, addBuilding, updateLand, state as W } from './world.js';
 import { sim, refreshCells, registerLoaded } from './sim.js';
@@ -7,6 +9,7 @@ import { CAT } from './structures.js';
 import { serializeCity, loadCity, city } from './city.js';
 import { serializeTech, loadTech, relinkTech } from './tech.js';
 import { serializeCulture, loadCulture } from './culture.js';
+import { serializePermits, loadPermits } from './permits.js';
 
 export const slots = [{ name: 'Slot 1' }, { name: 'Slot 2' }, { name: 'Slot 3' }, { name: 'Autosave', auto: true }];
 export const MAP_NAMES = { region: 'SF and neighbors', real: 'Real-scale SF', compact: 'Compressed SF', bay: 'Bay Area (retired)' };
@@ -23,9 +26,9 @@ export function serialize(game) {
   }
   const r = game.rig, t = []; for (const [o, h] of terra.edits) t.push(o, Math.round(h * 100) / 100);
   return {
-    app: '7x7', v: 2, map: MAPMODE, savedAt: new Date().toISOString(), grid: [GX, GZ], day: sim.day, time: +sim.time.toFixed(3), growth: sim.growth, speed: game.speed, year0: sim.year0,
+    app: '7x7', v: 3, map: MAPMODE, savedAt: new Date().toISOString(), grid: [GX, GZ], day: sim.day, time: +sim.time.toFixed(3), growth: sim.growth, speed: game.speed, year0: sim.year0,
     pop: stats.pop, cam: [Math.round(r.gTarget.x), Math.round(r.gTarget.z), Math.round(r.gDist), +r.gYaw.toFixed(3), +r.gPitch.toFixed(3)],
-    areas: { open: [...areas.open], all: areas.all }, roads: game.roads.serialize(), zones: rle, buildings: b, nextId: W.nextId, terra: t, city: serializeCity(), tech: serializeTech(), culture: serializeCulture(),
+    areas: { open: [...areas.open], all: areas.all }, roads: game.roads.serialize(), zones: rle, buildings: b, nextId: W.nextId, terra: t, city: serializeCity(), tech: serializeTech(), culture: serializeCulture(), permits: serializePermits(),
   };
 }
 export const metaOf = (d) => ({ day: d.day, year: d.year0 + Math.floor((d.day - 1) / 4), pop: d.pop, map: d.map, v: d.v });
@@ -57,6 +60,7 @@ export function deserialize(game, data) {
   }
   if (data.nextId) W.nextId = Math.max(W.nextId, data.nextId);
   loadCulture(data.culture); relinkTech();
+  loadPermits(data.permits);   // v3; older saves have none, and their reviews stay off (city.cfg.permits defaults to false)
   refreshOverlay(0, 0, GX - 1, GZ - 1); refreshCells(0, 0, GX - 1, GZ - 1);
   if (data.cam) game.rig.set(data.cam[0], data.cam[1], data.cam[2], data.cam[3], data.cam[4]);
   if (data.speed != null) game.setSpeed(data.speed);

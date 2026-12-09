@@ -16,7 +16,7 @@ import './structures.js';
 import './blocks.js';
 import './decor.js';
 import { city, initCity, resetCity2, stepCity, recompute, dailyEconomy, markDirty, heatTex, heatScale, paintOverlay, priceIndex, post } from './city.js';
-import { tech, initTech, resetTech, techDay, pulse } from './tech.js';
+import { tech, initTech, resetTech, techDay, pulse, eraWave } from './tech.js';
 import { culture, initCulture, resetCulture, cultureDay, stepCulture, stepTips, onAdded as cultureAdded, onRemoved as cultureRemoved } from './culture.js';
 import { makeLife } from './life.js';
 import { makeAudio } from './audio.js';
@@ -27,6 +27,10 @@ import { drawStreets, southHighway, ERAS } from './place.js';
 import { makeDesigner } from './designer.js';
 import { cloud } from './cloud.js';
 import { makePost } from './post.js';
+import { makePerf } from './perf.js';
+import { initPermits, permitDay, updateSigns, resetPermits } from './permits.js';
+import { feedDay, stepFeed, resetFeed } from './aifeed.js';
+import { placePermitted } from './place.js';
 import { PRESETS, PRESET_KEYS, EXAMPLES, buildPreset } from './presets.js';
 
 const canvas = document.getElementById('c');
@@ -46,7 +50,7 @@ terrain.uniforms.uHeatTex.value = heatTex; terrain.uniforms.uHeatScale.value.cop
 const forests = buildForests(scene);
 const bRender = new BuildingRenderer(scene);
 const roads = new Roads();
-const rRender = new RoadRenderer(scene, roads, bRender.mat);
+const rRender = new RoadRenderer(scene, roads, bRender);
 const rig = new CameraRig(camera);
 W.hooks.chunkDirty = (c) => bRender.markDirty(c);
 W.hooks.cellsChanged = refreshCells;
@@ -54,6 +58,7 @@ W.hooks.clearTrees = (x0, z0, x1, z1) => forests.clearRect(x0, z0, x1, z1);
 
 const START = { real: [-122.405, 37.787, 2600], compact: [-122.405, 37.787, 1700], region: [-122.405, 37.787, 2000] }[MAPMODE];
 const NOFX = new URLSearchParams(location.search).get('fx') === '0';
+const perf = makePerf(renderer, new URLSearchParams(location.search).get('perf') === '1');
 const game = {
   fx: !NOFX, canvas, renderer, scene, camera, rig, roads, sky, terrainU: terrain.uniforms, speed: 1, lastSpeed: 1, cycle: true, mode: 'title', clock: 0, overlay: 'none', camMode: 'angled', readOnly: false, cloudId: null, cloudName: '', exampleGen: 0, mapK: K, shake: 0,
   fixedHour: 16.2, viewHour: () => (game.cycle ? sim.time : game.fixedHour),
@@ -72,15 +77,16 @@ const game = {
   resetCity() {
     resetWorld(); roads.clear(); rRender.clear(); bRender.clear(); resetSim(); forests.reset(); game.undo.clear();
     const bb = setEdits([]); if (bb) { const G = MAP.G / CELL; updateLand(Math.floor(bb[0] * G) - 2, Math.floor(bb[1] * G) - 2, Math.ceil(bb[2] * G) + 2, Math.ceil(bb[3] * G) + 2); }
-    game.setAreas([], false); resetCity2(true); resetTech(); resetCulture(); game.life.reset(); game.traffic.reset(); game.setOverlay('none');
+    game.setAreas([], false); resetCity2(true); resetTech(); resetCulture(); resetPermits(); resetFeed(); game.life.reset(); game.traffic.reset(); game.setOverlay('none');
     sim.day = 1; sim.time = 10; sim.year0 = 2025; game.tools.state.selected = null; game.tools.cancel(); game.ui.showInfo(null); game.cloudId = null; game.cloudName = '';
   },
   // o: the start-screen choices
   startNew(o) { game.exampleGen++;
     game.readOnly = false; game.resetCity();
-    const c = city.cfg; c.money = o.money; c.traffic = o.traffic; c.landValue = o.lv !== 'off'; c.ui = o.ui; c.fog = o.fog !== 'off'; c.rain = o.rain !== 'off'; c.sunsets = o.sunsets !== 'off'; c.era = o.era; c.start = o.start;
+    const c = city.cfg; c.money = o.money; c.traffic = o.traffic; c.landValue = o.lv !== 'off'; c.ui = o.ui; c.fog = o.fog !== 'off'; c.rain = o.rain !== 'off'; c.sunsets = o.sunsets !== 'off'; c.era = o.era; c.start = o.start; c.permits = o.permits !== 'off';
     if (o.areas === 'open') game.setAreas([], true); c.night = o.night === 'neon' ? 'neon' : 'real';
     sim.year0 = ERAS[o.era].year; sim.growth = +o.growth || 1; city.treasury = Math.round(4000 * priceIndex(sim.year0));
+    eraWave(sim.year0);
     const [x, z] = ll(START[0], START[1]); rig.set(x, z, START[2], 0.5, 0.82);
     const preset = o.start === 'demo' ? 'market' : PRESET_KEYS.includes(o.start) ? o.start : null;
     if (preset) buildPreset(game, preset);
@@ -120,12 +126,14 @@ const game = {
     } else r.set(r.gTarget.x, r.gTarget.z, Math.max(r.gDist, 400), r.gYaw, 0.66, snap); },
 };
 game.undo = makeUndo(roads);
+game.undo.refund = (amount) => { if (city.cfg.money === 'budget') city.treasury += amount; };   // undo gives back what a step cost; redo charges it again
 game.ui = { toast() {}, refresh() {}, showInfo() {}, menuOpen: () => false, setHud() {}, resetTier() {}, syncPops() {}, tip() {} };
 game.life = { reset() {}, onAdded() {}, rebuildTransit() {}, setCircuit() {}, setQuality() {} };
 game.audio = makeAudio(game);
 game.traffic = makeTraffic(game);
 game.finder = makeFinder(game);
 game.mood = makeMood(game); game.react = (b) => game.mood.react(b);
+initPermits(game, { cellsChanged: refreshCells, place: (a) => placePermitted(game, a) });
 { // action sounds: every committed player action, plus undo, redo and toolbar buttons
   const kindOf = (t) => t.label === 'road' ? 'road' : t.label === 'zone' ? 'zone' : t.label === 'bulldoze' ? 'bulldoze' : t.label === 'transit line' ? 'line' : t.label === 'remove line' ? 'bulldoze' : 'build';
   game.undo.onAction = (t) => game.audio.cue(kindOf(t));
@@ -139,7 +147,7 @@ W.hooks.added = (b) => { game.life.onAdded(b); cultureAdded(b); markDirty(); };
 W.hooks.removed = (b) => { cultureRemoved(b); markDirty(); };
 sim.onDay = () => {
   let len = 0; for (const s of roads.segs.values()) len += s.len;
-  recompute(); dailyEconomy(len); techDay(); cultureDay(); pulse(); game.checkAreas();
+  recompute(); dailyEconomy(len); techDay(); cultureDay(); permitDay(); if (!feedDay(document.getElementById('cityName').textContent)) pulse(); game.checkAreas();
   if (city.cfg.money === 'budget' && city.treasury < 0 && sim.day % 2 === 0) game.ui.toast('The treasury is in the red', 'warn');
 };
 game.ui = makeUI(game);
@@ -162,27 +170,28 @@ function tick(dt) {
   if (game.mode === 'title') rig.gYaw += dt * 0.02;
   rig.update(dt);
   if (game.shake > 0.02) { const a = game.shake * rig.dist * 0.0035; camera.position.x += (Math.random() - 0.5) * a; camera.position.y += (Math.random() - 0.5) * a * 0.6; camera.position.z += (Math.random() - 0.5) * a; camera.updateMatrixWorld(); game.shake *= Math.exp(-dt * 1.1); } else game.shake = 0;
-  let simDt = 0;
+  let simDt = 0; const ts = perf.mark();
   if (game.mode === 'play' && game.speed > 0) {
     simDt = dt * game.speed; simAcc += simDt; let n = 0;
     while (simAcc >= 0.25 && n++ < 8) { if (!game.readOnly) stepSim(0.25, game.clock); else { sim.time += 0.25 * (24 / 180); if (sim.time >= 24) sim.time -= 24; } simAcc -= 0.25; }
-    if (!game.readOnly) { stepCity(dt); stepCulture(dt * Math.min(game.speed, 2)); stepTips(dt); }
+    if (!game.readOnly) { stepCity(dt); stepCulture(dt * Math.min(game.speed, 2)); stepTips(dt); stepFeed(); }
   }
+  perf.sim(ts);
   const hour = game.viewHour();
   sky.setTime(hour);
   buildingUniforms.uTime.value = game.clock; buildingUniforms.uNight.value = sky.night;
   buildingUniforms.uLit.value.set(...litFractions(hour));
   buildingUniforms.uSkyRefl.value.copy(sky.zen).lerp(sky.hor, 0.5);
   { const neon = city.cfg.night === 'neon'; buildingUniforms.uGlow.value.set(neon ? 0.8 : 0.5, neon ? 3.0 : 1.5, neon ? 1.25 : 1.0); sky.neon = neon; }
-  rRender.update(6); bRender.update(rig.target.x, rig.target.z, 7); flushOverlay();
-  game.life.update(dt, simDt); game.audio.update(dt); game.finder.update(dt); game.traffic.update(dt);
+  updateSigns(heightAt); rRender.update(rig.target.x, rig.target.z, 6); bRender.update(rig.target.x, rig.target.z, 7, camera.position); flushOverlay();
+  game.life.update(dt, simDt); game.audio.update(dt); game.finder.update(dt); { const tt = perf.mark(); game.traffic.update(dt); perf.sim(tt); }
   sky.update(camera, rig.target, rig.dist, game.clock); terrain.updateLOD(camera.position);
   if (game.overlay !== 'none') { ovAcc += dt; if (ovAcc > 1.5) { ovAcc = 0; paintOverlay(game.overlay); } }
   uiAcc += dt; if (uiAcc > 0.2) { uiAcc = 0; if (game.mode === 'play') game.ui.update(); }
   game.ui.frame();
   if (game.mode === 'play' && !game.readOnly) {
     autoAcc += dt; if (autoAcc > 180) { autoAcc = 0; if (stats.count || roads.segs.size) { saveSlot(game, 3); if (!game.cloudId) game.ui.toast('Autosaved'); } }
-    cloudAcc += dt; if (cloudAcc > 300) { cloudAcc = 0; if (game.cloudId) { const d = serialize(game); cloud.save(game.cloudName || 'San Francisco', metaOf(d), d, game.cloudId).then(() => game.ui.toast('Saved to the cloud')).catch(() => {}); } }
+    cloudAcc += dt; if (cloudAcc > 300) { cloudAcc = 0; if (game.cloudId) { const d = serialize(game); cloud.save(game.cloudName || 'San Francisco', metaOf(d), d, game.cloudId).then(() => game.ui.toast('Saved to the cloud')).catch((x) => game.ui.toast(`Cloud autosave failed. ${x.message} Export to file keeps a copy.`, 'warn')); } }   // tries again in 5 minutes
   }
 }
 let post3 = null; // bloom and colour grade; built on first use so a failure leaves the plain renderer working
@@ -204,7 +213,7 @@ function frame(now) {
   let dt = Math.min((now - last) / 1000, 0.1); last = now;
   if (!(dt > 0)) dt = 0;   // a frame stamped before the page finished loading must not run the clock backwards
   if (manual) return;
-  tick(dt); render();
+  tick(dt); const tr = perf.mark(); render(); perf.render(tr); perf.frame(dt);
   fpsN++; fpsT += dt;
   if (fpsT >= 1) {
     fps = fpsN / fpsT; fpsN = 0; fpsT = 0;
@@ -223,6 +232,12 @@ function showDebug() {
 
 // ---- test hooks ----------------------------------------------------------------------------------
 window.advanceTime = (ms) => { manual = true; const n = Math.max(1, Math.round(ms / (1000 / 60))); for (let i = 0; i < n; i++) tick(1 / 60); render(); showDebug(); };
+// n scripted frames at 60 Hz, each timed: tick (all updates), the simulation part of it, and the render submit
+window.perfSample = (n = 30) => {
+  manual = true; let tk = 0, rd = 0; const i = renderer.info.render;
+  for (let k = 0; k < n; k++) { const a = performance.now(); tick(1 / 60); const b = performance.now(); render(); rd += performance.now() - b; tk += b - a; }
+  return { tickMs: tk / n, renderMs: rd / n, frameMs: (tk + rd) / n, calls: i.calls, tris: i.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures };
+};
 window.resumeRealtime = () => { manual = false; last = performance.now(); };
 window.advanceDays = (n) => { manual = true; const sp = game.speed, end = sim.day + n; game.speed = 4; let g = 0; while (sim.day < end && g++ < n * 200) tick(0.5); game.speed = sp; render(); showDebug(); };
 window.render_game_to_text = () => {

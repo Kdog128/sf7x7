@@ -6,7 +6,7 @@ import { ROAD_TYPES } from './roads.js';
 import { ext } from './buildings.js';
 import { slots, saveSlot, loadSlot, exportFile, importFile, serialize, metaOf, MAP_NAMES } from './save.js';
 import { CAT, CATALOG, CATS } from './structures.js';
-import { city, nm, money, dateLabel, hoodName, hoodAt, bpos, sample, grid, OVERLAYS, markDirty } from './city.js';
+import { city, nm, money, dateLabel, hoodName, hoodAt, bpos, sample, grid, OVERLAYS, markDirty, roadCost } from './city.js';
 import { tech, waveLabel } from './tech.js';
 import { culture, artistById, FAME, fameTier, ROOM, roomTier, venueRank, LEAGUES, quake, raceNow, setCircuit, olyUnlocked } from './culture.js';
 import { LINE_TYPES } from './life.js';
@@ -16,6 +16,8 @@ import { cloud, syncCode, setSyncCode, isPersisted } from './cloud.js';
 import { makePanels } from './panels.js';
 import { fmt } from './util.js';
 import { bindBuildScroll, buildScrollOffset } from './build-scroll.js';
+import { releaseAll } from './permits.js';
+import { aiOn, mock as feedMock, feedNote } from './aifeed.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -40,7 +42,7 @@ export function makeUI(game) {
   const buildStrip = (key, label, content, classes = '') => `<div class="build-strip"><div class="build-scroll ${classes}" data-build-scroll="${key}" role="group" aria-label="${label}">${content}</div><span class="scroll-fade scroll-fade-left" aria-hidden="true" hidden></span><span class="scroll-fade scroll-fade-right" aria-hidden="true" hidden></span></div>`;
   let clearBuildScroll = [];
   function renderOptions(force) {
-    const t = T(), key = [t.tool, t.roadType, t.roadMode, t.clip ? t.clip.segs.length : 0, t.zoneId, t.zoneMode, t.snapGrid, t.snapAngle, t.buildCat, t.buildKey, t.lineType, t.lineDraft ? t.lineDraft.length : 0, city.lines.length, t.terraMode, t.lockMode, t.circuitMode, t.circuitDraft ? t.circuitDraft.length : 0, !!culture.f1.pts, t.hoodId, city.cfg.parody, olyUnlocked(), t.fillMode, JSON.stringify(t.fill.items)].join('|');
+    const t = T(), key = [t.tool, t.roadType, t.roadMode, city.cfg.money, t.clip ? t.clip.segs.length : 0, t.zoneId, t.zoneMode, t.snapGrid, t.snapAngle, t.buildCat, t.buildKey, t.lineType, t.lineDraft ? t.lineDraft.length : 0, city.lines.length, t.terraMode, t.lockMode, t.circuitMode, t.circuitDraft ? t.circuitDraft.length : 0, !!culture.f1.pts, t.hoodId, city.cfg.parody, olyUnlocked(), t.fillMode, JSON.stringify(t.fill.items)].join('|');
     if (key === optKey && !force) return; optKey = key;
     const el = $('options'); let h = '';
     const sameTab = el.dataset.buildTab === t.buildCat && t.tool === 'build';
@@ -55,7 +57,8 @@ export function makeUI(game) {
       const RF = game.traffic.ROAD_FLOW, cap = (k) => { const f = RF[k]; return `${f.lanes} lane${f.lanes > 1 ? 's' : ''} ${f.oneway ? 'one way' : 'each way'}, ${f.mph} mph, about ${fmt(Math.round(f.lanes * f.cap / 50) * 50)} cars an hour${f.oneway ? '' : ' each way'}${f.free ? ', no lights' : ''}`; };
       h = `<div class="grp">${seg('roadType', t.roadType, Object.entries(ROAD_TYPES).map(([k, r]) => [k, r.name, cap(k)]))}</div>
         <div class="grp">${seg('roadMode', t.roadMode, [['straight', 'Straight', 'Click to place points. Right-click or Esc ends the road.'], ['curve', 'Curve', 'Click start, bend point, then end.'], ['blocks', 'Blocks', 'Stamp a grid of city blocks with one click.'], ['copy', 'Copy', 'Drag over roads to copy them, then click to paste.'], ['upgrade', 'Upgrade', 'Click a road to change it to the selected type']])}</div>`;
-      if (t.roadMode === 'upgrade') h += `<span class="hint">Click a road to make it ${ROAD_TYPES[t.roadType].name.toLowerCase()}. ${esc(cap(t.roadType))}. Wider roads clear buildings in the way.</span>`;
+      if (t.roadMode === 'upgrade') h += `<span class="hint">Click a road to make it ${ROAD_TYPES[t.roadType].name.toLowerCase()}. ${esc(cap(t.roadType))}. Wider roads clear buildings in the way.${city.cfg.money === 'budget' ? ' An upgrade costs the difference in building cost.' : ''}</span>`;
+      else if (city.cfg.money === 'budget') h += `<span class="hint">${ROAD_TYPES[t.roadType].name}: ${money(roadCost(t.roadType, [0, 0, 100, 0]))} per 100 m, three times that over water.</span>`;
       const num = (id, v, min, max, step, label) => `<input type="number" id="${id}" min="${min}" max="${max}" step="${step}" value="${v}" aria-label="${label}" />`;
       if (t.roadMode === 'blocks') h += `<div class="grp">${num('blocksX', t.blocksX, 1, 12, 1, 'Blocks across')}<span>by</span>${num('blocksZ', t.blocksZ, 1, 12, 1, 'Blocks down')}<span>blocks of</span>${num('blockW', t.blockW, 48, 400, 8, 'Block width in metres')}<span>by</span>${num('blockH', t.blockH, 48, 400, 8, 'Block length in metres')}<span>m</span></div><div class="grp"><button class="btn sm" data-act="stampRot">Turn (T)</button></div><span class="hint">Click to stamp. It lines up with a road under the cursor.</span>`;
       else if (t.roadMode === 'copy') h += t.clip ? `<div class="grp"><button class="btn sm" data-act="stampRot">Turn (T)</button><button class="btn sm ghost" data-act="noclip">Copy something else</button></div><span class="hint">Click to paste ${t.clip.segs.length} road piece${t.clip.segs.length === 1 ? '' : 's'}.</span>` : '<span class="hint">Drag over the roads you want to copy.</span>';
@@ -201,7 +204,8 @@ export function makeUI(game) {
     syncMore();
     const segs = { growthSeg: sim.growth, scrollSeg: t.scroll, gfxSeg: city.cfg.gfx, camSeg: game.camMode, uiSeg: city.cfg.ui, trafficSeg: city.cfg.traffic, moneySeg: city.cfg.money };
     for (const id in segs) document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === String(segs[id]))));
-    $('landValue').checked = city.cfg.landValue; $('tipsOn').checked = city.cfg.tips; $('parody').checked = city.cfg.parody; $('parody').disabled = !!game.readOnly;
+    $('landValue').checked = city.cfg.landValue; $('permitsOn').checked = !!city.cfg.permits; $('tipsOn').checked = city.cfg.tips; $('parody').checked = city.cfg.parody; $('parody').disabled = !!game.readOnly;
+    $('aiFeedOn').checked = aiOn(); $('aiFeedOn').disabled = feedMock || !!game.readOnly; $('aiFeedNote').textContent = feedNote();
     $('cashChip').hidden = city.cfg.money !== 'budget';
     const hud = $('hud'); hud.classList.toggle('ui-side', city.cfg.ui === 'side'); hud.classList.toggle('ui-ro', !!game.readOnly);
     const tm = !!city.cfg.topMin; $('topRight').classList.toggle('min', tm); $('topMin').setAttribute('aria-expanded', String(!tm)); $('topMin').title = tm ? 'Show all controls' : 'Collapse controls'; $('topMin').setAttribute('aria-label', $('topMin').title);
@@ -303,8 +307,10 @@ export function makeUI(game) {
     const ul = $('cloudList'); $('syncCode').value = syncCode(); $('cloudNote').textContent = isPersisted() ? '' : 'This browser blocks cookies here, so copy your sync code from below to find these saves again.';
     ul.innerHTML = '<li class="meta">Loading saves</li>';
     try { cloudRows = await cloud.list(); ul.innerHTML = cloudRows.length ? cloudRows.map((r) => rowHtml(r, false)).join('') : '<li class="meta">No cloud saves yet. Name the city and press Save.</li>'; icons(); }
-    catch (x) { ul.innerHTML = ''; err(x.message); }
+    catch (x) { ul.innerHTML = failRow(x); }
   }
+  // a failed cloud list stays visible with its reason and a way to try again, instead of an empty list
+  const failRow = (x) => `<li class="cloud-fail" role="alert"><span>${esc(x.message)}</span>${x.kind === 'rejected' ? '' : '<button class="btn sm" data-retry>Try again</button>'}</li>`;
   const defaultName = () => `San Francisco ${yearOf()}`;
   async function cloudSave(id = null, name = null) {
     err(''); const d = serialize(game), nmv = name || $('saveName').value.trim() || defaultName();
@@ -326,7 +332,7 @@ export function makeUI(game) {
       else if (act === 'del') { ask(`Delete the cloud save "${r.name}"?`, async () => { try { await cloud.remove(id); if (game.cloudId === id) game.cloudId = null; await renderCloud(); } catch (x) { err(x.message); } }, 'Delete save'); }
     } catch (x) { (fromTitle ? titleErr : err)(x.message); toast(x.message, 'warn'); }
   }
-  $('cloudList').addEventListener('click', (e) => { const b = e.target.closest('[data-c]'), li = e.target.closest('li[data-id]'); if (b && li) cloudAction(li, b.dataset.c, false); });
+  $('cloudList').addEventListener('click', (e) => { if (e.target.closest('[data-retry]')) return renderCloud(); const b = e.target.closest('[data-c]'), li = e.target.closest('li[data-id]'); if (b && li) cloudAction(li, b.dataset.c, false); });
   $('syncUse').addEventListener('click', () => { try { setSyncCode($('syncCode').value); err(''); renderCloud(); toast('Sync code set'); } catch (x) { err(x.message); } });
   function openMenu(open) { $('menu').hidden = !open; if (open) { renderSlots(); err(''); $('confirm').hidden = true; $('saveName').value = game.cloudName || defaultName(); refresh(); renderCloud(); $('menuClose').focus(); } else $('menuBtn').focus(); }
   const ask = (msg, fn, label = 'Replace city') => { pending = fn; $('confirmMsg').textContent = msg; $('confirmYes').textContent = label; $('confirm').hidden = false; $('confirmYes').focus(); $('confirm').scrollIntoView({ block: 'nearest' }); };
@@ -353,6 +359,8 @@ export function makeUI(game) {
   segClick('growthSeg', (v) => { sim.growth = +v; }); segClick('scrollSeg', (v) => { T().scroll = v; }); segClick('gfxSeg', (v) => game.setGfx(v)); segClick('camSeg', (v) => game.setCam(v));
   segClick('uiSeg', (v) => { city.cfg.ui = v; setHud(true); }); segClick('trafficSeg', (v) => { city.cfg.traffic = v; markDirty(); }); segClick('moneySeg', (v) => { city.cfg.money = v; });
   $('landValue').addEventListener('change', (e) => { city.cfg.landValue = e.target.checked; markDirty(); });
+  $('permitsOn').addEventListener('change', (e) => { city.cfg.permits = e.target.checked; if (!e.target.checked) releaseAll(); panels.render(); });
+  $('aiFeedOn').addEventListener('change', (e) => { city.cfg.aiFeed = e.target.checked; refresh(); });
   $('tipsOn').addEventListener('change', (e) => { city.cfg.tips = e.target.checked; if (!e.target.checked) $('tip').hidden = true; });
   $('parody').addEventListener('change', (e) => { city.cfg.parody = e.target.checked; refresh(true); if (infoId) showInfo(buildings.get(infoId)); panels.render(); });
   $('stats').addEventListener('change', (e) => { $('debug').style.display = e.target.checked ? '' : 'none'; }); $('debug').style.display = 'none';
@@ -365,7 +373,7 @@ export function makeUI(game) {
 
   // ---- start screen ------------------------------------------------------------------------------------
   const q = new URLSearchParams(location.search), pick = (k, d, ok) => (ok.includes(q.get(k)) ? q.get(k) : d);
-  const S = { map: MAPMODE, areas: pick('areas', 'grow', ['grow', 'open']), night: pick('night', 'real', ['real', 'neon']), start: pick('start', 'empty', ['empty', 'grid', 'south', 'demo', ...PRESET_KEYS]), era: pick('era', 'today', Object.keys(ERAS)), money: pick('money', 'unlimited', ['unlimited', 'budget']), growth: pick('growth', '1', ['0.5', '1', '2']), traffic: pick('traffic', 'sim', ['sim', 'cosmetic']), lv: pick('lv', 'on', ['on', 'off']), ui: pick('ui', 'bottom', ['bottom', 'side', 'hide']), cam: pick('cam', 'angled', ['angled', 'top', 'street']), gfx: pick('gfx', 'auto', ['low', 'medium', 'high', 'ultra', 'auto']), fog: pick('fog', 'on', ['on', 'off']), rain: pick('rain', 'on', ['on', 'off']), sunsets: pick('sunsets', 'on', ['on', 'off']) };
+  const S = { map: MAPMODE, areas: pick('areas', 'grow', ['grow', 'open']), night: pick('night', 'real', ['real', 'neon']), start: pick('start', 'empty', ['empty', 'grid', 'south', 'demo', ...PRESET_KEYS]), era: pick('era', 'today', Object.keys(ERAS)), money: pick('money', 'unlimited', ['unlimited', 'budget']), permits: pick('permits', 'on', ['on', 'off']), growth: pick('growth', '1', ['0.5', '1', '2']), traffic: pick('traffic', 'sim', ['sim', 'cosmetic']), lv: pick('lv', 'on', ['on', 'off']), ui: pick('ui', 'bottom', ['bottom', 'side', 'hide']), cam: pick('cam', 'angled', ['angled', 'top', 'street']), gfx: pick('gfx', 'auto', ['low', 'medium', 'high', 'ultra', 'auto']), fog: pick('fog', 'on', ['on', 'off']), rain: pick('rain', 'on', ['on', 'off']), sunsets: pick('sunsets', 'on', ['on', 'off']) };
   const SETUP = [
     ['map', 'Map', [['region', 'SF and neighbors', 'The city at 60% scale. Daly City, South City, Oakland, Berkeley and Marin sit around it.'], ['real', 'Real-scale SF', 'The 7 by 7 mile city at true size'], ['compact', 'Compressed SF', 'Same shape at half size. Fills in faster.']]],
     ['areas', 'Nearby cities', [['grow', 'Open as you grow', 'Daly City opens at 5,000 residents, then South City, Oakland, Berkeley and Marin'], ['open', 'All open']]],
@@ -373,6 +381,7 @@ export function makeUI(game) {
     ['start', 'Start', [['empty', 'Empty land'], ['grid', 'Street grid', 'The real main streets, already drawn'], ['south', 'Highway from the south', 'Empty, with the freeways coming up the peninsula']]],
     ['era', 'Era', Object.entries(ERAS).map(([k, e]) => [k, e.label, e.note])],
     ['money', 'Money', [['unlimited', 'Unlimited'], ['budget', 'Budget', 'Taxes pay for what you build']]],
+    ['permits', 'Permit reviews', [['on', 'On', 'Tall buildings, landmarks and venues wait for review, and neighbors can appeal'], ['off', 'Off', 'Everything builds right away']]],
     ['growth', 'Growth', [['0.5', 'Slow'], ['1', 'Normal'], ['2', 'Fast']]],
     ['traffic', 'Traffic', [['sim', 'Simulated', 'Jams slow cars, lengthen commutes and lower satisfaction'], ['cosmetic', 'Cosmetic', 'Cars and lights only, no effect on the city']]],
     ['lv', 'Land value', [['on', 'On'], ['off', 'Off']]],
@@ -398,12 +407,13 @@ export function makeUI(game) {
     const x = e.target.closest('[data-ex]'); if (x) { titleErr(''); x.disabled = true; game.loadExample(x.dataset.ex).then(() => showPresets(false)).catch((err) => titleErr(err.message)).finally(() => { x.disabled = false; }); return; }
     const b = e.target.closest('[data-k]'); if (b) { showPresets(false); go(b.dataset.k); }
   });
-  $('startCloud').addEventListener('click', async () => {
-    const box = $('titleCloud'); if (!box.hidden) { box.hidden = true; return; } box.hidden = false; titleErr(''); box.innerHTML = '<p class="note">Loading saves</p>';
-    try { cloudRows = await cloud.list(); box.innerHTML = `<ul class="slots">${cloudRows.map((r) => rowHtml(r, true)).join('') || '<li class="meta">No cloud saves for this browser yet.</li>'}</ul><div class="row"><button class="btn sm ghost" id="titleImport">Import from a file</button></div>`; icons(); $('titleImport').addEventListener('click', pickFile); }
-    catch (x) { box.innerHTML = ''; titleErr(x.message); }
-  });
-  $('titleCloud').addEventListener('click', (e) => { const b = e.target.closest('[data-c]'), li = e.target.closest('li[data-id]'); if (b && li) cloudAction(li, b.dataset.c, true); });
+  async function titleCloudList() {
+    const box = $('titleCloud'); titleErr(''); box.innerHTML = '<p class="note">Loading saves</p>';
+    let rows; try { cloudRows = await cloud.list(); rows = cloudRows.map((r) => rowHtml(r, true)).join('') || '<li class="meta">No cloud saves for this browser yet.</li>'; } catch (x) { rows = failRow(x); }
+    box.innerHTML = `<ul class="slots">${rows}</ul><div class="row"><button class="btn sm ghost" id="titleImport">Import from a file</button></div>`; icons(); $('titleImport').addEventListener('click', pickFile);
+  }
+  $('startCloud').addEventListener('click', () => { const box = $('titleCloud'); if (!box.hidden) { box.hidden = true; return; } box.hidden = false; titleCloudList(); });
+  $('titleCloud').addEventListener('click', (e) => { if (e.target.closest('[data-retry]')) return titleCloudList(); const b = e.target.closest('[data-c]'), li = e.target.closest('li[data-id]'); if (b && li) cloudAction(li, b.dataset.c, true); });
   renderSetup();
 
   // ---- quick tips -------------------------------------------------------------------------------------

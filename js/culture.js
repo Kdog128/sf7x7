@@ -7,6 +7,7 @@ import { city, post, nm, addParody, fx, extraNoise, markDirty, grid, sample, bpo
 import { CAT, VENUE_NAMES, CATALOG } from './structures.js';
 import { tech } from './tech.js';
 import { clamp } from './util.js';
+import { fogAt, badWeatherOdds } from './climate.js';
 
 const rp = (a) => a[Math.floor(Math.random() * a.length)];
 export const FAME = ['Unknown', 'Local favorite', 'SF staple', 'Headliner'];
@@ -132,7 +133,7 @@ function nightly() {
     const acts = cands.slice(0, tier === 0 ? 3 : 2); if (!acts.length) { v.tonight = null; continue; }
     for (const a of acts) booked.add(a.id);
     const head = acts.reduce((m, a) => (a.fame > m.fame ? a : m), acts[0]), [x, z] = bpos(b), sat = sample(grid.sat, x, z), homes = sample(grid.dens, x, z);
-    const draw = Math.min(v.cap, Math.round(v.cap * clamp((0.22 + head.fame / 100 * 0.75 + v.score / 260) * f.buzzMul * (0.7 + sat * 0.5) * (0.85 + Math.random() * 0.3) * Math.min(1, 0.25 + stats.pop / (v.cap * 14)), 0.03, 1)));
+    const draw = Math.min(v.cap, Math.round(v.cap * clamp((0.22 + head.fame / 100 * 0.75 + v.score / 260) * f.buzzMul * (0.7 + sat * 0.5) * (0.85 + Math.random() * 0.3) * Math.min(1, 0.25 + stats.pop / (v.cap * 14)) * (1 + 0.12 * (0.5 - fogAt(x, z))), 0.03, 1)));   // sunny corners draw a bigger crowd
     const fill = draw / v.cap; v.tonight = { acts: acts.map((a) => a.id), draw, fill, head: head.id }; v.best = Math.max(v.best, draw);
     const complaint = homes > 500 && !city.policies.lateNight && Math.random() < 0.25; if (complaint) post(`Noise complaint number ${3 + Math.floor(Math.random() * 40)} against ${v.name}. Some of us work mornings.`, 'night', rp(['noe_nina', 'marina_max', 'sunset_susan']));
     v.score = clamp(v.score + (fill - 0.45) * 7 - (complaint ? 1.5 : 0), 0, 100);
@@ -200,9 +201,19 @@ const FEST_POST = {
 };
 function startEvent(e) {
   e.on = true;
+  if (e.fest || e.kind === 'race') eventWeather(e);
   if (e.fest) { festState(e.k).held++; culture.held++; game.ui.toast(`${e.name} is on`, 'gold'); if (FEST_POST[e.k]) post(city.cfg.parody ? `${e.name} is on. The whole city showed up.` : FEST_POST[e.k], 'fest'); }
   if (e.kind === 'race') { culture.f1.races++; game.ui.toast(`${e.name}: lights out`, 'gold'); post('Race day. They closed half the waterfront and I can hear the cars from Twin Peaks.', 'sport'); }
   if (e.kind === 'games') { culture.oly.stage = 4; game.ui.toast(`The ${nm('Olympic Games')} open in San Francisco`, 'gold'); post('Opening ceremony tonight. The whole world is looking at the bay.', 'sport'); city.boost = (city.boost || 0) + 0.06; if (city.cfg.money === 'budget') city.treasury += 2500 * priceIndex(); }
+}
+// outdoor events in foggy parts of town are likelier to be fogged or rained out (climate.js); sunny ones draw more
+function eventWeather(e) {
+  const s = seasonOf(), f = fogAt(e.x, e.z);
+  if (Math.random() < badWeatherOdds(e.x, e.z, s)) {
+    e.bad = true; e.tour = (e.tour || 0) * 0.6;
+    if (city.cfg.wxAuto) { if (s === 0) { city.wx.tRain = Math.max(city.wx.tRain, 0.6); } else city.wx.tFog = Math.max(city.wx.tFog, 0.75); }
+    post(s === 0 ? `Rain on ${e.name}. Ponchos everywhere, the main stage sounds underwater.` : `Karl rolled into ${e.name}. You could hear the headliner but not see them.`, 'fest', 'karl_the_fog');
+  } else if (f < 0.25) e.tour = (e.tour || 0) * 1.1;
 }
 export function stepCulture(dt) {
   const abs = sim.day * 24 + sim.time; let tour = 0; extraNoise.length = 0;

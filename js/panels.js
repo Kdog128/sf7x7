@@ -1,15 +1,17 @@
 // The city panel (economy, neighborhoods, feed, startups, nightlife, sports, events, graphs, awards),
 // plus the overlay legend, neighborhood labels and the feed ticker.
-import { stats, buildings, TIERS, tierOf } from './world.js';
+import { stats, buildings, TIERS, tierOf, CELL } from './world.js';
 import { sim, yearOf, SEASONS, seasonOf } from './sim.js';
-import { city, POLICIES, money, hoodCenters, hoodName, onFeed, markDirty, nm, OVERLAYS, OVERLAY_NOTE, bpos, priceIndex, jobsTotal } from './city.js';
+import { city, POLICIES, money, hoodCenters, hoodName, onFeed, markDirty, nm, parodize, OVERLAYS, OVERLAY_NOTE, bpos, priceIndex, jobsTotal } from './city.js';
 import { tech, STAGES, startWave, startBust, waveLabel } from './tech.js';
 import { culture, FAME, fameTier, ROOM, roomTier, venueRank, artistById, addArtist, KIND_LABEL, LEAGUES, standings, FESTS, festState, festReady, holdFest, olyChecks, startBid, ACH, raceNow, quake } from './culture.js';
 import { fmt } from './util.js';
-import { HAS_AREAS, AREAS, areaOpen, ll } from './terrain.js';
+import { permits, threshold, statusOf, fastCost, fastTrack, withdraw, labelOf, releaseAll } from './permits.js';
+import { HAS_AREAS, AREAS, areaOpen, ll, MAP } from './terrain.js';
 
-const TABS = [['economy', 'Economy'], ['hoods', 'Neighborhoods'], ['feed', 'Feed'], ['tech', 'Startups'], ['night', 'Nightlife'], ['sports', 'Sports'], ['events', 'Events'], ['graphs', 'Graphs'], ['ach', 'Awards']];
-const RAMPS = { lv: '#963c32,#cdaa50,#5a965f', sat: '#963c32,#cdaa50,#5a965f', dens: '#46465a,#785aaa,#d7a0d7', traffic: '#5a965f,#cdaa50,#aa3c32', noise: '#5a965f,#cdaa50,#aa3c32', transit: '#3c4650,#3c78be,#96cdeb', svc: '#464646,#328c8c,#96dccd' };
+const TABS = [['economy', 'Economy'], ['hoods', 'Neighborhoods'], ['permits', 'Permits'], ['feed', 'Feed'], ['tech', 'Startups'], ['night', 'Nightlife'], ['sports', 'Sports'], ['events', 'Events'], ['graphs', 'Graphs'], ['ach', 'Awards']];
+const lotX = (a) => MAP.minX + (a.i + a.w / 2) * CELL, lotZ = (a) => MAP.minZ + (a.j + a.d / 2) * CELL;   // centre of a permit application's lot
+const RAMPS = { fog: '#ecbe46,#c4c2ba,#5876a8', lv: '#963c32,#cdaa50,#5a965f', sat: '#963c32,#cdaa50,#5a965f', dens: '#46465a,#785aaa,#d7a0d7', traffic: '#5a965f,#cdaa50,#aa3c32', noise: '#5a965f,#cdaa50,#aa3c32', transit: '#3c4650,#3c78be,#96cdeb', svc: '#464646,#328c8c,#96dccd' };
 
 export function makePanels(game, { $, esc, toast, icons, refresh }) {
   let tab = 'economy', open = false, acc = 0, showLabels = false, techAll = false, labelEls = new Map(), labelKey = '', openHood = 0;
@@ -55,7 +57,8 @@ export function makePanels(game, { $, esc, toast, icons, refresh }) {
     return h;
   }
   const dateOf = (p) => `${SEASONS[(p.d - 1) % 4]} ${p.y}`;
-  const feed = () => (city.feed.length ? city.feed.map((p) => `<article class="post k-${p.kind}"><header><b>@${esc(p.who)}</b><span>${dateOf(p)}</span></header><p>${esc(p.text)}</p></article>`).join('') : '<p class="note">Nobody has posted yet. Give them a city to talk about.</p>');
+  const by = (p) => (p.src ? `<i class="by" title="${p.src === 'mock' ? 'A mock post (?feedmock=1)' : 'Written by Claude'}">AI</i>` : '');
+  const feed = () => (city.feed.length ? city.feed.map((p) => `<article class="post k-${p.kind}"><header><b>@${esc(p.who)}</b><span>${by(p)}${dateOf(p)}</span></header><p>${esc(parodize(p.text))}</p></article>`).join('') : '<p class="note">Nobody has posted yet. Give them a city to talk about.</p>');
   function techTab() {
     const act = tech.startups.filter((s) => s.status === 'active' || s.status === 'public'), list = (techAll ? tech.startups.slice().reverse() : act.slice().sort((a, b) => b.val - a.val)).slice(0, 80), ST = { acquired: 'Acquired', closed: 'Closed', public: 'Public' };
     let h = `<h3>Economy</h3>${row('Now', waveLabel())}${row('Heat', (city.heat >= 0 ? '+' : '') + Math.round(city.heat * 100))}${row('Startups', act.length)}${row('IPOs', tech.ipos)}`;
@@ -116,7 +119,19 @@ export function makePanels(game, { $, esc, toast, icons, refresh }) {
     }
   }
   function ach() { const n = ACH.filter((a) => culture.ach[a[0]]).length; return `<p class="note">${n} of ${ACH.length} earned.</p>${ACH.map((a) => { const y = culture.ach[a[0]]; return `<div class="ach ${y ? 'got' : ''}"><i>${y ? '&#9733;' : '&#9734;'}</i><span>${a[1]}<em>${a[2]}${y ? `. Earned in ${y}` : ''}</em></span></div>`; }).join('')}`; }
-  const RENDER = { economy, hoods, feed, tech: techTab, night, sports, events, graphs, ach };
+  // ---- permits: the review queue (permits.js) ----
+  function permitsTab() {
+    const ro = game.readOnly ? 'disabled' : '', q = permits.queue, budget = city.cfg.money === 'budget';
+    let h = `<h3>Permit review</h3><label class="check pol"><input type="checkbox" data-permits ${city.cfg.permits ? 'checked' : ''} ${ro}/> <span>Reviews and appeals<em>Buildings over the threshold and every landmark or venue wait for a permit. Neighbors can appeal.</em></span></label>`;
+    if (!city.cfg.permits) return h + '<p class="note">Reviews are off: everything builds right away.</p>';
+    h += slider('pfloors', 'Review buildings over', threshold(), 4, 30, 1, `${threshold()} floors`);
+    h += row(budget ? 'Fast-tracking' : 'Political capital', budget ? 'Paid from the treasury' : `${Math.floor(permits.capital)} of 12`);
+    h += `<h3>Under review</h3>${q.length ? q.map((a) => `<div class="permit${a.appeal === 'filed' ? ' appealed' : ''}"><div class="kv"><span>${esc(labelOf(a))}${a.hood ? `<em>${esc(a.hood)}</em>` : ''}</span><b>${a.left} day${a.left === 1 ? '' : 's'} left</b></div><p class="note">${statusOf(a)}. Appeal odds ${Math.round(a.odds * 100)}%.</p>${ro ? '' : `<div class="row"><button class="btn sm" data-a="pfast" data-v="${a.id}">Fast-track, ${budget ? money(fastCost(a)) : `${fastCost(a)} capital`}</button><button class="btn sm ghost" data-a="pwithdraw" data-v="${a.id}">Withdraw</button><button class="btn sm ghost" data-a="pgo" data-v="${a.id}">Show</button></div>`}</div>`).join('') : '<p class="note">No applications under review.</p>'}`;
+    const recent = city.feed.filter((p) => p.kind === 'permit').slice(0, 4);
+    if (recent.length) h += `<h3>Recent</h3>${recent.map((p) => `<p class="note">${esc(p.text)}</p>`).join('')}`;
+    return h;
+  }
+  const RENDER = { economy, hoods, permits: permitsTab, feed, tech: techTab, night, sports, events, graphs, ach };
   function render() {
     if (!open) return;
     document.querySelectorAll('#tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
@@ -147,6 +162,9 @@ export function makePanels(game, { $, esc, toast, icons, refresh }) {
     else if (a === 'race') { if (raceNow()) { fly(culture.f1.pts[0], culture.f1.pts[1], 1200); toast('Race weekend starts now'); } }
     else if (a === 'circuit') { T.buildCat = 'sport'; T.buildKey = 'circuit'; game.tools.setTool('build'); toggle(false); return; }
     else if (a === 'bid') startBid();
+    else if (a === 'pfast') { const why = fastTrack(+v); toast(why || 'Fast-tracked. Construction starts now.', why ? 'warn' : ''); }
+    else if (a === 'pwithdraw') withdraw(+v);
+    else if (a === 'pgo') { const ap = permits.queue.find((q) => q.id === +v); if (ap) fly(lotX(ap), lotZ(ap), 500); }
     else if (a === 'firetool') { game.tools.setTool('disaster'); toggle(false); return; }
     else if (a === 'quake') { quake(T.quakeMag); if (game.audio) game.audio.quake(T.quakeMag); }
     else if (a === 'goev') { const [x, z] = v.split(',').map(Number); fly(x, z, 1100); }
@@ -160,7 +178,7 @@ export function makePanels(game, { $, esc, toast, icons, refresh }) {
   });
   $('drawerBody').addEventListener('change', (e) => {
     const el = e.target, d = el.dataset;
-    if (d.sub) city.subsidy[d.sub] = el.checked; else if (d.pol) city.policies[d.pol] = el.checked; else if (d.cpol) city.custom[+d.cpol].on = el.checked; else if (d.fest) festState(d.fest).on = el.checked;
+    if (d.sub) city.subsidy[d.sub] = el.checked; else if (d.pol) city.policies[d.pol] = el.checked; else if (d.cpol) city.custom[+d.cpol].on = el.checked; else if (d.fest) festState(d.fest).on = el.checked; else if ('permits' in d) { city.cfg.permits = el.checked; if (!el.checked) releaseAll(); }
     else if (el.id === 'hoodLabels') { showLabels = el.checked; labelKey = ''; } else if (el.id === 'techRandom') tech.random = el.checked; else if (el.id === 'techAll') { techAll = el.checked; render(); }
     else return;
     markDirty();
@@ -170,12 +188,13 @@ export function makePanels(game, { $, esc, toast, icons, refresh }) {
     if (id.startsWith('tax')) { city.tax[id[3]] = v; out.textContent = v + '%'; markDirty(); }
     else if (id.startsWith('htax')) { city.hoodTax[+id.slice(4)] = v; out.textContent = (v >= 0 ? '+' : '') + v + '%'; markDirty(); }
     else if (id === 'mag') { game.tools.state.quakeMag = v; out.textContent = v.toFixed(1); }
+    else if (id === 'pfloors') { city.cfg.permitFloors = v; out.textContent = `${v} floors`; }
     else if (id === 'npnoise' || id === 'nptraffic') out.textContent = 'x' + v; else if (id === 'npcost') out.textContent = `$${v}K`; else out.textContent = (v > 0 ? '+' : '') + v;
   });
   $('drawerBody').addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; const id = e.target.id; if (id === 'artName') $('drawerBody').querySelector('[data-a="addartist"]').click(); else if (id === 'hoodName') $('drawerBody').querySelector('[data-a="rename"]').click(); });
 
   // ---- ticker, legend, labels --------------------------------------------------------------------------
-  onFeed((p) => { $('ticker').hidden = false; $('tickWho').textContent = '@' + p.who; $('tickText').textContent = p.text; $('ticker').classList.remove('pop'); void $('ticker').offsetWidth; $('ticker').classList.add('pop'); if (open && tab === 'feed') render(); });
+  onFeed((p) => { $('ticker').hidden = false; $('tickWho').textContent = '@' + p.who; $('tickText').textContent = parodize(p.text); $('ticker').classList.remove('pop'); void $('ticker').offsetWidth; $('ticker').classList.add('pop'); if (open && tab === 'feed') render(); });
   $('ticker').addEventListener('click', () => { tab = 'feed'; toggle(true); });
   function legend() {
     const k = game.overlay, el = $('legend'); if (!k || k === 'none') { el.hidden = true; return; }

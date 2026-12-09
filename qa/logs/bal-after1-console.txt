@@ -1,0 +1,9 @@
+==== fastforward.mjs --city market --money budget --pattern downtown --years 0,20 --out /home/murmur/scratch/bal-after1 --json /home/murmur/scratch/after1-downtown.json (2026-12-09T03:09:36.481Z) ====
+---- fast-forward market budget years 0,20
+
+==== fastforward.mjs --city market --money budget --pattern sprawl --years 0,20 --out /home/murmur/scratch/bal-after1 --json /home/murmur/scratch/after1-sprawl.json (2026-12-09T03:10:29.744Z) ====
+---- fast-forward market budget years 0,20
+
+==== fastforward.mjs --city market --money budget --pattern transit --years 0,20 --out /home/murmur/scratch/bal-after1 --json /home/murmur/scratch/after1-transit.json (2026-12-09T03:11:20.646Z) ====
+---- fast-forward market budget years 0,20
+

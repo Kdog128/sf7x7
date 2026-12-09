@@ -1,0 +1,614 @@
+{
+ "city": "market",
+ "pattern": "downtown",
+ "applied": {
+  "roads": 127,
+  "cells": 3427,
+  "lines": 0,
+  "paid": 0,
+  "paidRoads": 453,
+  "at": [
+   1399,
+   -433
+  ],
+  "size": [
+   768,
+   560
+  ]
+ },
+ "rows": [
+  {
+   "y": 0,
+   "year": 2025,
+   "day": 1,
+   "pop": 3858,
+   "tier": "Village",
+   "jobs": 1662,
+   "buildings": 357,
+   "treasury": 3547,
+   "income": 0,
+   "expense": 0,
+   "sat": 0.7,
+   "landValue": 0.37,
+   "wave": "AI Wave",
+   "phase": "boom",
+   "draws": 73,
+   "tris": 1023767,
+   "geometries": 54,
+   "textures": 17
+  },
+  {
+   "y": 5,
+   "year": 2030,
+   "day": 21,
+   "pop": 9376,
+   "tier": "Town",
+   "jobs": 4338,
+   "buildings": 734,
+   "treasury": 3842,
+   "income": 83,
+   "expense": 98,
+   "sat": 0.63,
+   "landValue": 0.19,
+   "wave": "AI Wave",
+   "phase": "bust",
+   "draws": 70,
+   "tris": 1123799,
+   "geometries": 57,
+   "textures": 21
+  },
+  {
+   "y": 10,
+   "year": 2035,
+   "day": 41,
+   "pop": 9376,
+   "tier": "Town",
+   "jobs": 4338,
+   "buildings": 734,
+   "treasury": 4824,
+   "income": 138,
+   "expense": 116,
+   "sat": 0.6,
+   "landValue": 0.46,
+   "wave": "Robotics wave",
+   "phase": "boom",
+   "draws": 73,
+   "tris": 1123845,
+   "geometries": 57,
+   "textures": 23
+  },
+  {
+   "y": 20,
+   "year": 2045,
+   "day": 81,
+   "pop": 9376,
+   "tier": "Town",
+   "jobs": 4461,
+   "buildings": 735,
+   "treasury": 7504,
+   "income": 193,
+   "expense": 163,
+   "sat": 0.59,
+   "landValue": 0.48,
+   "wave": "Fusion wave",
+   "phase": "boom",
+   "draws": 75,
+   "tris": 1124891,
+   "geometries": 57,
+   "textures": 27
+  }
+ ],
+ "series": [
+  {
+   "year": 2026,
+   "pop": 8081,
+   "jobs": 3176,
+   "treasury": 3609,
+   "income": 85,
+   "expense": 82,
+   "sat": 0.6,
+   "wave": "boom",
+   "inc": {
+    "Residential": 35,
+    "Commercial": 10,
+    "Office": 12,
+    "Industrial": 0,
+    "Visitors": 27
+   },
+   "exp": {
+    "Roads": 16,
+    "Operations": 18,
+    "Services": 37,
+    "Transit": 11,
+    "Policies": 0,
+    "Subsidies": 0
+   }
+  },
+  {
+   "year": 2027,
+   "pop": 9285,
+   "jobs": 4078,
+   "treasury": 3669,
+   "income": 106,
+   "expense": 88,
+   "sat": 0.58,
+   "wave": "boom",
+   "inc": {
+    "Residential": 44,
+    "Commercial": 14,
+    "Office": 18,
+    "Industrial": 0,
+    "Visitors": 30
+   },
+   "exp": {
+    "Roads": 17,
+    "Operations": 21,
+    "Services": 38,
+    "Transit": 12,
+    "Policies": 0,
+    "Subsidies": 0
+   }
+  },
+  {
+   "year": 2028,
+   "pop": 9376,
+   "jobs": 4338,
+   "treasury": 3774,
+   "income": 114,
+   "expense": 91,
+   "sat": 0.57,
+   "wave": "boom",
+   "inc": {
+    "Residential": 47,
+    "Commercial": 16,
+    "Office": 20,
+    "Industrial": 0,
+    "Visitors": 31
+   },
+   "exp": {
+    "Roads": 18,
+    "Operations": 22,
+    "Services": 40,
+    "Transit": 12,
+    "Policies": 0,
+    "Subsidies": 0
+   }
+  },
+  {
+   "year": 2029,
+   "pop": 9376,
+   "jobs": 4338,
+   "treasury": 3866,
+   "income": 118,
+   "expense": 94,
+   "sat": 0.57,
+   "wave": "bust",
+   "inc": {
+    "Residential": 49,
+    "Commercial": 16,
+    "Office": 21,
+    "Industrial": 0,
+    "Visitors": 32
+   },
+   "exp": {
+    "Roads": 18,
+    "Operations": 23,
+    "Services": 41,
+    "Transit": 12,
+    "Policies": 0,
+    "Subsidies": 0
+   }
+  },
+  {
+   "year": 2030,
+   "pop": 9376,
+   "jobs": 4338,
+   "treasury": 3842,
+   "income": 83,
+   "expense": 98,
+   "sat": 0.63,
+   "wave": "bust",
+   "inc": {
+    "Residential": 34,
+    "Commercial": 12,
+    "Office": 15,
+    "Industrial": 0,
+    "Visitors": 23
+   },
+   "exp": {
+    "Roads": 19,
+    "Operations": 24,
+    "Services": 42,
+    "Transit": 13,
+    "Policies": 0,
+    "Subsidies": 0
+   }
+  },
+  {
+   "year": 2031,
+   "pop": 9376,
+   "jobs": 4338,
+   "treasury": 3804,
+   "income": 93,
+   "expense": 101,
+   "sat": 0.63,
+   "wave": "calm",
+   "inc": {
+    "Residential": 38,
+    "Commercial": 13,
+    "Office": 16,
+    "Industrial": 0,
+    "Visitors": 26
+   },
+   "exp": {
+    "Roads": 19,
+    "Operations": 24,
+    "Services": 44,
+    "Transit": 13,
+    "Policies": 0,
+    "Subsidies": 0
+   }
+  },
+  {
+   "year": 2032,
+   "pop": 9376,
+   "jobs": 4338,
+   "treasury": 3770,
+   "income": 95,
+   "expense": 104,
+   "sat": 0.63,
+   "wave": "boom",
+   "inc": {
+    "Residential": 39,
+    "Commercial": 13,
+    "Office": 17,
+    "Industrial": 0,
+    "Visitors": 26
+   },
+   "exp": {
+    "Roads": 20,
+    "Operations": 25,
+    "Services": 45,
+    "Transit": 14,
+    "Policies": 0,
+    "Subsidies": 0
+   }
+  },
+  {
+   "year": 2033,
+   "pop": 9376,
+   "jobs": 4338,
+   "treasury": 4415,
+   "income": 143,
+   "expense": 108,
+   "sat": 0.59,
+   "wave": "boom",
+   "inc": {
+    "Residential": 59,
+    "Commercial": 20,
+    "Office": 25,
+    "Industrial": 0,
+    "Visitors": 39
+   },
+   "exp": {
+    "Roads": 21,
+    "Operations": 26,
+    "Services": 47,
+    "Transit": 14,
+    "Policies": 0,
+    "Subsidies": 0
+   }
+  },
+  {
+   "year": 2034,
+   "pop": 9376,
+   "jobs": 4338,
+   "treasury": 4473,
+   "income": 120,
+   "expense": 112,
+   "sat": 0.6,
+   "wave": "boom",
+   "inc": {
+    "Residential": 49,
+    "Commercial": 17,
+    "Office": 21,
+    "Industrial": 0,
+    "Visitors": 33
+   },
+   "exp": {
+    "Roads": 22,
+    "Operations": 27,
+    "Services": 49,
+    "Transit": 15,
+    "Policies": 0,
+    "Subsidies": 0
+   }
+  },
+  {
+   "year": 2035,
+   "pop": 9376,
+   "jobs": 4338,
+   "treasury": 4824,
+   "income": 138,
+   "expense": 116,
+   "sat": 0.59,
+   "wave": "boom",
+   "inc": {
+    "Residential": 57,
+    "Commercial": 19,
+    "Office": 24,
+    "Industrial": 0,
+    "Visitors": 38
+   },
+   "exp": {
+    "Roads": 22,
+    "Operations": 28,
+    "Services": 50,
+    "Transit": 15,
+    "Policies": 0,
+    "Subsidies": 0
+   }
+  },
+  {
+   "year": 2036,
+   "pop": 9376,
+   "jobs": 4338,
+   "treasury": 5481,
+   "income": 143,
+   "expense": 120,
+   "sat": 0.6,
+   "wave": "boom",
+   "inc": {
+    "Residential": 59,
+    "Commercial": 20,
+    "Office": 25,
+    "Industrial": 0,
+    "Visitors": 39
+   },
+   "exp": {
+    "Roads": 23,
+    "Operations": 29,
+    "Services": 52,
+    "Transit": 16,
+    "Policies": 0,
+    "Subsidies": 0
+   }
+  },
+  {
+   "year": 2037,
+   "pop": 9376,
+   "jobs": 4338,
+   "treasury": 5562,
+   "income": 134,
+   "expense": 124,
+   "sat": 0.63,
+   "wave": "bust",
+   "inc": {
+    "Residential": 55,
+    "Commercial": 19,
+    "Office": 23,
+    "Industrial": 0,
+    "Visitors": 37
+   },
+   "exp": {
+    "Roads": 24,
+    "Operations": 30,
+    "Services": 54,
+    "Transit": 16,
+    "Policies": 0,
+    "Subsidies": 0
+   }
+  },
+  {
+   "year": 2038,
+   "pop": 9376,
+   "jobs": 4338,
+   "treasury": 5541,
+   "income": 118,
+   "expense": 128,
+   "sat": 0.63,
+   "wave": "bust",
+   "inc": {
+    "Residential": 51,
+    "Commercial": 17,
+    "Office": 17,
+    "Industrial": 0,
+    "Visitors": 34
+   },
+   "exp": {
+    "Roads": 25,
+    "Operations": 31,
+    "Services": 56,
+    "Transit": 17,
+    "Policies": 0,
+    "Subsidies": 0
+   }
+  },
+  {
+   "year": 2039,
+   "pop": 9376,
+   "jobs": 4338,
+   "treasury": 5513,
+   "income": 129,
+   "expense": 133,
+   "sat": 0.63,
+   "wave": "calm",
+   "inc": {
+    "Residential": 53,
+    "Commercial": 18,
+    "Office": 23,
+    "Industrial": 0,
+    "Visitors": 35
+   },
+   "exp": {
+    "Roads": 25,
+    "Operations": 32,
+    "Services": 58,
+    "Transit": 17,
+    "Policies": 0,
+    "Subsidies": 0
+   }
+  },
+  {
+   "year": 2040,
+   "pop": 9376,
+   "jobs": 4338,
+   "treasury": 5547,
+   "income": 141,
+   "expense": 137,
+   "sat": 0.63,
+   "wave": "calm",
+   "inc": {
+    "Residential": 58,
+    "Commercial": 19,
+    "Office": 25,
+    "Industrial": 0,
+    "Visitors": 39
+   },
+   "exp": {
+    "Roads": 26,
+    "Operations": 33,
+    "Services": 60,
+    "Transit": 18,
+    "Policies": 0,
+    "Subsidies": 0
+   }
+  },
+  {
+   "year": 2041,
+   "pop": 9376,
+   "jobs": 4338,
+   "treasury": 5595,
+   "income": 147,
+   "expense": 142,
+   "sat": 0.63,
+   "wave": "boom",
+   "inc": {
+    "Residential": 61,
+    "Commercial": 20,
+    "Office": 26,
+    "Industrial": 0,
+    "Visitors": 40
+   },
+   "exp": {
+    "Roads": 27,
+    "Operations": 34,
+    "Services": 62,
+    "Transit": 19,
+    "Policies": 0,
+    "Subsidies": 0
+   }
+  },
+  {
+   "year": 2042,
+   "pop": 9376,
+   "jobs": 4338,
+   "treasury": 5674,
+   "income": 173,
+   "expense": 147,
+   "sat": 0.6,
+   "wave": "boom",
+   "inc": {
+    "Residential": 71,
+    "Commercial": 24,
+    "Office": 30,
+    "Industrial": 0,
+    "Visitors": 47
+   },
+   "exp": {
+    "Roads": 28,
+    "Operations": 36,
+    "Services": 64,
+    "Transit": 19,
+    "Policies": 0,
+    "Subsidies": 0
+   }
+  },
+  {
+   "year": 2043,
+   "pop": 9376,
+   "jobs": 4338,
+   "treasury": 6496,
+   "income": 184,
+   "expense": 152,
+   "sat": 0.59,
+   "wave": "boom",
+   "inc": {
+    "Residential": 76,
+    "Commercial": 25,
+    "Office": 32,
+    "Industrial": 0,
+    "Visitors": 50
+   },
+   "exp": {
+    "Roads": 29,
+    "Operations": 37,
+    "Services": 66,
+    "Transit": 20,
+    "Policies": 0,
+    "Subsidies": 0
+   }
+  },
+  {
+   "year": 2044,
+   "pop": 9376,
+   "jobs": 4338,
+   "treasury": 7379,
+   "income": 191,
+   "expense": 157,
+   "sat": 0.59,
+   "wave": "boom",
+   "inc": {
+    "Residential": 79,
+    "Commercial": 26,
+    "Office": 33,
+    "Industrial": 0,
+    "Visitors": 52
+   },
+   "exp": {
+    "Roads": 30,
+    "Operations": 38,
+    "Services": 68,
+    "Transit": 21,
+    "Policies": 0,
+    "Subsidies": 0
+   }
+  },
+  {
+   "year": 2045,
+   "pop": 9376,
+   "jobs": 4461,
+   "treasury": 7504,
+   "income": 193,
+   "expense": 163,
+   "sat": 0.59,
+   "wave": "boom",
+   "inc": {
+    "Residential": 82,
+    "Commercial": 27,
+    "Office": 29,
+    "Industrial": 0,
+    "Visitors": 54
+   },
+   "exp": {
+    "Roads": 31,
+    "Operations": 39,
+    "Services": 71,
+    "Transit": 21,
+    "Policies": 0,
+    "Subsidies": 0
+   }
+  }
+ ],
+ "shots": [
+  "qa/screenshots/phase-4/balance/11-ff-market-downtown-year-00-angled.png",
+  "qa/screenshots/phase-4/balance/12-ff-market-downtown-year-00-far.png",
+  "qa/screenshots/phase-4/balance/13-ff-market-downtown-year-05-angled.png",
+  "qa/screenshots/phase-4/balance/14-ff-market-downtown-year-05-far.png",
+  "qa/screenshots/phase-4/balance/15-ff-market-downtown-year-10-angled.png",
+  "qa/screenshots/phase-4/balance/16-ff-market-downtown-year-10-far.png",
+  "qa/screenshots/phase-4/balance/17-ff-market-downtown-year-20-angled.png",
+  "qa/screenshots/phase-4/balance/18-ff-market-downtown-year-20-far.png"
+ ],
+ "seconds": 43
+}

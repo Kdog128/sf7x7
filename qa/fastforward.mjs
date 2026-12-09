@@ -27,7 +27,7 @@ export async function run({ page, logs }) {
     const target = y0 + y;
     while ((await state(page)).year < target) {           // one year at a time, keeping a treasury series
       await page.evaluate(() => window.advanceDays(4));
-      series.push(await page.evaluate(() => { const s = JSON.parse(window.render_game_to_text()); return { year: s.year, pop: s.pop, treasury: s.city.treasury, income: s.city.income, expense: s.city.expense, sat: s.city.sat }; }));
+      series.push(await page.evaluate(() => { const s = JSON.parse(window.render_game_to_text()), b = window.game.city.breakdown || {}, r = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, Math.round(v)])); return { year: s.year, pop: s.pop, jobs: s.jobs, treasury: s.city.treasury, income: s.city.income, expense: s.city.expense, sat: s.city.sat, wave: s.tech.phase, inc: r(b.inc), exp: r(b.exp) }; }));
     }
     await setTime(page, 13, 'real');
     for (const [view, tag] of [['angled', 'angled'], ['far', 'far']]) {

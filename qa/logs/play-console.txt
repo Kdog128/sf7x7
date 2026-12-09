@@ -1,0 +1,6 @@
+==== play-permits.mjs --out qa/screenshots/phase-5/play (2026-12-09T03:39:00.613Z) ====
+(no console output)
+
+==== play-permits.mjs --out qa/screenshots/phase-5/play (2026-12-09T03:40:24.127Z) ====
+(no console output)
+

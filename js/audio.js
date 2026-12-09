@@ -47,7 +47,7 @@ export function makeAudio(game) {
     else if (kind === 'undo') { tone(880, t, 0.08, 0.035, 'sine', 0.003); tone(660, t + 0.06, 0.1, 0.03, 'sine', 0.003); }
     else if (kind === 'redo') { tone(660, t, 0.08, 0.035, 'sine', 0.003); tone(880, t + 0.06, 0.1, 0.03, 'sine', 0.003); }
     else if (kind === 'tier') for (const [k, f] of [[0, 523], [1, 659], [2, 784], [3, 1047]]) tone(f, t + k * 0.12, 0.6, 0.05, 'triangle', 0.01);
-    else if (kind === 'warn') tone(220, t, 0.18, 0.04, 'square', 0.004);
+    else if (kind === 'warn') { tone(587, t, 0.12, 0.07, 'square', 0.004); tone(440, t + 0.13, 0.16, 0.07, 'square', 0.004); }   // two falling blips above the traffic hum: a single 220 Hz tone was lost in it
   }
   const api = {
     start, get on() { return on; },

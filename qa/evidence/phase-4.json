@@ -1,0 +1,27 @@
+{
+ "01-era-1999-dotcom-after.png": {
+  "sha256": "2f7d81814cb37c1552a3f58de33d47ead7e10be529050d2975d6e4008f273908",
+  "url": "https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a257ff-b03d-7d61-ad47-2f3ae21ddc59/857b8705-4849-45b9-bae9-7cd7ed46a793",
+  "id": "857b8705-4849-45b9-bae9-7cd7ed46a793"
+ },
+ "01-era-1999-dotcom-before.png": {
+  "sha256": "db74473639e9bb5f0e86dc4ec91b6ea3226dca7fa7675d6d18deabc2906597ac",
+  "url": "https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a257ff-b03d-7d61-ad47-2f3ae21ddc59/fdfe1055-bc68-432b-b88f-4dcbf07117b2",
+  "id": "fdfe1055-bc68-432b-b88f-4dcbf07117b2"
+ },
+ "01-era-1999-dotcom-pair.png": {
+  "sha256": "3a74a1c1ce40123636de2879d752e306f22f2af4ee56f7edf1daef548e0334ea",
+  "url": "https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a257ff-b03d-7d61-ad47-2f3ae21ddc59/10a37237-eac7-4772-85e5-90e9d07b1f67",
+  "id": "10a37237-eac7-4772-85e5-90e9d07b1f67"
+ },
+ "02-treasury-chart.png": {
+  "sha256": "5264800b1e9c7fbc7cda5535a8bc0eeabd8ab3915a4c81d13ed7e8b71d391a97",
+  "url": "https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a257ff-b03d-7d61-ad47-2f3ae21ddc59/a2e23b98-9a73-4ff3-ab45-bd4ada67bbc0",
+  "id": "a2e23b98-9a73-4ff3-ab45-bd4ada67bbc0"
+ },
+ "03-road-cost-hint-pair.png": {
+  "sha256": "0cd96a105ab49d7c82be1873650bbb15eaa585b952fc58be6ee14f2c2b413465",
+  "url": "https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a257ff-b03d-7d61-ad47-2f3ae21ddc59/11d6d523-9b6d-41f7-8094-9df97b14b9a7",
+  "id": "11d6d523-9b6d-41f7-8094-9df97b14b9a7"
+ }
+}

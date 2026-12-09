@@ -32,6 +32,12 @@ export function startWave(name, peak = 0.8, years = 4, bust = 2, flavour = 'ai')
   tech.wave = { name, peak, flavour, bust }; tech.phase = 'boom'; tech.left = years * 4;
   game.ui.toast(`${name} begins`, 'gold'); post(`${name} is here. Everyone I know just quit their job to start a company.`, 'tech');
 }
+// A new city that starts inside a wave's years starts in that wave: a 1999 start is in the Dot-com boom (bust in 2001),
+// "Today" is in the AI wave. Waves that arrive later still need a city of 4,000 people (scheduleByYear).
+export function eraWave(year) {
+  const w = WAVES.find((q) => year >= q[1] && year <= q[2]); if (!w) return null;
+  tech.done.push(w[0]); startWave(w[0], w[4], w[2] - year + 1, w[3], w[5]); return w[0];
+}
 export function startBust(years = 1.5) {
   const n = tech.wave ? tech.wave.name : 'The market'; tech.phase = 'bust'; tech.left = Math.round(years * 4);
   if (!tech.wave) tech.wave = { name: 'Downturn', peak: 0.4, flavour: 'none', bust: years };
@@ -89,7 +95,7 @@ function promote(s, taken) {
   if (s.stage >= 3 && b && !b.sp && (b.zone === 5 || b.zone === 6 || b.zone === 9)) mark(b, s, true);
   if (s.stage === 4) { s.val = Math.max(s.val, 1000 + Math.round(Math.random() * 900)); game.ui.toast(`${s.name} is now a unicorn`, 'gold'); post(`${s.name} just hit a $${(s.val / 1000).toFixed(1)}B valuation. My landlord heard.`, 'tech'); }
   if (s.stage === 5) {
-    s.status = 'public'; tech.ipos++; const cash = Math.round(s.val * 0.002 * 1000) / 1; if (city.cfg.money === 'budget') city.treasury += cash * priceIndex() * 0.2;
+    s.status = 'public'; tech.ipos++; const cash = Math.round(s.val * 0.002 * 1000) / 1; if (city.cfg.money === 'budget') city.treasury += Math.min(cash * priceIndex() * 0.2, 2 * city.income);   // IPO tax: at most two seasons of income, so a boom helps without paying for the whole city
     game.ui.toast(`${s.name} goes public`, 'gold'); post(`${s.name} rang the bell this morning. ${s.staff.toLocaleString('en-US')} employees, a lot of new homebuyers.`, 'tech', 'sf_biz_times'); city.boost = (city.boost || 0) + 0.01;
   }
 }

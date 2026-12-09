@@ -1,0 +1,22 @@
+{
+ "01-overlay-pair.png": {
+  "sha256": "827eda021e45e69e9587d9528264d32d3df99533d41ba9d80a8d94e47723b3d0",
+  "url": "https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a257ff-b03d-7d61-ad47-2f3ae21ddc59/31f1475c-bbac-4653-b1ac-1e3c1233bc48",
+  "id": "31f1475c-bbac-4653-b1ac-1e3c1233bc48"
+ },
+ "02-sunset-6pm-pair.png": {
+  "sha256": "43fb912d4bddaa73083e37ad59a98fdc06365a9eaed385ea06c6ba3c864e1f84",
+  "url": "https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a257ff-b03d-7d61-ad47-2f3ae21ddc59/5d976c29-0b20-44a0-ae49-94f86f7fc5f0",
+  "id": "5d976c29-0b20-44a0-ae49-94f86f7fc5f0"
+ },
+ "02-sunset-day.png": {
+  "sha256": "d8989e0eef94e11dd5ec19da79d28e6f5382ea1ede8ee0cbeb99cab27cda41bd",
+  "url": "https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a257ff-b03d-7d61-ad47-2f3ae21ddc59/543daccc-4570-4003-a1e8-bb6c0f13fe5a",
+  "id": "543daccc-4570-4003-a1e8-bb6c0f13fe5a"
+ },
+ "03-sunset-vs-mission.png": {
+  "sha256": "a66d886a7cc3271759e10e786e5b5dc178bba5886c910ec13bd5d60de12374b8",
+  "url": "https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a257ff-b03d-7d61-ad47-2f3ae21ddc59/a3954b23-cf57-4feb-af40-bfe68d37e587",
+  "id": "a3954b23-cf57-4feb-af40-bfe68d37e587"
+ }
+}
