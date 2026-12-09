@@ -10,13 +10,16 @@ import { CITIES } from './capture.mjs';
 const o = Object.fromEntries(process.argv.slice(2).reduce((a, v, k, all) => (v.startsWith('--') ? [...a, [v.slice(2), all[k + 1]]] : a), []));
 const before = o.before || 'qa/screenshots/phase-9-baseline', after = o.after || 'qa/screenshots/phase-9-final', out = o.out || 'qa/screenshots/phase-9';
 mkdirSync(out, { recursive: true });
-const shots = readdirSync(before).filter((f) => /^\d+-.*\.png$/.test(f) && readdirSync(after).includes(f)).sort((a, b) => parseInt(a) - parseInt(b));
+// pairs match by shot number: a shot can be named differently on the two builds (the cloud example loads on one and
+// fails on the other), and each side keeps its own file
+const shotsIn = (dir) => new Map(readdirSync(dir).filter((f) => /^\d+-.*\.png$/.test(f)).map((f) => [parseInt(f), f])), afterBy = shotsIn(after);
+const shots = [...shotsIn(before)].filter(([n]) => afterBy.has(n)).sort((x, y) => x[0] - y[0]).map(([, f]) => f), afterOf = (f) => afterBy.get(parseInt(f));
 const lab = (t) => String(t).replace(/[:'\\,%]/g, ' ');
 const text = (s, size) => `drawtext=text='${lab(s)}':x=10:y=10:fontsize=${size}:fontcolor=white:box=1:boxcolor=0x000000B0:boxborderw=6`;
 // pairs laid out `per` to a row; each image scaled to width w
 function sheet(files, file, w, per = 1) {
-  const inputs = files.flatMap((f) => ['-i', join(before, f), '-i', join(after, f)]), parts = [], rows = [], size = Math.round(w / 26);
-  files.forEach((f, i) => { const n = f.replace(/\.png$/, ''); parts.push(`[${2 * i}]scale=${w}:-2,${text(`Baseline  ${n}`, size)}[a${i}]`, `[${2 * i + 1}]scale=${w}:-2,${text('Final', size)}[b${i}]`, `[a${i}][b${i}]hstack,pad=iw+12:ih+12:6:6:color=0x14120f[p${i}]`); });
+  const inputs = files.flatMap((f) => ['-i', join(before, f), '-i', join(after, afterOf(f))]), parts = [], rows = [], size = Math.round(w / 26);
+  files.forEach((f, i) => { const n = f.replace(/\.png$/, ''); parts.push(`[${2 * i}]scale=${w}:-2,${text(`Baseline  ${n}`, size)}[a${i}]`, `[${2 * i + 1}]scale=${w}:-2,${text(afterOf(f) === f ? 'Final' : `Final  ${afterOf(f).replace(/\.png$/, '')}`, size)}[b${i}]`, `[a${i}][b${i}]hstack,pad=iw+12:ih+12:6:6:color=0x14120f[p${i}]`); });
   for (let r = 0; r * per < files.length; r++) { const ids = files.slice(r * per, r * per + per).map((_, k) => `[p${r * per + k}]`); parts.push(ids.length > 1 ? `${ids.join('')}hstack=inputs=${ids.length}[r${r}]` : `${ids[0]}null[r${r}]`); rows.push(`[r${r}]`); }
   // a short last row gets padded to the full width so the rows can stack
   const fg = `${parts.join(';')};${rows.length > 1 ? `${rows.map((r, k) => (k === rows.length - 1 && files.length % per ? `${r}pad=${(2 * w + 12) * per}:ih:0:0:color=0x14120f[last];` : '')).join('')}${rows.map((r, k) => (k === rows.length - 1 && files.length % per ? '[last]' : r)).join('')}vstack=inputs=${rows.length}` : `${rows[0]}null`}`;
