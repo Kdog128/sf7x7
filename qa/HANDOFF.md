@@ -21,6 +21,8 @@ Last updated: 2026-12-09 00:20 UTC, by `sf7x7-deep-work` (Claude), during Phase 
 | 8 Timelapse export | `murmur/phase-8-timelapse` | — | not started |
 | 9 Final QA and report | `murmur/phase-9-final-qa` | — | not started |
 | 10 Visual pass (added by the owner) | `murmur/phase-10-visual` | — | not started |
+| 11 Placement and snapping (added by the owner) | `murmur/phase-11-placement` | — | not started |
+| 12–16 (added by the owner) | `murmur/phase-12-…` to `murmur/phase-16-…` | — | **blocked: the text was never received** (see section 4, item 9) |
 
 **Exact next action:** on `murmur/phase-1-perf`, measure the "before" perf matrix against the baseline code and the "after" matrix against this branch (section 5, step 2), then carry on with steps 3–6.
 
@@ -272,7 +274,7 @@ In the order received. Where a later rule conflicts with an earlier one or with 
    - Fix the Phase 0 visual issues: the bright teal night ground, and the street camera clipping into trees and lamps. **So Phase 2 doesn't fix these two.**
    - All new effects only on High and Ultra. Low and Medium must look and perform exactly as they do now.
    - Before/after screenshots for every starter city at day and night, and the perf HUD numbers before and after at each preset. You can't measure real-GPU frame rate; the owner will test that on a MacBook Air.
-   - Consequence: Phase 9's final report lists Phase 10 as the last PR. Update `FINAL_REPORT.md` in Phase 10 if needed. "Done" becomes 11 PRs.
+   - Consequence: Phase 9's final report lists Phases 10 and 11 (and 12–16 if their text arrives) as later PRs. Update `FINAL_REPORT.md` in the last phase. "Done" means a PR open for every phase through 16.
 6. **2026-12-09 00:14, owner, screenshot rules from now on (replace the brief's screenshot section):**
    - Only show what you changed in that phase.
    - For each change, give **one** before/after pair of the same scene, same camera and same time of day, labeled with what changed.
@@ -280,6 +282,15 @@ In the order received. Where a later rule conflicts with an earlier one or with 
    - If a change has no visible difference (like a perf fix), skip the screenshot and show before/after numbers instead.
    - Skip the full screenshot matrix until the final QA phase (Phase 9). Phase 10's owner-specified before/after set (every starter city, day and night) still applies.
 7. **2026-12-09 00:17, owner:** keep `qa/HANDOFF.md` (this file) up to date at the end of every step, as a complete, self-contained prompt for a different coding agent (Codex or OpenCode). If a run stops on limits, start a Codex or OpenCode task on the same repo with: *"Read qa/HANDOFF.md on the newest murmur/phase-\* branch and follow it exactly. Keep updating qa/LOG.md and qa/HANDOFF.md as you go."* (How to do that: section 7.)
+
+8. **2026-12-09 00:54 and 01:29, owner:** "Phase 0 merging was my action. There's nothing to monitor, so stop watching CI and the deploy. Resume Phase 1 now from the 'Exact next action' in qa/HANDOFF.md. This run isn't finished until every phase is done. … Don't stop or wait for me between phases. Keep going until Phase 16's PR is open." So: don't watch CI or deploys after a merge, and go straight from one phase to the next.
+9. **2026-12-09 01:29, owner: Phase 11 — Placement and snapping, after Phase 10 (verbatim):**
+   > Audit first: script building and landmark placement on straight, curved and diagonal streets, at corners and between 2 close streets, and draw roads at odd angles near existing ones. Log every bad snap in qa/PLACEMENT.md.
+   > Buildings: sit flush at a consistent setback; corner lots face the bigger street; follow the curve's direction; no flickering between streets; line up with neighbor fronts; drag to place a row. The ghost preview highlights the target street, shows valid or invalid, and says why. Keep Q/E/T, Shift and the "Snap to street" toggle.
+   > Roads: angle snaps at 15/45/90°, parallel/perpendicular guides, midpoint and endpoint snaps, extend-to-meet, length and angle readouts, merge near-miss junctions, a minimum segment length.
+   > Undo/redo and saves work for all of it. Rerun the audit and show before/after.
+
+   **Phases 12–16:** both messages (00:54 and 01:29) said "Phases 12–16: [paste the contents of 7x7-additions-prompt.md]", with the placeholder never filled in. No file by that name exists in the repo, its branches, PRs or issues, or on the VM (searched 00:55). **Don't invent their scope.** Do Phases 1–11, then ask the owner for the text of 12–16 (in the final run output as `needs_input`, and in a PR comment). If the text has arrived by then, paste it here verbatim and do those phases in order.
 
 Judgment calls already made (keep them unless you have a reason; if you change one, log it):
 - Repeatable shots: `Math.random` is seeded (mulberry32, seed 7) before any module runs, weather is clear, the hour is fixed (day 13:00, night 22:00), and the clock is stepped with `advanceTime`.
