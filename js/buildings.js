@@ -552,6 +552,35 @@ export function makeBuildingMaterial() {
           if (deco > 0.5) diffuseColor.rgb *= mix(1.0, 0.6, mx * (1.0 - my));   // dark spandrels between piers
           float rv = pulse(vUv2.x, (1.0 - ww) * 0.5 - 0.035, ww + 0.07, fw.x) * pulse(vUv2.y, sill - 0.045, wh + 0.09, fw.y);
           diffuseColor.rgb *= 1.0 - 0.38 * rv * (1.0 - lod);                                     // shadowed reveal around the glass
+          #ifdef HQ
+          { // High and Ultra (js/hq.js): wall material, window frames, weathering and a bump from all of it, near the camera
+            float near = 1.0 - lod, bs = h21(vec2(seed, 11.0)), hgt = 0.0;
+            diffuseColor.rgb *= 0.9 + 0.2 * bs; diffuseColor.rgb *= mix(vec3(1.0), vec3(1.05, 1.0, 0.93), h21(vec2(seed, 5.0)));   // each building its own shade
+            float kind = deco > 0.5 ? 2.0 : (prof < 0.5 && h21(vec2(seed, 2.0)) < 0.65 ? 1.0 : 0.0);   // 1 brick, 2 dressed stone, 0 render
+            if (kind > 0.5) {
+              vec2 sc = kind < 1.5 ? vec2(6.0, 18.0) : vec2(2.5, 6.0), bu = vUv2 * sc; bu.x += 0.5 * mod(floor(bu.y), 2.0);
+              vec2 bf = fract(bu), bfw = fw * sc, jw = vec2(kind < 1.5 ? 0.07 : 0.035) * vec2(1.0, sc.y / sc.x * 0.5);
+              float fade = near * (1.0 - smoothstep(0.12, 0.45, max(bfw.x, bfw.y)));
+              float joint = max(1.0 - smoothstep(0.0, jw.x + bfw.x, min(bf.x, 1.0 - bf.x)), 1.0 - smoothstep(0.0, jw.y + bfw.y, min(bf.y, 1.0 - bf.y))) * fade;
+              float bv = h21(floor(bu) + seed);
+              diffuseColor.rgb *= mix(1.0, kind < 1.5 ? 0.84 + 0.3 * bv : 0.93 + 0.12 * bv, fade);
+              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.48, 0.45) * (kind < 1.5 ? 1.0 : 0.8), joint * 0.55);
+              hgt -= joint * 0.25;
+            }
+            float frame = clamp(rv - mask, 0.0, 1.0) * near;                                    // window frames: dark mullions on curtain walls, light or dark elsewhere
+            bool darkFrame = ww > 0.62 || h21(vec2(seed, 9.0)) < 0.4;
+            diffuseColor.rgb = mix(diffuseColor.rgb, darkFrame ? vec3(0.1, 0.105, 0.11) : vec3(0.8, 0.78, 0.72), frame * 0.6);
+            hgt -= mask * 1.2 + frame * 0.4;                                                      // the glass sits back in the wall
+            float below = fract(vUv2.y) < sill ? 1.0 - smoothstep(0.0, 0.5, sill - fract(vUv2.y)) : 0.0;
+            diffuseColor.rgb *= 1.0 - 0.14 * mx * below * near * (0.4 + 0.6 * h21(vec2(cell.x, seed + 7.0)));   // streaks under the sills
+            diffuseColor.rgb *= 1.0 - 0.08 * near * (h21(floor(vUv2 * vec2(1.0, 0.5)) + seed * 0.37) - 0.5);       // patchy weathering
+            // the bump: the height field's screen-space slope tilts the normal (as three's bump map does, without a texture)
+            float dHx = dFdx(hgt) * near, dHy = dFdy(hgt) * near;
+            vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
+            float det = dot(sx, r1);
+            normal = normalize(abs(det) * normal - sign(det) * (dHx * r1 + dHy * r2) * 0.6);
+          }
+          #endif
           float r1 = h21(cell + seed * vec2(0.731, 1.371)), r2 = h21(cell.yx * 1.7 + seed), fr = h21(vec2(cell.y * 3.1 + 0.5, seed));
           float frac = prof < 0.5 ? uLit.x : prof < 1.5 ? uLit.y : prof < 2.5 ? uLit.z : uLit.w;
           if (prof > 0.5 && prof < 1.5) frac *= mix(0.25, 1.9, fr * fr); else frac *= 0.6 + 0.8 * h21(floor(cell / vec2(2.0, 1.0)) + seed);
