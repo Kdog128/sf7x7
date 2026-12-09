@@ -184,7 +184,7 @@ function tick(dt) {
   perf.sim(ts);
   const hour = game.viewHour();
   sky.setTime(hour);
-  buildingUniforms.uTime.value = game.clock; buildingUniforms.uNight.value = sky.night;
+  buildingUniforms.uTime.value = game.clock; buildingUniforms.uNight.value = sky.night; terrain.uniforms.uNightG.value = sky.night;
   buildingUniforms.uLit.value.set(...litFractions(hour));
   buildingUniforms.uSkyRefl.value.copy(sky.zen).lerp(sky.hor, 0.5);
   { const neon = city.cfg.night === 'neon'; buildingUniforms.uGlow.value.set(neon ? 0.8 : 0.5, neon ? 3.0 : 1.5, neon ? 1.25 : 1.0); sky.neon = neon; }
