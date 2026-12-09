@@ -107,3 +107,38 @@
 01:17:26.543 [warning] [.WebGL-0x32cc003c2400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
 01:17:26.543 [warning] [.WebGL-0x32cc003c2400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
 
+==== perf.mjs --json qa/perf/final-market.json --cities market --heavy 0 --frames 12 (2026-12-09T05:17:26.015Z) ====
+---- perf market
+05:14:16.568 [warning] [.WebGL-0x1d6c0175f600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+05:14:16.568 [warning] [.WebGL-0x1d6c0175f600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+05:14:16.568 [warning] [.WebGL-0x1d6c0175f600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+05:14:16.568 [warning] [.WebGL-0x1d6c0175f600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+
+==== perf.mjs --json qa/perf/final-mission.json --cities mission --heavy 0 --frames 12 (2026-12-09T05:21:35.271Z) ====
+---- perf mission
+05:17:52.110 [warning] [.WebGL-0x824003b8200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+05:17:52.110 [warning] [.WebGL-0x824003b8200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+05:17:52.110 [warning] [.WebGL-0x824003b8200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+05:17:52.110 [warning] [.WebGL-0x824003b8200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+
+==== perf.mjs --json qa/perf/final-sunset.json --cities sunset --heavy 0 --frames 12 (2026-12-09T05:25:10.905Z) ====
+---- perf sunset
+05:21:54.671 [warning] [.WebGL-0x3e44017a1c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+05:21:54.671 [warning] [.WebGL-0x3e44017a1c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+05:21:54.671 [warning] [.WebGL-0x3e44017a1c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+05:21:54.671 [warning] [.WebGL-0x3e44017a1c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+
+==== perf.mjs --json qa/perf/final-northbeach.json --cities northbeach --heavy 0 --frames 12 (2026-12-09T05:28:40.686Z) ====
+---- perf northbeach
+05:25:30.683 [warning] [.WebGL-0x1ce4003bee00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+05:25:30.683 [warning] [.WebGL-0x1ce4003bee00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+05:25:30.683 [warning] [.WebGL-0x1ce4003bee00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+05:25:30.683 [warning] [.WebGL-0x1ce4003bee00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+
+==== perf.mjs --json qa/perf/final-kdog.json --cities none --heavy 1 --frames 12 (2026-12-09T05:41:05.087Z) ====
+---- perf heavy: Kdog's Project
+05:35:34.049 [warning] [.WebGL-0x2e84003b6400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+05:35:34.050 [warning] [.WebGL-0x2e84003b6400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+05:35:34.050 [warning] [.WebGL-0x2e84003b6400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+05:35:34.050 [warning] [.WebGL-0x2e84003b6400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+

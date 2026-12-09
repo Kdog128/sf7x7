@@ -1,0 +1,37 @@
+{
+ "01-market-20-years.webm": {
+  "sha256": "2cfdfe8100a91feb3dd3d96f8acb1231d4de3927c57ce4de8c80b93cc840e585",
+  "url": "https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a257ff-b03d-7d61-ad47-2f3ae21ddc59/21b16faf-758d-4a0e-8920-8c69b15d1a10",
+  "id": "21b16faf-758d-4a0e-8920-8c69b15d1a10"
+ },
+ "02-dialog.png": {
+  "sha256": "3e9d3cfdd575fddc68f77b74dba94f455aadd4b5289685bd4bce07417e082613",
+  "url": "https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a257ff-b03d-7d61-ad47-2f3ae21ddc59/b9ca755d-01d1-421a-9e1b-41caa8638bbd",
+  "id": "b9ca755d-01d1-421a-9e1b-41caa8638bbd"
+ },
+ "03-playing.png": {
+  "sha256": "114fe93e383f7d1ed96477acfd6b861487db06df491fccaaeb53e8ed9076f290",
+  "url": "https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a257ff-b03d-7d61-ad47-2f3ae21ddc59/a9637030-657e-4d07-a398-6c5e6ccabfb7",
+  "id": "a9637030-657e-4d07-a398-6c5e6ccabfb7"
+ },
+ "04-dialog-phone.png": {
+  "sha256": "d0da1573404a4636b7eb42b2b49f4e66b507c5404153851005caf5439586b351",
+  "url": "https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a257ff-b03d-7d61-ad47-2f3ae21ddc59/bd6d4389-0a34-49d0-b525-1962dc1a6b2c",
+  "id": "bd6d4389-0a34-49d0-b525-1962dc1a6b2c"
+ },
+ "05-topbar-pair.png": {
+  "sha256": "9a62c834ebd635dd65f004a189c6b29229f8cd7ecdc52b7d4d29db22800ec7bb",
+  "url": "https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a257ff-b03d-7d61-ad47-2f3ae21ddc59/75c62fd3-3880-4b25-9a63-88c1cdde6dbe",
+  "id": "75c62fd3-3880-4b25-9a63-88c1cdde6dbe"
+ },
+ "06-fallback-frames.png": {
+  "sha256": "e4afd0dcad8a2f9c6b77c6049dccf31e739c7b62daf9113d240af8a498cc4a0a",
+  "url": "https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a257ff-b03d-7d61-ad47-2f3ae21ddc59/ea88f3ee-857e-458e-9792-d3ae9b00235f",
+  "id": "ea88f3ee-857e-458e-9792-d3ae9b00235f"
+ },
+ "07-session.webm": {
+  "sha256": "13596bbe3e220da694d4d31bdb7859b14f059f05c61e3142ef0351e3d987d86f",
+  "url": "https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a257ff-b03d-7d61-ad47-2f3ae21ddc59/8dc29617-d7fa-4d49-b97b-69769eeb751f",
+  "id": "8dc29617-d7fa-4d49-b97b-69769eeb751f"
+ }
+}

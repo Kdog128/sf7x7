@@ -1,0 +1,16 @@
+==== capture.mjs matrix --out qa/screenshots/phase-9-final (2026-12-09T05:05:14.731Z) ====
+---- desktop market
+---- desktop mission
+---- desktop sunset
+---- desktop northbeach
+---- mobile market
+---- mobile mission
+---- mobile sunset
+---- mobile northbeach
+
+==== ui-surfaces.mjs --out qa/screenshots/phase-9-final --start 73 (2026-12-09T05:12:56.122Z) ====
+---- desktop start screen
+---- desktop market
+---- mobile start screen
+---- mobile market
+

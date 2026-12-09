@@ -11,3 +11,5 @@ Things noticed along the way that are out of scope for the phase being worked on
 - **Olympic park needs road access** like other big venues: it was accepted on open land with no street (Phase 4 playthrough).
 - **A 75,000-resident balance check in a real long game.** The scripted districts stall at about 15,000, so the Phase 4 tuning was checked per resident rather than at that size.
 - **Show a running cost total while dragging a road** in Budget mode (the options bar shows the price per 100 m; Phase 11 adds length readouts, which could carry the cost).
+- **Keep the timelapse across sessions.** Snapshots live in memory, so a loaded city starts a new timelapse. Storing them in IndexedDB keyed by the save (about 12 MB at the cap) would let a long game's whole history play back (Phase 8).
+- **Citizen feed: check names in Claude's posts.** Only allow capitalised names that appear in the snapshot or a list of SF places, as a backstop to the prompt rule against real people (Phase 7).

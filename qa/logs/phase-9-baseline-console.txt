@@ -1,0 +1,20 @@
+==== capture.mjs matrix --out qa/screenshots/phase-9-baseline --cities market (2026-12-09T05:01:13.007Z) ====
+---- desktop market
+---- mobile market
+
+==== capture.mjs matrix --out qa/screenshots/phase-9-baseline (2026-12-09T05:03:06.585Z) ====
+---- desktop market
+---- desktop mission
+---- desktop sunset
+---- desktop northbeach
+---- mobile market
+---- mobile mission
+---- mobile sunset
+---- mobile northbeach
+
+==== ui-surfaces.mjs --out qa/screenshots/phase-9-baseline --start 73 (2026-12-09T05:10:01.971Z) ====
+---- desktop start screen
+---- desktop market
+---- mobile start screen
+---- mobile market
+
