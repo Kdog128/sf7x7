@@ -175,6 +175,12 @@ test('the queue never passes MAX_QUEUE: growth leaves room, and a landmark is re
   for (let k = 0; k < MAX_QUEUE - GROWTH_ROOM; k++) permits.queue.push({ kind: 'growth', lot: `x${k}`, i: 0, j: 0, w: 1, d: 1, upgrade: 1, id: k + 1, left: 9 });
   const lot = towerLot(); for (let k = 0; k < lot.d; k++) for (let i = 0; i < lot.w; i++) W.zone[(lot.j + k) * W.GX + lot.i + i] = 6;
   assert.equal(sim.permit(lot, 5, 12345, null), true, 'tall growth waits'); assert.equal(permits.queue.length, MAX_QUEUE - GROWTH_ROOM);
+  // with By-right housing, a residential tower up to the height limit is approved on the spot even now
+  const home = { ...towerLot(), i: towerLot().i - 12 }; for (let k = 0; k < home.d; k++) for (let i = 0; i < home.w; i++) W.zone[(home.j + k) * W.GX + home.i + i] = 2;
+  city.policies.byRight = true; const n0 = W.stats.count, q0 = permits.queue.length;
+  assert.equal(sim.permit({ ...home, zone: 2 }, 4, 12345, null), true, 'handled by permits');   // 12 floors: over the threshold, under the limit
+  assert.equal(permits.queue.length, q0, 'not queued'); assert.equal(W.stats.count, n0 + 1, 'built by right');
+  city.policies.byRight = false;
   while (permits.queue.length < MAX_QUEUE) permits.queue.push({ kind: 'growth', lot: `y${permits.queue.length}`, i: 0, j: 0, w: 1, d: 1, upgrade: 1, id: permits.queue.length + 1, left: 9 });
   const [x, z] = MISSION(), before = city.treasury;
   assert.equal(place(game, 'coit', W.toI(x) - 2, W.toJ(z) - 2, 4, 4, 2), null);

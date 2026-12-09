@@ -49,8 +49,10 @@ export function context(a) {
 }
 
 // ---- review time and appeal odds (game days; 4 days are a year) -------------------------------------------
+// by-right housing: the By-right policy approves homes up to the height limit with no review
+const byRight = (a, pol = city.policies) => !!pol.byRight && a.kind === 'growth' && isRes(a.zone) && a.floors <= HEIGHT_LIMIT;
 export function reviewDays(a, ctx, pol = city.policies) {
-  if (pol.byRight && a.kind === 'growth' && isRes(a.zone) && a.floors <= HEIGHT_LIMIT) return 0;   // by-right housing: no review
+  if (byRight(a, pol)) return 0;
   let d = a.kind === 'build' ? (KIND(a.key) === 'landmark' ? 4 : 3) : 2 + Math.max(0, a.floors - threshold()) / 5;
   d += ctx.locked * 0.75 + (ctx.victorian >= 3 ? 1 : 0) + ctx.light * 2 - (ctx.core ? 1 : 0) - ctx.industrial * 2;
   if (pol.designReview) d += 2;
@@ -92,8 +94,9 @@ function growth(lot, level, seed, old) {
   const b = { ...lot, level, seed, born: sim.day, fc: sim.fc }; if (sim.styleFor) b.st = sim.styleFor(b);
   const d = design(b); if (d.floors <= threshold()) return false;   // short enough to build by right
   if (permits.cool[k] && sim.day - permits.cool[k] < 8) return true;   // a tower was denied here lately: nothing tall for two years
-  if (permits.queue.length >= MAX_QUEUE - GROWTH_ROOM) return true;   // the planning desk is full: tall growth waits
-  file({ kind: 'growth', lot: k, i: lot.i, j: lot.j, w: lot.w, d: lot.d, zone: lot.zone, front: lot.front, level, seed, st: b.st, floors: d.floors, name: d.label, upgrade: old ? old.id : 0 });
+  const a = { kind: 'growth', lot: k, i: lot.i, j: lot.j, w: lot.w, d: lot.d, zone: lot.zone, front: lot.front, level, seed, st: b.st, floors: d.floors, name: d.label, upgrade: old ? old.id : 0 };
+  if (!byRight(a) && permits.queue.length >= MAX_QUEUE - GROWTH_ROOM) return true;   // the planning desk is full: tall growth waits (by-right homes never queue)
+  file(a);
   return true;
 }
 // a landmark or venue the player places; returns the application, or null when it is not reviewed
