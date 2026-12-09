@@ -29,7 +29,7 @@ export const frontierSize = (z) => lists[z].length;
 
 export const sim = {
   demand: { R: 0.3, C: 0, O: 0, I: 0 }, growth: 1, acc: 0, uacc: 0, time: 10, day: 1, lastBuilt: null, rand: Math.random,
-  year0: 2025, mod: { R: 0, C: 0, O: 0, I: 0 }, upMul: 1, fc: 72, capBonus: null, styleFor: null, onDay: null,
+  year0: 2025, mod: { R: 0, C: 0, O: 0, I: 0 }, upMul: 1, fc: 72, capBonus: null, todBonus: null, upzone: null, styleFor: null, onDay: null,
 };
 export const yearOf = (day = sim.day) => sim.year0 + Math.floor((day - 1) / 4);
 export const SEASONS = ['Winter', 'Spring', 'Summer', 'Fall'];
@@ -111,6 +111,7 @@ function levelCap(b) {
   if (sim.capBonus) cap = Math.min(max, cap + sim.capBonus(b));
   const c = centrality(b), area = b.w * b.d;
   cap = Math.min(cap, c > 0.5 ? 5 : c > 0.4 ? 4 : c > 0.28 ? 3 : c > 0.15 ? 2 : 1);
+  if (sim.todBonus) cap = Math.min(max, cap + sim.todBonus(b));   // busy stations lift the cap past the district's own centrality (Upzone near transit)
   if (area < 6) cap = Math.min(cap, 3); else if (area < 9) cap = Math.min(cap, 4);
   return Math.max(1, cap - [0, 0, 0, 1, 1, 2][b.seed % 6]);              // not every owner builds to the limit
 }
@@ -146,9 +147,12 @@ export function stepSim(dt, now) {
     sim.uacc -= 1;
     const k = Math.floor(rnd() * ids.length), b = buildings.get(ids[k]);
     if (!b) { ids[k] = ids[ids.length - 1]; ids.pop(); continue; }
-    if (b.sp || b.locked || b.fire || sim.demand[GROUP[b.zone]] < 0.12 || sim.day - b.born < 1 || b.level >= levelCap(b)) continue;
+    if (b.sp || b.locked || b.fire || sim.demand[GROUP[b.zone]] < 0.12 || sim.day - b.born < 1) continue;
+    const up = sim.upzone ? sim.upzone(b) : 0;   // a light lot by a busy station comes back as the dense zone (Upzone near transit)
+    if (!up && b.level >= levelCap(b)) continue;
     removeBuilding(b.id);
-    spawn({ i: b.i, j: b.j, w: b.w, d: b.d, zone: b.zone, front: b.front }, b.level + 1, Math.floor(rnd() * 0x7fffffff), now);
+    if (up) for (let j = b.j; j < b.j + b.d; j++) for (let i = b.i; i < b.i + b.w; i++) zone[j * GX + i] = up;
+    spawn({ i: b.i, j: b.j, w: b.w, d: b.d, zone: up || b.zone, front: b.front }, up ? 2 : b.level + 1, Math.floor(rnd() * 0x7fffffff), now);
   }
 }
 export { CELL };

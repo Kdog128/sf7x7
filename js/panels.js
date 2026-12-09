@@ -8,7 +8,7 @@ import { culture, FAME, fameTier, ROOM, roomTier, venueRank, artistById, addArti
 import { fmt } from './util.js';
 import { HAS_AREAS, AREAS, areaOpen, ll } from './terrain.js';
 
-const TABS = [['economy', 'Economy'], ['hoods', 'Neighborhoods'], ['feed', 'Feed'], ['tech', 'Startups'], ['night', 'Nightlife'], ['sports', 'Sports'], ['events', 'Events'], ['graphs', 'Graphs'], ['ach', 'Awards']];
+const TABS = [['economy', 'Economy'], ['hoods', 'Neighborhoods'], ['feed', 'Feed'], ['tech', 'Startups'], ['night', 'Nightlife'], ['sports', 'Sports'], ['events', 'Events'], ['transit', 'Transit'], ['graphs', 'Graphs'], ['ach', 'Awards']];
 const RAMPS = { lv: '#963c32,#cdaa50,#5a965f', sat: '#963c32,#cdaa50,#5a965f', dens: '#46465a,#785aaa,#d7a0d7', traffic: '#5a965f,#cdaa50,#aa3c32', noise: '#5a965f,#cdaa50,#aa3c32', transit: '#3c4650,#3c78be,#96cdeb', svc: '#464646,#328c8c,#96dccd' };
 
 export function makePanels(game, { $, esc, toast, icons, refresh }) {
@@ -116,7 +116,7 @@ export function makePanels(game, { $, esc, toast, icons, refresh }) {
     }
   }
   function ach() { const n = ACH.filter((a) => culture.ach[a[0]]).length; return `<p class="note">${n} of ${ACH.length} earned.</p>${ACH.map((a) => { const y = culture.ach[a[0]]; return `<div class="ach ${y ? 'got' : ''}"><i>${y ? '&#9733;' : '&#9734;'}</i><span>${a[1]}<em>${a[2]}${y ? `. Earned in ${y}` : ''}</em></span></div>`; }).join('')}`; }
-  const RENDER = { economy, hoods, feed, tech: techTab, night, sports, events, graphs, ach };
+  const RENDER = { economy, hoods, feed, tech: techTab, night, sports, events, graphs, ach, transit: () => game.transit.panel(esc, game.readOnly) };
   function render() {
     if (!open) return;
     document.querySelectorAll('#tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
@@ -124,13 +124,14 @@ export function makePanels(game, { $, esc, toast, icons, refresh }) {
     if (keep) return; // do not rebuild under someone typing or dragging a slider
     const openDetails = [...body.querySelectorAll('details[open]')].map((d) => d.querySelector('summary').textContent), top = body.scrollTop;
     body.innerHTML = RENDER[tab](); for (const d of body.querySelectorAll('details')) if (openDetails.includes(d.querySelector('summary').textContent)) d.open = true;
-    body.scrollTop = top; if (tab === 'graphs') drawGraphs();
+    body.scrollTop = top; if (tab === 'graphs') drawGraphs(); if (tab === 'transit') game.transit.draw(body);
   }
 
   // ---- actions ---------------------------------------------------------------------------------------
   $('drawerBody').addEventListener('click', (e) => {
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, v = b.dataset.v, T = game.tools.state;
-    if (a === 'hood') openHood = openHood === +v ? 0 : +v;
+    if (a.startsWith('tr-')) { game.transit.action(a, v); if (a === 'tr-go') { toggle(false); return; } }
+    else if (a === 'hood') openHood = openHood === +v ? 0 : +v;
     else if (a === 'goroad') { const sg = game.roads.segs.get(+v); if (sg) { fly((sg.pts[0] + sg.pts[2]) / 2, (sg.pts[1] + sg.pts[3]) / 2, 420); game.tools.setTool('inspect'); toggle(false); game.ui.showRoad(+v); } return; }
     else if (a === 'goarea') { const [x, z] = ll(...AREAS[+v].c); fly(x, z, 3200); }
     else if (a === 'openall') game.openAllAreas();
@@ -161,6 +162,7 @@ export function makePanels(game, { $, esc, toast, icons, refresh }) {
   $('drawerBody').addEventListener('change', (e) => {
     const el = e.target, d = el.dataset;
     if (d.sub) city.subsidy[d.sub] = el.checked; else if (d.pol) city.policies[d.pol] = el.checked; else if (d.cpol) city.custom[+d.cpol].on = el.checked; else if (d.fest) festState(d.fest).on = el.checked;
+    else if (d.trpol) { city.policies.transitUpzone = el.checked; toast(el.checked ? 'Busy stations can grow taller now' : 'Station areas keep their old height limits'); }
     else if (el.id === 'hoodLabels') { showLabels = el.checked; labelKey = ''; } else if (el.id === 'techRandom') tech.random = el.checked; else if (el.id === 'techAll') { techAll = el.checked; render(); }
     else return;
     markDirty();

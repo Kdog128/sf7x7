@@ -31,6 +31,7 @@ export const POLICIES = [
   { k: 'noiseOrd', name: 'Noise ordinance', note: 'Quieter nights, duller venues', fx: { noiseMul: 0.7, buzzMul: 0.8 } },
   { k: 'parksFirst', name: 'Parks first', note: 'Green space counts for more', fx: { amenMul: 1.25, cost: 0.6 } },
   { k: 'slowStreets', name: 'Slow streets', note: 'Calmer residential streets', fx: { trafficMul: 0.92, sat: 0.02 } },
+  { k: 'transitUpzone', name: 'Upzone near transit', note: 'Taller, denser buildings near busy stations', fx: { sat: -0.01 } },   // the height lift is in transit.js todBonus
 ];
 const defaults = () => ({
   cfg: { money: 'unlimited', traffic: 'sim', landValue: true, parody: false, wxAuto: true, fog: true, rain: true, sunsets: true, fogAmt: 1, rainAmt: 1, gfx: 'auto', ui: 'bottom', sound: true, tips: true, era: 'today', start: 'empty', areas: 'grow', night: 'real' },
@@ -123,7 +124,8 @@ function blur(src, dst, rad) { // separable box blur
   for (let j = 0; j < LH; j++) { let s = 0; const row = j * LW; for (let i = -rad; i < LW; i++) { if (i + rad < LW) s += src[row + i + rad]; if (i - rad - 1 >= 0) s -= src[row + i - rad - 1]; if (i >= 0) tmp2[row + i] = s / (2 * rad + 1); } }
   for (let i = 0; i < LW; i++) { let s = 0; for (let j = -rad; j < LH; j++) { if (j + rad < LH) s += tmp2[(j + rad) * LW + i]; if (j - rad - 1 >= 0) s -= tmp2[(j - rad - 1) * LW + i]; if (j >= 0) dst[j * LW + i] = s / (2 * rad + 1); } }
 }
-export const STOP_R = { bus: 260, cable: 260, metro: 650, ferry: 520 };
+export const STOP_R = { bus: 260, cable: 260, metro: 650, ferry: 520, bart: 900, caltrain: 700 };
+export const transitFx = { busy: null };   // set by transit.js: busy stations, stamped as extra transit reach
 export const extraNoise = []; // transient sources from events: [x, z, radius, strength]
 export function recompute() {
   const g = grid, f = fx(), night = sim.time > 20 || sim.time < 3 ? 1 : 0.35;
@@ -148,7 +150,8 @@ export function recompute() {
       g.cap[lidx(x, z)] += lanes; if (hw) stamp(g.noise, x, z, 190, 0.3 * f.noiseMul, false);
     }
   }
-  for (const l of city.lines) for (let k = 0; k < l.stops.length; k += 2) stamp(g.transit, l.stops[k], l.stops[k + 1], STOP_R[l.type] * Math.max(K, 0.6), l.type === 'metro' ? 1 : 0.75, true);
+  for (const l of city.lines) for (let k = 0; k < l.stops.length; k += 2) stamp(g.transit, l.stops[k], l.stops[k + 1], STOP_R[l.type] * Math.max(K, 0.6), l.type === 'metro' || l.type === 'bart' || l.type === 'caltrain' ? 1 : 0.75, true);
+  if (transitFx.busy) for (const [x, z, r, v] of transitFx.busy()) stamp(g.transit, x, z, r, v * 0.6, true);
   for (const e of extraNoise) stamp(g.noise, e[0], e[1], e[2], e[3] * f.noiseMul, true);
   blur(g.dens, g.act, 4); blur(g.cap, tmp, 3);
   const simT = city.cfg.traffic === 'sim', useLv = city.cfg.landValue;
@@ -196,13 +199,14 @@ const TAX_EVENTS = [
   { name: 'Hotel tax surge', days: 2, text: 'Convention season filled every room.', inc: 1.1, fx: { C: 0.08 } },
   { name: 'State budget cut', days: 4, text: 'Sacramento sent less this year.', inc: 0.9 },
 ];
+const VEH_COST = { bus: 0.4, cable: 0.6, metro: 1, ferry: 1.2, bart: 3, caltrain: 2.5 };   // $K a day per vehicle in service
 export function dailyEconomy(roadsLen) {
   const f = fx(), t = city.tax, lvK = 0.6 + 0.8 * city.lvAvg, P = priceIndex();
   let incMul = 1; for (const e of city.taxEvents) if (e.inc) incMul *= e.inc;
-  const inc = { Residential: stats.pop * 0.0045 * (t.R / 9), Commercial: stats.jobsC * 0.006 * (t.C / 9), Office: stats.jobsO * 0.009 * (t.O / 9) * f.incO, Industrial: stats.jobsI * 0.007 * (t.I / 9), Visitors: city.tourism * 4 };
+  const inc = { Fares: (city.transitRiders || 0) * 0.0025, Residential: stats.pop * 0.0045 * (t.R / 9), Commercial: stats.jobsC * 0.006 * (t.C / 9), Office: stats.jobsO * 0.009 * (t.O / 9) * f.incO, Industrial: stats.jobsI * 0.007 * (t.I / 9), Visitors: city.tourism * 4 };
   let income = 0; for (const k in inc) { inc[k] *= lvK * incMul * P; income += inc[k]; }
   let up = 0; for (const b of buildings.values()) if (b.sp && CAT[b.sp]) up += CAT[b.sp].per ? CAT[b.sp].up * b.w * b.d : CAT[b.sp].up;
-  const exp = { Roads: roadsLen * 0.00006 * P, Services: up * P, Transit: city.lines.reduce((s, l) => s + 2 + (l.stops.length / 2) * 0.4, 0) * P, Policies: f.cost * (stats.pop / 1000) * P, Subsidies: 'RCOI'.split('').reduce((s, k) => s + (city.subsidy[k] ? 0.9 * (stats.pop / 1000) : 0), 0) * P };
+  const exp = { Roads: roadsLen * 0.00006 * P, Services: up * P, Transit: city.lines.reduce((s, l) => s + 2 + (l.stops.length / 2) * 0.4 + (l.vehicles || 2) * (VEH_COST[l.type] || 0.5), 0) * P, Policies: f.cost * (stats.pop / 1000) * P, Subsidies: 'RCOI'.split('').reduce((s, k) => s + (city.subsidy[k] ? 0.9 * (stats.pop / 1000) : 0), 0) * P };
   let expense = 0; for (const k in exp) expense += exp[k];
   city.income = income; city.expense = expense; city.breakdown = { inc, exp };
   if (city.cfg.money === 'budget') city.treasury += income - expense;

@@ -8,6 +8,7 @@ import { constructionTime } from './buildings.js';
 import { sim, yearOf, seasonOf } from './sim.js';
 import { city, grid, sample, STOP_R, bpos } from './city.js';
 import { culture } from './culture.js';
+import { isUnder, railType, defaultVehicles } from './transit.js';
 import { clamp, smoothstep, hash2 } from './util.js';
 
 const nkey = (x, z) => Math.round(x * 10) + '_' + Math.round(z * 10);
@@ -17,6 +18,8 @@ export const LINE_TYPES = {
   cable: { name: 'Cable car', color: '#8a2f2a', speed: 4.6, size: [2.4, 3.1, 8.4], body: 0x6e2b26, every: 420 },
   metro: { name: 'Metro', color: '#3f7fb8', speed: 15, size: [2.7, 3.5, 23], body: 0x9aa0a3, every: 1100 },
   ferry: { name: 'Ferry', color: '#3f9c8c', speed: 8, size: [8.5, 5.5, 34], body: 0xe6e4dc, every: 1800 },
+  bart: { name: 'BART', color: '#2f8fc8', speed: 26, size: [3.1, 3.7, 46], body: 0xc9ccc8, every: 2400, scale: [1.15, 1.05, 2] },
+  caltrain: { name: 'Caltrain', color: '#a8443a', speed: 22, size: [3.1, 4.6, 41], body: 0xd8d6cf, every: 3000, scale: [1.15, 1.3, 1.8] },
 };
 const CAR_COLS = [0x8c8f8a, 0x2f3438, 0xd6d2c6, 0x6f1f1c, 0x24364f, 0x4c5a4a, 0xa89f8c, 0x55585c, 0x1f2023, 0xb9b3a3, 0x7a6450, 0x394a5a].map((h) => new THREE.Color(h));
 const BRIGHT = [0xd0514f, 0xe0a030, 0x4fa86a, 0x3f8fd0, 0x8a5fc8, 0xe07aa8, 0xf0d040, 0x40b8b0].map((h) => new THREE.Color(h));
@@ -166,7 +169,7 @@ export function makeLife(game) {
   // ---- transit ------------------------------------------------------------------------------------
   const lineGroup = new THREE.Group(); lineGroup.visible = false; scene.add(lineGroup);
   const stopMesh = inst(unit, lambert(), 1200, true), stopSign = inst(unit, glowMat(), 600), tvGlow = inst(unit, glowMat(), 320);
-  const tvMat = M.tintMaterial(), TV = { bus: inst(M.bus(), tvMat, 70, true), cable: inst(M.cableCar(), tvMat, 40, true), metro: inst(M.tram(), tvMat, 40, true), ferry: inst(M.ferry(), tvMat, 20, true) }, TVGLOW = { bus: [1.5, 0.75], cable: [1.5, 0.55], metro: [1.55, 0.95], ferry: [2.95, 0.9] };
+  const tvMat = M.tintMaterial(), TV = { bus: inst(M.bus(), tvMat, 70, true), cable: inst(M.cableCar(), tvMat, 40, true), metro: inst(M.tram(), tvMat, 40, true), ferry: inst(M.ferry(), tvMat, 20, true), bart: inst(M.tram(), tvMat, 40, true), caltrain: inst(M.tram(), tvMat, 20, true) }, TVGLOW = { bus: [1.5, 0.75], cable: [1.5, 0.55], metro: [1.55, 0.95], ferry: [2.95, 0.9], bart: [1.6, 1], caltrain: [2.1, 1.2] };
   let vehicles = [];
   function route(ax, az, bx, bz) { // shortest path along roads between two points near roads; null when there is none
     const A = roads.nearestSeg(ax, az, 70), B = roads.nearestSeg(bx, bz, 70); if (!A || !B) return null;
@@ -222,26 +225,41 @@ export function makeLife(game) {
     for (let pass = 0; pass < 2; pass++) { const out = [line[0]]; for (let k = 1; k < line.length - 1; k++) { const p = line[k - 1], c = line[k], n = line[k + 1]; out.push([c[0] + (p[0] - c[0]) * 0.25, c[1] + (p[1] - c[1]) * 0.25], [c[0] + (n[0] - c[0]) * 0.25, c[1] + (n[1] - c[1]) * 0.25]); } out.push(line[line.length - 1]); line = out; }
     return line.flat();
   }
+  // rail lines (BART, Caltrain) run straight between stations; others follow the roads, ferries the water.
+  // Each route is cut into surface and underground runs: tunnels draw faint, vehicles in them are hidden,
+  // a portal stands where a line goes under, and underground stops get a station entrance instead of a shelter.
+  const straight = (x0, z0, x1, z1) => { const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 40)), out = []; for (let k = 0; k <= n; k++) out.push(x0 + ((x1 - x0) * k) / n, z0 + ((z1 - z0) * k) / n); return out; };
   function rebuildTransit() {
     for (const m of [...lineGroup.children]) { m.geometry.dispose(); m.material.dispose(); lineGroup.remove(m); }
     vehicles = []; let ns = 0, ng = 0, wet = null;
+    const box = (x, y, z, sx, sy, sz, c, dx = 0, dz = 1) => { if (ns < 1198) { put(stopMesh, ns, x, y, z, sx, sy, sz, dx, dz); stopMesh.setColorAt(ns++, col.set(c)); } };
     for (const l of city.lines) {
-      const T = LINE_TYPES[l.type], st = l.stops; let path = [];
+      const T = LINE_TYPES[l.type], st = l.stops, rail = railType(l.type); let path = [];
       for (let k = 0; k + 3 < st.length; k += 2) {
-        let leg = l.type === 'ferry' ? waterRoute(st[k], st[k + 1], st[k + 2], st[k + 3], wet || (wet = waterGrid())) : route(st[k], st[k + 1], st[k + 2], st[k + 3]); if (!leg || leg.length < 4) leg = [st[k], st[k + 1], st[k + 2], st[k + 3]];
+        let leg = rail ? straight(st[k], st[k + 1], st[k + 2], st[k + 3]) : l.type === 'ferry' ? waterRoute(st[k], st[k + 1], st[k + 2], st[k + 3], wet || (wet = waterGrid())) : route(st[k], st[k + 1], st[k + 2], st[k + 3]); if (!leg || leg.length < 4) leg = [st[k], st[k + 1], st[k + 2], st[k + 3]];
         if (path.length) leg = leg.slice(2); path.push(...leg);
       }
       const clean = []; for (let k = 0; k < path.length; k += 2) if (!clean.length || Math.hypot(path[k] - clean[clean.length - 2], path[k + 1] - clean[clean.length - 1]) > 0.5) clean.push(path[k], path[k + 1]);
       l.path = clean; if (clean.length < 4) continue;
-      const cum = cumLen(clean), len = cum[cum.length - 1];
-      const mat = new THREE.MeshBasicMaterial({ color: l.color || T.color, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 });
-      const mesh = new THREE.Mesh(previewGeometry(clean, l.type === 'ferry' ? 5 : 2.2), mat); mesh.renderOrder = 4; mesh.frustumCulled = false; lineGroup.add(mesh);
-      const rec = { pts: clean, cum, len }, n = clamp(Math.round(len / T.every), 1, 6);
+      const cum = cumLen(clean), len = cum[cum.length - 1], under = [], runs = [[], []];   // runs[0] surface, runs[1] underground: lists of polylines
+      let cur = null, was = -1;
+      for (let k = 0; k + 3 < clean.length; k += 2) {
+        const u = isUnder(l.type, (clean[k] + clean[k + 2]) / 2, (clean[k + 1] + clean[k + 3]) / 2) ? 1 : 0;
+        if (u !== was) { if (was >= 0) { const dx = clean[k + 2] - clean[k], dz = clean[k + 3] - clean[k + 1], dl = Math.hypot(dx, dz) || 1; box(clean[k], roadY(clean[k], clean[k + 1]), clean[k + 1], 7, 4.2, 9, 0x8d8a83, dx / dl, dz / dl); box(clean[k], roadY(clean[k], clean[k + 1]) + 4.2, clean[k + 1], 7.6, 0.6, 9.6, 0x6f6c66, dx / dl, dz / dl); } cur = [clean[k], clean[k + 1]]; runs[u].push(cur); was = u; if (u) under.push([cum[k / 2], cum[k / 2]]); }
+        cur.push(clean[k + 2], clean[k + 3]); if (u) under[under.length - 1][1] = cum[k / 2 + 1];
+      }
+      for (const u of [0, 1]) for (const run of runs[u]) {
+        if (run.length < 4) continue;
+        const mat = new THREE.MeshBasicMaterial({ color: l.color || T.color, transparent: true, opacity: u ? 0.32 : 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 });
+        const mesh = new THREE.Mesh(previewGeometry(run, l.type === 'ferry' ? 5 : u ? 3.4 : rail ? 3 : 2.2), mat); mesh.renderOrder = 4; mesh.frustumCulled = false; lineGroup.add(mesh);
+      }
+      const rec = { pts: clean, cum, len, under }, n = clamp(l.vehicles || defaultVehicles(l, len), 1, 40);
       for (let k = 0; k < n; k++) vehicles.push({ l, T, rec, s: (len * (k + 0.5)) / n, dir: k % 2 ? -1 : 1, wait: 0, stopsAt: [] });
       for (let k = 0; k < st.length; k += 2) {
         const x = st[k], z = st[k + 1], water = l.type === 'ferry', y = water ? Math.max(heightAt(x, z), 0.4) : roadY(x, z);
-        if (ns < 1198) { put(stopMesh, ns, x, y, z, water ? 9 : 3.4, water ? 1.2 : 0.3, water ? 16 : 1.6); stopMesh.setColorAt(ns++, col.set(water ? 0x7a6450 : 0x8a8f92)); put(stopMesh, ns, x, y, z, 0.22, l.type === 'metro' ? 5.2 : 3.6, 0.22); stopMesh.setColorAt(ns++, col.set(0x3a3d40)); }
-        if (ng < 600) { put(stopSign, ng, x, y + (l.type === 'metro' ? 5.2 : 3.6), z, 1.5, 1.1, 0.3); stopSign.setColorAt(ng++, col.set(l.color || T.color)); }
+        if (isUnder(l.type, x, z) && heightAt(x, z) > 0.4) { box(x + 7, y, z, 4.5, 3.2, 3.2, 0x3a3d40); box(x + 7, y + 3.2, z, 5.2, 0.35, 4, l.color || T.color); }   // station entrance: a stair head with a canopy in the line colour
+        else { box(x, y, z, water ? 9 : rail ? 6 : 3.4, water ? 1.2 : 0.3, water ? 16 : rail ? 24 : 1.6, water ? 0x7a6450 : 0x8a8f92); box(x, y, z, 0.22, l.type === 'metro' || rail ? 5.2 : 3.6, 0.22, 0x3a3d40); }
+        if (ng < 600) { put(stopSign, ng, x, y + (l.type === 'metro' || rail ? 5.2 : 3.6), z, 1.5, 1.1, 0.3); stopSign.setColorAt(ng++, col.set(l.color || T.color)); }
       }
     }
     stopMesh.count = ns; stopSign.count = ng; stopMesh.instanceMatrix.needsUpdate = true; stopSign.instanceMatrix.needsUpdate = true;
@@ -249,12 +267,14 @@ export function makeLife(game) {
   }
   const recAt = (rec, d, out) => { const p = rec.pts, c = rec.cum, n = c.length; d = clamp(d, 0, rec.len); let k = 0; while (k < n - 2 && c[k + 1] < d) k++; const l = c[k + 1] - c[k] || 1, t = (d - c[k]) / l; out[2] = (p[k * 2 + 2] - p[k * 2]) / l; out[3] = (p[k * 2 + 3] - p[k * 2 + 1]) / l; out[0] = p[k * 2] + out[2] * l * t; out[1] = p[k * 2 + 1] + out[3] * l * t; };
   function stepTransit(dt, night) {
-    const cnt = { bus: 0, cable: 0, metro: 0, ferry: 0 }; let g = 0;
+    const cnt = { bus: 0, cable: 0, metro: 0, ferry: 0, bart: 0, caltrain: 0 }; let g = 0;
     for (const v of vehicles) {
-      if (v.wait > 0) v.wait -= dt; else { v.s += v.dir * v.T.speed * dt; if (v.s >= v.rec.len) { v.s = v.rec.len; v.dir = -1; v.wait = 3; } else if (v.s <= 0) { v.s = 0; v.dir = 1; v.wait = 3; } else if (Math.random() < dt * 0.02) v.wait = 2; }
+      const sm = v.l.sim, held = sm ? 2 + 4 * Math.max(0, sm.crowd - 0.8) + (sm.bunching ? 3 : 0) : 2;   // crowded lines dwell longer, and that is what bunches them
+      if (v.wait > 0) v.wait -= dt; else { v.s += v.dir * v.T.speed * dt; if (v.s >= v.rec.len) { v.s = v.rec.len; v.dir = -1; v.wait = 3; } else if (v.s <= 0) { v.s = 0; v.dir = 1; v.wait = 3; } else if (Math.random() < dt * 0.02) v.wait = held; }
+      let hidden = false; for (const r of v.rec.under) if (v.s >= r[0] && v.s <= r[1]) { hidden = true; break; } if (hidden) continue;
       recAt(v.rec, v.s, o4); const [sx, , sz] = v.T.size, type = v.l.type, ferry = type === 'ferry', off = ferry ? 0 : 2.4 * v.dir, x = o4[0] - o4[3] * off, z = o4[1] + o4[2] * off, y = ferry ? -0.75 : roadY(x, z) + 0.12;
       const mesh = TV[type] || TV.bus, n = cnt[type] || 0; if (n >= mesh.instanceMatrix.count) continue; cnt[type] = n + 1;
-      put(mesh, n, x, y, z, 1, 1, 1, o4[2] * v.dir, o4[3] * v.dir); mesh.setColorAt(n, col.set(v.l.color || v.T.color));
+      const sc = v.T.scale; if (sc) put(mesh, n, x, y, z, sc[0], sc[1], sc[2], o4[2] * v.dir, o4[3] * v.dir); else put(mesh, n, x, y, z, 1, 1, 1, o4[2] * v.dir, o4[3] * v.dir); mesh.setColorAt(n, col.set(v.l.color || v.T.color));
       if (night > 0.25 && g < 318) { const gl = TVGLOW[type] || TVGLOW.bus; put(tvGlow, g, x, y + gl[0], z, sx * (ferry ? 0.9 : 0.99), gl[1], sz * (ferry ? 0.6 : 0.84), o4[2], o4[3]); tvGlow.setColorAt(g++, col.setRGB(1.5, 1.25, 0.8)); }
     }
     for (const k in TV) { const m = TV[k]; m.count = cnt[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
