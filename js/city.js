@@ -248,7 +248,7 @@ export function paintOverlay(kind) {
 export function serializeCity() {
   const rle = []; let v = grid.hood[0], n = 0; for (let c = 0; c < N; c++) { if (grid.hood[c] === v) n++; else { rle.push(v, n); v = grid.hood[c]; n = 1; } } rle.push(v, n);
   const { cfg, treasury, tax, hoodTax, subsidy, policies, custom, taxEvents, hist, hoodNames, lines, nextLine, feed, heat: h, moods, junctions, follow } = city;
-  return { cfg, treasury: Math.round(treasury), tax, hoodTax, subsidy, policies, custom, taxEvents, hist, hoodNames, hoods: rle, lines: lines.map(({ sim: _, ...l }) => l), nextLine, feed: feed.slice(0, 40), heat: h, moods: moods || [], junctions: junctions || {}, follow: follow || null };
+  return { cfg, treasury: Math.round(treasury), tax, hoodTax, subsidy, policies, custom, taxEvents, hist, hoodNames, hoods: rle, lines: lines.map(({ sim: _s, path: _p, ...l }) => l), nextLine, feed: feed.slice(0, 40), heat: h, moods: moods || [], junctions: junctions || {}, follow: follow || null };
 }
 export function loadCity(d) {
   resetCity2(false); if (!d) return;
