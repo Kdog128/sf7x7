@@ -308,8 +308,10 @@ export function makeUI(game) {
     const ul = $('cloudList'); $('syncCode').value = syncCode(); $('cloudNote').textContent = isPersisted() ? '' : 'This browser blocks cookies here, so copy your sync code from below to find these saves again.';
     ul.innerHTML = '<li class="meta">Loading saves</li>';
     try { cloudRows = await cloud.list(); ul.innerHTML = cloudRows.length ? cloudRows.map((r) => rowHtml(r, false)).join('') : '<li class="meta">No cloud saves yet. Name the city and press Save.</li>'; icons(); }
-    catch (x) { ul.innerHTML = ''; err(x.message); }
+    catch (x) { ul.innerHTML = failRow(x); }
   }
+  // a failed cloud list stays visible with its reason and a way to try again, instead of an empty list
+  const failRow = (x) => `<li class="cloud-fail" role="alert"><span>${esc(x.message)}</span>${x.kind === 'rejected' ? '' : '<button class="btn sm" data-retry>Try again</button>'}</li>`;
   const defaultName = () => `San Francisco ${yearOf()}`;
   async function cloudSave(id = null, name = null) {
     err(''); const d = serialize(game), nmv = name || $('saveName').value.trim() || defaultName();
@@ -331,7 +333,7 @@ export function makeUI(game) {
       else if (act === 'del') { ask(`Delete the cloud save "${r.name}"?`, async () => { try { await cloud.remove(id); if (game.cloudId === id) game.cloudId = null; await renderCloud(); } catch (x) { err(x.message); } }, 'Delete save'); }
     } catch (x) { (fromTitle ? titleErr : err)(x.message); toast(x.message, 'warn'); }
   }
-  $('cloudList').addEventListener('click', (e) => { const b = e.target.closest('[data-c]'), li = e.target.closest('li[data-id]'); if (b && li) cloudAction(li, b.dataset.c, false); });
+  $('cloudList').addEventListener('click', (e) => { if (e.target.closest('[data-retry]')) return renderCloud(); const b = e.target.closest('[data-c]'), li = e.target.closest('li[data-id]'); if (b && li) cloudAction(li, b.dataset.c, false); });
   $('syncUse').addEventListener('click', () => { try { setSyncCode($('syncCode').value); err(''); renderCloud(); toast('Sync code set'); } catch (x) { err(x.message); } });
   function openMenu(open) { $('menu').hidden = !open; if (open) { renderSlots(); err(''); $('confirm').hidden = true; $('saveName').value = game.cloudName || defaultName(); refresh(); renderCloud(); $('menuClose').focus(); } else $('menuBtn').focus(); }
   const ask = (msg, fn, label = 'Replace city') => { pending = fn; $('confirmMsg').textContent = msg; $('confirmYes').textContent = label; $('confirm').hidden = false; $('confirmYes').focus(); $('confirm').scrollIntoView({ block: 'nearest' }); };
@@ -403,12 +405,13 @@ export function makeUI(game) {
     const x = e.target.closest('[data-ex]'); if (x) { titleErr(''); x.disabled = true; game.loadExample(x.dataset.ex).then(() => showPresets(false)).catch((err) => titleErr(err.message)).finally(() => { x.disabled = false; }); return; }
     const b = e.target.closest('[data-k]'); if (b) { showPresets(false); go(b.dataset.k); }
   });
-  $('startCloud').addEventListener('click', async () => {
-    const box = $('titleCloud'); if (!box.hidden) { box.hidden = true; return; } box.hidden = false; titleErr(''); box.innerHTML = '<p class="note">Loading saves</p>';
-    try { cloudRows = await cloud.list(); box.innerHTML = `<ul class="slots">${cloudRows.map((r) => rowHtml(r, true)).join('') || '<li class="meta">No cloud saves for this browser yet.</li>'}</ul><div class="row"><button class="btn sm ghost" id="titleImport">Import from a file</button></div>`; icons(); $('titleImport').addEventListener('click', pickFile); }
-    catch (x) { box.innerHTML = ''; titleErr(x.message); }
-  });
-  $('titleCloud').addEventListener('click', (e) => { const b = e.target.closest('[data-c]'), li = e.target.closest('li[data-id]'); if (b && li) cloudAction(li, b.dataset.c, true); });
+  async function titleCloudList() {
+    const box = $('titleCloud'); titleErr(''); box.innerHTML = '<p class="note">Loading saves</p>';
+    let rows; try { cloudRows = await cloud.list(); rows = cloudRows.map((r) => rowHtml(r, true)).join('') || '<li class="meta">No cloud saves for this browser yet.</li>'; } catch (x) { rows = failRow(x); }
+    box.innerHTML = `<ul class="slots">${rows}</ul><div class="row"><button class="btn sm ghost" id="titleImport">Import from a file</button></div>`; icons(); $('titleImport').addEventListener('click', pickFile);
+  }
+  $('startCloud').addEventListener('click', () => { const box = $('titleCloud'); if (!box.hidden) { box.hidden = true; return; } box.hidden = false; titleCloudList(); });
+  $('titleCloud').addEventListener('click', (e) => { if (e.target.closest('[data-retry]')) return titleCloudList(); const b = e.target.closest('[data-c]'), li = e.target.closest('li[data-id]'); if (b && li) cloudAction(li, b.dataset.c, true); });
   renderSetup();
 
   // ---- quick tips -------------------------------------------------------------------------------------

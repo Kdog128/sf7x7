@@ -182,7 +182,7 @@ function tick(dt) {
   game.ui.frame();
   if (game.mode === 'play' && !game.readOnly) {
     autoAcc += dt; if (autoAcc > 180) { autoAcc = 0; if (stats.count || roads.segs.size) { saveSlot(game, 3); if (!game.cloudId) game.ui.toast('Autosaved'); } }
-    cloudAcc += dt; if (cloudAcc > 300) { cloudAcc = 0; if (game.cloudId) { const d = serialize(game); cloud.save(game.cloudName || 'San Francisco', metaOf(d), d, game.cloudId).then(() => game.ui.toast('Saved to the cloud')).catch(() => {}); } }
+    cloudAcc += dt; if (cloudAcc > 300) { cloudAcc = 0; if (game.cloudId) { const d = serialize(game); cloud.save(game.cloudName || 'San Francisco', metaOf(d), d, game.cloudId).then(() => game.ui.toast('Saved to the cloud')).catch((x) => game.ui.toast(`Cloud autosave failed. ${x.message} Export to file keeps a copy.`, 'warn')); } }   // tries again in 5 minutes
   }
 }
 let post3 = null; // bloom and colour grade; built on first use so a failure leaves the plain renderer working

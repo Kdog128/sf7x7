@@ -459,3 +459,6 @@ button.link:hover { text-decoration: underline; }
 }
 /* dev-only perf readout (?perf=1), js/perf.js */
 .perf-hud { position: fixed; left: 8px; top: 8px; z-index: 50; margin: 0; pointer-events: none; font: 11px/1.45 ui-monospace, Menlo, monospace; color: #d8f0cf; background: oklch(0.15 0.01 75 / 0.72); padding: 6px 8px; border-radius: 4px; white-space: pre; }
+/* a cloud list that failed to load: the reason and a retry, in the list's own place */
+.slots li.cloud-fail { grid-template-columns: 1fr auto; border-color: color-mix(in oklch, var(--danger) 45%, transparent); color: var(--danger); font-size: var(--text-sm); }
+.slots li.cloud-fail .btn { color: var(--text); }
