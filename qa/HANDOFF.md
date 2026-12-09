@@ -18,7 +18,7 @@ Last updated: 2026-12-09 05:00 UTC, by `sf7x7-deep-work` (Claude): Phase 8 done,
 | 5 Permit queue and NIMBY | `murmur/phase-5-permits` | https://github.com/Kdog128/sf7x7/pull/25 (base `murmur/phase-4-coverage-balance`) | **Merged** into `main` by the owner (2026-12-09 04:34, the whole stack at once). Notes: `qa/PERMITS.md`. Save v3. |
 | 6 Microclimates | `murmur/phase-6-microclimates` | https://github.com/Kdog128/sf7x7/pull/27 (base `murmur/phase-5-permits`) | **Merged** into `main` by the owner (2026-12-09 04:34, the whole stack at once). Notes: `qa/MICROCLIMATE.md`. |
 | 7 Claude citizen feed | `murmur/phase-7-ai-feed` | https://github.com/Kdog128/sf7x7/pull/28 (base `murmur/phase-6-microclimates`) | **Merged** into `main` by the owner (2026-12-09 04:34, the whole stack at once). Notes: `qa/AIFEED.md`. |
-| 8 Timelapse export | `murmur/phase-8-timelapse` | PHASE8PR (base `main`) | Done, PR open. Notes: `qa/TIMELAPSE.md`. |
+| 8 Timelapse export | `murmur/phase-8-timelapse` | https://github.com/Kdog128/sf7x7/pull/33 (base `main`) | Done, PR open. Notes: `qa/TIMELAPSE.md`. |
 | 9 Final QA and report | `murmur/phase-9-final-qa` | — | **In progress** (see section 5) |
 | 10 Visual pass (added by the owner) | `murmur/phase-10-visual` | — | not started |
 | 11 Placement and snapping (added by the owner) | `murmur/phase-11-placement` | — | not started |
