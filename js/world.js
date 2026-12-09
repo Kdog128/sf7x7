@@ -1,4 +1,5 @@
 // Grid state for the city: zoning, road occupancy, building registry and the overlay texture.
+// Overlay byte per cell: bits 0-3 zone, 16 paved, 32 built, 64 held by a permit application.
 import * as THREE from 'three';
 import { MAP, heightAt, coastDist, HAS_AREAS, areaAt, areaOpen } from './terrain.js';
 
@@ -71,6 +72,7 @@ export function refreshOverlay(i0, j0, i1, j1) {
     const o = j * GX + i, b = bid[o];
     let v = zone[o];
     if (b) { const B = buildings.get(b); v |= 32; if (B && B.zone !== 1 && !B.green) v |= 16; }
+    else if (held[o]) v |= 64;   // a lot held by a permit application: bare earth (terrain shader)
     overlay[o] = v;
   }
   overlayDirty = true;

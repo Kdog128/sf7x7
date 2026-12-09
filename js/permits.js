@@ -8,7 +8,7 @@
 // (the Permits tab) and save.js (the queue is saved).
 import * as THREE from 'three';
 import { MAP } from './terrain.js';
-import { CELL, GX, zone, bid, held, buildings, removeBuilding, ZONES, inGrid } from './world.js';
+import { CELL, GX, zone, bid, held, buildings, removeBuilding, refreshOverlay, ZONES, inGrid } from './world.js';
 import { sim, spawn } from './sim.js';
 import { design } from './buildings.js';
 import { CAT } from './structures.js';
@@ -68,7 +68,7 @@ export const denyOdds = (a, ctx) => clamp(0.22 + 0.06 * ctx.locked + 0.15 * ctx.
 export const fastCost = (a) => (city.cfg.money === 'budget' ? Math.round((a.kind === 'build' ? (CAT[a.key].cost || 500) * 0.25 : 40 + 12 * a.floors) * priceIndex()) : FAST_CAPITAL + (a.appeal ? 2 : 0));
 
 // ---- filing --------------------------------------------------------------------------------------------
-function hold(a, v) { for (let j = a.j; j < a.j + a.d; j++) for (let i = a.i; i < a.i + a.w; i++) if (inGrid(i, j)) held[j * GX + i] = v; onCells(a.i - 1, a.j - 1, a.i + a.w, a.j + a.d); }
+function hold(a, v) { for (let j = a.j; j < a.j + a.d; j++) for (let i = a.i; i < a.i + a.w; i++) if (inGrid(i, j)) held[j * GX + i] = v; refreshOverlay(a.i, a.j, a.i + a.w - 1, a.j + a.d - 1); onCells(a.i - 1, a.j - 1, a.i + a.w, a.j + a.d); }
 function file(a) {
   const ctx = context(a), rnd = sim.rand;
   a.id = permits.nextId++; a.filed = sim.day; a.hood = ctx.hood; a.status = 'review';

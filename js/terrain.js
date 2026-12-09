@@ -341,9 +341,10 @@ export function buildTerrain(scene, zoneTex, GX, GZ) {
           if (lk > 0.0) diffuseColor.rgb = survey(diffuseColor.rgb, vWp, lk);
           float v = floor(texture2D(uZoneTex, cc).r * 255.0 + 0.5);
           float zone = mod(v, 16.0); float flags = floor(v / 16.0);
-          float paved = mod(flags, 2.0), dev = mod(floor(flags / 2.0), 2.0);
+          float paved = mod(flags, 2.0), dev = mod(floor(flags / 2.0), 2.0), held = mod(floor(flags / 4.0), 2.0);
           vec2 cell = cc * uCells; vec2 fw = fwidth(cell);
-          if (paved > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.295, 0.285) * (0.9 + 0.2 * dn), 0.94);
+          if (held > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.42, 0.31) * (0.85 + 0.3 * dn), 0.9);   // permit site: bare earth
+          else if (paved > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.295, 0.285) * (0.9 + 0.2 * dn), 0.94);
           else if (dev > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.27, 0.31, 0.2), 0.45);
           if (zone > 0.5) {
             vec3 zc = uZoneCols[int(zone)];
