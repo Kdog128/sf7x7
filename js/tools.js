@@ -11,8 +11,9 @@ import { dimsOf, siteOf, checkPlace, place, placeLot, placeAtSite, turnedLot, sn
 import { city, markDirty, paintHood, money, canAfford, spend, priceIndex, nm, roadCost } from './city.js';
 import { ignite, prebuiltCircuit, circuitOk, setCircuit, culture } from './culture.js';
 import { LINE_TYPES } from './life.js';
+import { railType, unlocked, unlockNote } from './transit.js';
 
-const LINE_NAMES = { bus: ['1 California', '5 Fulton', '14 Mission', '22 Fillmore', '38 Geary', '49 Van Ness', '7 Haight', '24 Divisadero', '29 Sunset', '30 Stockton', '44 O\'Shaughnessy', '48 Quintara'], cable: ['Powell and Hyde', 'Powell and Mason', 'California Street'], metro: ['N Judah', 'J Church', 'K Ingleside', 'L Taraval', 'M Ocean View', 'T Third'], ferry: ['Sausalito Ferry', 'Alameda Ferry', 'Tiburon Ferry', 'Oakland Ferry', 'Vallejo Ferry'] };
+const LINE_NAMES = { bart: ['BART Richmond line', 'BART Fremont line', 'BART Pittsburg line', 'BART Dublin line'], caltrain: ['Caltrain local', 'Caltrain express'], bus: ['1 California', '5 Fulton', '14 Mission', '22 Fillmore', '38 Geary', '49 Van Ness', '7 Haight', '24 Divisadero', '29 Sunset', '30 Stockton', '44 O\'Shaughnessy', '48 Quintara'], cable: ['Powell and Hyde', 'Powell and Mason', 'California Street'], metro: ['N Judah', 'J Church', 'K Ingleside', 'L Taraval', 'M Ocean View', 'T Third'], ferry: ['Sausalito Ferry', 'Alameda Ferry', 'Tiburon Ferry', 'Oakland Ferry', 'Vallejo Ferry'] };
 const LINE_COLS = ['#c2572f', '#3f7fb8', '#3f9c8c', '#b8862c', '#8a5fc8', '#b84a6a', '#5f9c4a', '#6a7f8c'];
 
 export function makeTools(game) {
@@ -21,7 +22,7 @@ export function makeTools(game) {
     tool: 'inspect', roadType: 'street', roadMode: 'straight', zoneId: 1, zoneMode: 'brush', brush: 3,
     snapGrid: true, snapAngle: true, blockW: 96, blockH: 176, blocksX: 3, blocksZ: 3, stampRot: 0, clip: null, scroll: 'auto', chain: null, ctrl: null, selected: null, hover: null,
     buildCat: 'park', buildKey: 'park', buildRot: 2, buildTurn: 0, buildSnap: true, fillMode: 'design', fill: { items: { tree: true, bench: true, lamp: true, planter: false, fountain: false, plaza: false }, density: 0.5, prompt: '' },
-    lineType: 'bus', lineDraft: null, terraMode: 'raise', terraSize: 90, lockMode: 'lock', disaster: 'fire', quakeMag: 6.5, circuitMode: 'prebuilt', circuitDraft: null, hoodId: 0, hoodSize: 160,
+    lineType: 'bus', lineDraft: null, lineSel: null, lineEdit: null, extendId: null, terraMode: 'raise', terraSize: 90, lockMode: 'lock', disaster: 'fire', quakeMag: 6.5, circuitMode: 'prebuilt', circuitDraft: null, hoodId: 0, hoodSize: 160,
   };
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), keys = new Set();
   let drag = null, lastPtr = { x: 0, y: 0 }, hoverDirty = false;
@@ -282,7 +283,8 @@ export function makeTools(game) {
       if (T.terraMode === 'pier') { if (drag && drag.mode === 'pier') addPreview([drag.a.x, drag.a.z, h.x, h.z], Math.max(12, T.terraSize * 0.35)); else terrainU.uBrush.value.set(h.x, h.z, Math.max(12, T.terraSize * 0.35), 1); }
       else terrainU.uBrush.value.set(h.x, h.z, T.terraSize, 1);
     }
-    if (T.tool === 'transit' && h) {
+    if (T.tool === 'transit' && h && drag && drag.mode === 'stop' && drag.moved) { const l = city.lines.find((q) => q.id === T.lineSel), s = snapStop(h); if (l && s) { const p = l.stops.slice(); p[drag.k * 2] = s.x; p[drag.k * 2 + 1] = s.z; addPreview(p, 3, true); } }
+    else if (T.tool === 'transit' && h) {
       const s = snapStop(h); if (T.lineDraft && T.lineDraft.length >= 2) { const d = T.lineDraft.slice(); if (s) d.push(s.x, s.z); if (d.length >= 4) addPreview(d, 3, true); }
       if (s) addPreview([s.x - 5, s.z, s.x + 5, s.z], 5, true); else addPreview([h.x - 4, h.z, h.x + 4, h.z], 4, false);
     }
@@ -328,24 +330,27 @@ export function makeTools(game) {
   // ---- transit ------------------------------------------------------------------------------------
   function snapStop(h) {
     if (T.lineType === 'ferry') { const d = coastDist(h.x, h.z); return Math.abs(d) < 110 ? { x: Math.round(h.x), z: Math.round(h.z) } : null; }
+    if (railType(T.lineType)) return heightAt(h.x, h.z) > 0.6 && !lockedAt(h.x, h.z) ? { x: Math.round(h.x), z: Math.round(h.z) } : null;   // stations anywhere on open land: the tracks run their own way
     const s = roads.nearestSeg(h.x, h.z, 70); return s && s.seg.type !== 'highway' ? { x: Math.round(s.x * 10) / 10, z: Math.round(s.z * 10) / 10 } : null;
   }
   function transitClick(g) {
-    const s = snapStop(g); if (!s) return game.ui.toast(T.lineType === 'ferry' ? 'Ferry stops go on the shore' : 'Stops go on a street', 'warn');
+    if (!unlocked(T.lineType)) return game.ui.toast(unlockNote(), 'warn');
+    const s = snapStop(g); if (!s) return game.ui.toast(T.lineType === 'ferry' ? 'Ferry stops go on the shore' : railType(T.lineType) ? 'Stations go on dry, open land' : 'Stops go on a street', 'warn');
     const d = T.lineDraft || (T.lineDraft = []); if (d.length >= 2 && Math.hypot(s.x - d[d.length - 2], s.z - d[d.length - 1]) < 30) return api.finish();
     if (d.length >= 60) return game.ui.toast('A line can have 30 stops', 'warn'); d.push(s.x, s.z);
   }
-  const copyLines = () => city.lines.map((l) => ({ id: l.id, type: l.type, name: l.name, color: l.color, stops: l.stops.slice() }));
+  const copyLines = () => city.lines.map((l) => ({ ...l, stops: l.stops.slice() }));
   undo.setLines = (ls) => { city.lines = ls.map((l) => ({ ...l, stops: l.stops.slice() })); game.life.rebuildTransit(); markDirty(); game.ui.refresh(true); };
   function finishLine() {
     const d = T.lineDraft; T.lineDraft = null; if (!d || d.length < 4) return;
     let len = 0; for (let k = 2; k < d.length; k += 2) len += Math.hypot(d[k] - d[k - 2], d[k + 1] - d[k - 1]);
-    const cost = ({ bus: 4, cable: 30, metro: 120, ferry: 40 }[T.lineType] * (len / 1000) + (d.length / 2) * 3) * priceIndex(); if (!canAfford(cost)) return game.ui.toast(`Not enough in the treasury (${money(cost)})`, 'warn');
+    if (T.extendId) { const id = T.extendId; T.extendId = null; return game.transit.extend(id, d.slice(2)); }   // the draft started at the line's last stop
+    const cost = ({ bus: 4, cable: 30, metro: 120, ferry: 40, bart: 900, caltrain: 200 }[T.lineType] * (len / 1000) + (d.length / 2) * 3) * priceIndex(); if (!canAfford(cost)) return game.ui.toast(`Not enough in the treasury (${money(cost)})`, 'warn');
     const before = copyLines(), same = city.lines.filter((l) => l.type === T.lineType).length, names = LINE_NAMES[T.lineType];
-    city.lines.push({ id: city.nextLine++, type: T.lineType, name: names[same] || `${LINE_TYPES[T.lineType].name} ${same + 1}`, color: T.lineType === 'cable' ? '#8a2f2a' : LINE_COLS[(city.nextLine + 6) % LINE_COLS.length], stops: d });
-    undo.begin('transit line'); undo.logCash(spend(cost)); undo.logLines(before, copyLines()); undo.commit(); game.life.rebuildTransit(); markDirty(); game.ui.toast(`${city.lines[city.lines.length - 1].name} is running`);
+    city.lines.push({ id: city.nextLine++, type: T.lineType, name: names[same] || `${LINE_TYPES[T.lineType].name} ${same + 1}`, color: T.lineType === 'cable' ? '#8a2f2a' : LINE_TYPES[T.lineType].scale ? LINE_TYPES[T.lineType].color : LINE_COLS[(city.nextLine + 6) % LINE_COLS.length], stops: d });
+    undo.begin('transit line'); undo.logCash(spend(cost)); undo.logLines(before, copyLines()); undo.commit(); game.life.rebuildTransit(); game.transit.simulate(); markDirty(); game.ui.toast(`${city.lines[city.lines.length - 1].name} is running`);
   }
-  function removeLine(id) { const before = copyLines(); city.lines = city.lines.filter((l) => l.id !== id); undo.begin('remove line'); undo.logLines(before, copyLines()); undo.commit(); game.life.rebuildTransit(); markDirty(); }
+  function removeLine(id) { const before = copyLines(); city.lines = city.lines.filter((l) => l.id !== id); if (T.lineSel === id) T.lineSel = null; undo.begin('remove line'); undo.logLines(before, copyLines()); undo.commit(); game.life.rebuildTransit(); game.transit.simulate(); markDirty(); }
   // ---- historic locks and disasters ----------------------------------------------------------------
   function lockRect(a, g) {
     const on = T.lockMode === 'lock', ids = new Set(); let n = 0;
@@ -377,6 +382,7 @@ export function makeTools(game) {
         else drag = { ...base, mode: 'click' };
       } else if (T.tool === 'bulldoze') drag = { ...base, mode: 'brect', a: g };
       else if (T.tool === 'build') { const c = CAT[T.buildKey]; drag = T.buildKey === 'smartfill' ? { ...base, mode: 'fillrect', a: g } : c && c.rect ? { ...base, mode: 'srect', a: g } : { ...base, mode: 'click' }; }
+      else if (T.tool === 'transit' && T.lineSel && !T.lineDraft && game.transit.stopNear(T.lineSel, g.x, g.z, Math.max(18, rig.dist * 0.02)) >= 0) drag = { ...base, mode: 'stop', k: game.transit.stopNear(T.lineSel, g.x, g.z, Math.max(18, rig.dist * 0.02)) };
       else if (T.tool === 'transit' || T.tool === 'disaster') drag = { ...base, mode: 'click' };
       else if (T.tool === 'lock') drag = { ...base, mode: 'lrect', a: g };
       else if (T.tool === 'terrain') drag = T.terraMode === 'pier' ? { ...base, mode: 'pier', a: g } : { ...base, mode: 'sculpt', acc: 1 };
@@ -415,6 +421,7 @@ export function makeTools(game) {
     if (d.mode === 'brush') undo.commit();
     else if (d.mode === 'rotate') { if (!d.moved && T.tool === 'road') { T.chain = null; T.ctrl = null; } }
     else if (d.mode === 'pan') { if (!d.moved && d.click) { T.selected = pickBuilding(e.clientX, e.clientY); if (T.selected || !g) game.ui.showInfo(T.selected); else { const n = roads.nearestSeg(g.x, g.z, clamp(rig.dist * 0.02, 8, 30)); if (n && game.ui.showRoad) { T.roadSel = n.seg.id; game.ui.showRoad(n.seg.id); } else game.ui.showInfo(null); } } }
+    else if (d.mode === 'stop') { if (d.moved && g) { const s = snapStop(g); if (s) game.transit.moveStop(T.lineSel, d.k, s.x, s.z); else game.ui.toast('A stop can\'t go there', 'warn'); } else if (T.lineEdit === 'split') { game.transit.split(T.lineSel, d.k); T.lineEdit = null; } }
     else if (d.mode === 'crect') { if (g && d.moved) copyRect(d.a, g); }
     else if (d.mode === 'zrect') { if (g) { undo.begin('zone'); Z.rect(d.a, g, T.zoneId); undo.commit(); } }
     else if (d.mode === 'brect') { if (d.moved && g && Math.hypot(g.x - d.a.x, g.z - d.a.z) > 6) bulldozeRect(d.a, g); else bulldozeAt(e.clientX, e.clientY, g); }

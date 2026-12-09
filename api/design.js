@@ -2,7 +2,9 @@
 // POST { prompt, site: encodeSite(...) from js/plan.js, variant, segment, session } -> { plan, source, cached }
 // Claude returns the plan through structured outputs in the fixed PLAN_SCHEMA; the game validates and places it.
 //
-// Environment: ANTHROPIC_API_KEY (without it: 503 and the game uses its built-in planner), ANTHROPIC_MODEL
+// Without a key or past a limit it answers 200 { plan: null, error: 'not configured' | 'limit' }, so the browser falls back
+// to the built-in planner without a failed request in the console.
+// Environment: ANTHROPIC_API_KEY, ANTHROPIC_MODEL
 // (default claude-haiku-5-5), DESIGN_DAILY_CAP (Claude calls per instance per day, default 300),
 // DESIGN_MOCK=1 (answer with the built-in planner, labelled "mock", for tests and previews without a key).
 // Limits and the cache live in memory, so they hold per warm instance, not across every instance.
@@ -70,13 +72,13 @@ export function makeHandler({ fetch: fetchFn = globalThis.fetch, env = process.e
     const prompt = String(body.prompt || '').replace(/\s+/g, ' ').trim().slice(0, 300) || 'a pleasant public space for the neighborhood';
     const variant = Math.max(0, Math.min(20, body.variant | 0)), segment = /^\d{1,2} of \d{1,2}$/.test(body.segment || '') ? body.segment : '';
     if (env.DESIGN_MOCK === '1') return send(res, 200, { plan: validatePlan(localPlan(prompt, decodeSite(site), { seed: variant + 1 }), site).plan, source: 'mock' });
-    const key = env.ANTHROPIC_API_KEY; if (!key) return send(res, 503, { error: 'not configured' });
+    const key = env.ANTHROPIC_API_KEY; if (!key) return send(res, 200, { plan: null, error: 'not configured' });
     const ck = hashText(JSON.stringify([prompt, site, variant, segment]));
     if (cache.has(ck)) return send(res, 200, { plan: cache.get(ck), source: 'claude', cached: true });
     // guardrails: per address per hour, per game session, per instance per day
     const t = now(), ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '').split(',')[0].trim(), hour = (byIp.get(ip) || []).filter((x) => t - x < 3600e3);
     const sid = String(body.session || '').slice(0, 16), d = new Date(t).toISOString().slice(0, 10); if (d !== day) { day = d; today = 0; }
-    if (hour.length >= 30 || (bySession.get(sid) || 0) >= 20 || today >= (+env.DESIGN_DAILY_CAP || 300)) return send(res, 429, { error: 'limit' });
+    if (hour.length >= 30 || (bySession.get(sid) || 0) >= 20 || today >= (+env.DESIGN_DAILY_CAP || 300)) return send(res, 200, { plan: null, error: 'limit' });
     hour.push(t); byIp.set(ip, hour); bySession.set(sid, (bySession.get(sid) || 0) + 1); today++;
     try {
       const r = await fetchFn('https://api.anthropic.com/v1/messages', {

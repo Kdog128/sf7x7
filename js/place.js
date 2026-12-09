@@ -1,5 +1,5 @@
 // Placing structures, Smart-fill auto-detail, terraforming and the starting street layouts.
-import { MAP, K, ll, sculpt, MAPMODE, heightAt } from './terrain.js';
+import { MAP, K, ll, sculpt, MAPMODE, heightAt, HAS_AREAS, AREAS, areaOpen } from './terrain.js';
 import { CELL, GX, GZ, zone, road, bid, land, held, buildings, addBuilding, inGrid, toI, toJ, updateLand, refreshOverlay, footCells, turnBox, removeBuilding, state as W } from './world.js';
 import { needsPermit, fileBuild, withdraw, on as permitsOn } from './permits.js';
 import { ROAD_TYPES } from './roads.js';
@@ -7,7 +7,7 @@ import { lotBase } from './buildings.js';
 import { sim } from './sim.js';
 import { CAT } from './structures.js';
 import { city, priceIndex, canAfford, spend, money, nm, markDirty } from './city.js';
-import { counters, olyUnlocked } from './culture.js';
+import { counters, olyUnlocked, culture } from './culture.js';
 import { STREETS } from './data/streets.js';
 import { clamp, hash2 } from './util.js';
 
@@ -44,9 +44,16 @@ export function snapToStreet(game, key, x, z, range = 70, extra = 0) {
   for (let k = 0; k < 8; k++, back += 3) { L = turnedLot(key, s.x - nx * back, s.z - nz * back, ang); const cells = L.cells || footCells(L); if (!cells.some((o) => road[o])) break; }
   return L;
 }
+// why a structure can't be built yet ('' when it can): an event to win first, or a nearby city still closed
+export function lockWhy(c) {
+  if (c.needs === 'olympics' && !olyUnlocked()) return 'Win the Olympic bid first';
+  if (c.needs === 'expo' && culture.expo.stage !== 2) return "Win the World's Fair bid first";
+  const a = c.area && HAS_AREAS ? AREAS.findIndex((q) => q.k === c.area) : -1;
+  return a > 0 && !areaOpen(a) ? `Opens with ${AREAS[a].name}` : '';
+}
 export function checkPlace(key, i, j, w, d, relaxed = false, cells = null) {
   const c = CAT[key]; if (!c) return 'Unknown structure';
-  if (c.needs === 'olympics' && !olyUnlocked()) return 'Win the Olympic bid first';
+  const lock = lockWhy(c); if (lock) return lock;
   if (c.cat === 'landmark' && counters.has(key)) return `${nm(c.name)} is already built`;
   if (c.rect && c.min && (w < c.min || d < c.min)) return `Needs at least ${c.min * CELL} m on each side`;
   let n = 0, ok = 0;
@@ -60,6 +67,7 @@ export function checkPlace(key, i, j, w, d, relaxed = false, cells = null) {
     if (bid[o]) return 'Something is already built here'; if (held[o]) return 'A permit application holds this lot'; if (road[o] && !c.fixed) return 'A road is in the way';
     if (land[o]) ok++;
   }
+  if (c.water) return ok > n * 0.35 ? 'Needs open water by the shore' : '';   // houseboats float
   if (c.fixed) return ''; if (relaxed ? ok < n * 0.45 : ok < n) return relaxed ? 'Not enough land here. Fill the shore first.' : 'Needs flat, dry land';
   return '';
 }

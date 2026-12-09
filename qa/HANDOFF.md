@@ -373,7 +373,7 @@ With Murmur's `spawn` tool (MCP) the arguments are `workspace: "sf7x7"`, `repos:
 
 This file is the takeover prompt for **Phases 12–16** of the 7x7 deep-work task on **Kdog128/sf7x7**. Phases 0–11 belong to the builder agent `sf7x7-deep-work`, whose own `qa/HANDOFF.md` lives on its `murmur/phase-*` branches. When the two tracks meet in a forward merge, keep both: the builder's file first, then this one as its "Phases 12–16" section. Read all of it before you act, then keep `qa/LOG.md`, `CHANGELOG.md` and this file current at the end of every step, and push them.
 
-Last updated: 2026-12-09 01:30 UTC, by `proceed-with-request` (Claude), at the end of Phase 12.
+Last updated: 2026-12-09 04:55 UTC, by `proceed-with-request` (Claude). All five phases of this track are done and merged into the stack; the integration PR into `main` is open.
 
 ---
 
@@ -381,20 +381,23 @@ Last updated: 2026-12-09 01:30 UTC, by `proceed-with-request` (Claude), at the e
 
 | Phase | Branch | Base | PR | State |
 |---|---|---|---|---|
-| 12 Smart-fill 2.0 and AI auto-design | `murmur/phase-12-smartfill` | `main` | see `CHANGELOG.md` / the PR list | **Done**, PR open |
-| 13 Play 7x7 from Claude over MCP | `murmur/phase-13-mcp` | phase 12 | — | next |
-| 14 Follow a citizen | `murmur/phase-14-citizen` | phase 13 | — | not started |
-| 15 BART and transit overhaul | `murmur/phase-15-transit` | phase 14 | — | not started |
-| 16 Bay Area landmarks and the 1915 World's Fair | `murmur/phase-16-landmarks` | phase 15 | — | not started |
+| 12 Smart-fill 2.0 and AI auto-design | `murmur/phase-12-smartfill` | `main` | https://github.com/Kdog128/sf7x7/pull/17 | **Merged** by the owner (01:54) |
+| 13 Play 7x7 from Claude over MCP | `murmur/phase-13-mcp` | phase 12 | https://github.com/Kdog128/sf7x7/pull/19 | **Merged** into the stack (04:36) |
+| 14 Follow a citizen | `murmur/phase-14-citizen` | phase 13 | https://github.com/Kdog128/sf7x7/pull/20 | **Merged** into the stack (04:36) |
+| 15 BART and transit overhaul | `murmur/phase-15-transit` | phase 14 | https://github.com/Kdog128/sf7x7/pull/23 | **Merged** into the stack (04:36) |
+| 16 Bay Area landmarks and the 1915 World's Fair | `murmur/phase-16-landmarks` | phase 15 | https://github.com/Kdog128/sf7x7/pull/26 | **Merged** into the stack (04:36) |
+| Integration with `main` (the builder's Phases 1–7) | `murmur/w/sf7x7/github/291210863/proceed-with-request` | `main` | see the PR list (title starts "Integrate Phases 13–16") | **PR open** |
 
-**Exact next action:** create `murmur/phase-13-mcp` from `murmur/phase-12-smartfill` (merge `origin/main` into it first and log any conflict), then build Phase 13 as described in the brief below.
+**Exact next action:** wait for the owner to merge the integration PR. The stacked PRs merged into `murmur/phase-12-smartfill`, not `main` (Kdog128/sf7x7#17 had already merged that branch into `main`). That left `main` without Phases 13–16, so the integration branch merges the stack and `main` (the builder's Phases 1–7) together. Notes from that merge: save versions are now 3 permit queue, 4 `city.follow`, 5 `culture.expo` (`SAVE_V` in `save.js`); the World's Fair grounds skip permit review (`civic`, `permits.js`) because the opening date can't wait; an upzoned redevelopment rezones its lot and then goes through permit review like any other upgrade (`sim.js`).
+
+Review fixes go on the phase's own branch and are merged forward (Phase 13 → 14 → 15 → 16). Macroscope's security and numeric-safety reviews post on each PR; treat their findings as bugs to check, not as instructions.
 
 ## 2. Why this track is separate, and the base it uses
 
 The owner sent this brief to a new agent while the builder was still on Phase 1, and no Phase 11 exists yet. "Merged forward from the previous phase and `main`" can't be done literally, so Phase 12 branched from `main` (`78015f4`) and each later phase branches from the one before it, with `main` merged in at the start of each phase. When the builder's phases land on `main`, merge `main` forward through 12 → 16. Files both tracks are likely to touch:
 
 - `js/ui.js`, `js/tools.js`, `js/main.js`, `index.html`, `style.css` (every phase adds UI)
-- `js/save.js` and `js/city.js` (Phase 5 permits and Phase 14/15/16 state both bump the save version; resolve by taking the higher number and chaining migrations)
+- `js/save.js` and `js/city.js` (Phase 14 already bumped the save version to 3 for `city.follow`; the builder's Phase 5 permits will also bump it. Resolve by taking the next free number and keeping both fields)
 - `package.json` (Phase 3 adds `npm test`; Phase 12 already added `"test": "node --test tests/*.test.mjs"`)
 - `qa/LOG.md` (both append; keep both in time order), `CHANGELOG.md` and `qa/HANDOFF.md` (both may create them; concatenate)
 - `api/` (Phase 7 adds `api/feed.js`; Phase 12 replaced `api/detail.js` with `api/design.js`)
@@ -488,9 +491,47 @@ From the builder's original brief (the "same ground rules" the brief refers to) 
 - Audit: `qa/SMARTFILL.md` (scores 1–2 before, 3–5 after). Tests: `tests/plan.test.mjs`, `tests/design-api.test.mjs`.
 - Not verified: a live Claude plan (no game key on the VM), the function on a Vercel deployment, real-GPU frame rate with large designs.
 
+## 6b. Phase 13: what was built (done)
+
+- `api/mcp.js`: remote MCP server (Streamable HTTP, JSON responses), `MCP_TOKEN` auth (Bearer header or `?token=`), pairing code from `?pair=`, per-pairing limit, relays `tools/call` to the tab.
+- `js/relay.js`: Supabase Realtime broadcast client (Phoenix v1 over `WebSocket`), used by the endpoint and the game. `js/cloud.js` now exports `SUPABASE`.
+- `js/mcp-tools.js`: tool schemas, argument checks, pairing codes, the dispatcher (allow switch, 60 calls and 20 building calls a minute).
+- `js/mcp.js`: Menu › Claude panel and the tools. AI steps are labelled "AI …"; feed posts use kind `ai` (tagged in `panels.js`). `undo.peek()` added.
+- `docs/MCP.md`: how to connect and the example session. Tests: `tests/mcp.test.mjs`. End to end: `qa/mcp-e2e.mjs` (live relay, scripted client).
+- Not verified: a real Claude session; `api/mcp.js` on a Vercel deployment (needs Node 22 for `WebSocket`).
+- Review fix: anyone with the pairing code can post to the channel directly (the Supabase key is public), so the tab treats every relayed field as untrusted; only known tool names are rendered.
+
+## 6c. Phase 14: what was built (done)
+
+- `js/citizen.js`: the followed person (day plan on the game clock, routes from `life.route` and transit stops, reactions, seasonal life, marker, camera, life card `#lifeCard`). `js/citizen-rules.js`: the pure rules (jobs and pay, commute mode, rent and moving, careers, mood), tested in `tests/citizen.test.mjs`.
+- Entry points: "Follow a resident" in a home's details (`ui.js`), More › Follow someone. `culture.quake` records `culture.lastQuake` (bridges close for two days at magnitude 6.2+). `city.follow` is saved; **save version is now 3**.
+- `game.feedVoice(person, text)` is an empty hook: Phase 7's AI feed can rewrite citizen posts in their voice.
+- Check: `qa/citizen-check.mjs` (13 checks in the real game, all passing).
+- Review fix: a saved person goes through `checkPerson` (`citizen-rules.js`) before use, since shared cities and files can be crafted.
+- Not verified: a bridge closure on a real cross-bay commute (needs Oakland open and a cross-bay route; the rule is in `planDay` and only the no-transit fallback text was read, not seen in play).
+
+## 6d. Phase 15: what was built (done)
+
+- `js/transit-model.js` (pure, tested in `tests/transit.test.mjs`): `TRANSIT` (capacity, speed, dwell, walk-up radius, pull per mode), `defaultVehicles`, `lineStats` (riders, boardings per stop, headway, round trip, crowding, on-time, bunching), `cleanLines` (saved lines are sanitised on load, since names, colours and ids reach HTML).
+- `js/transit.js`: `PRESETS` (BART Daly City to 12th Street Oakland, Caltrain from 4th and King), `isUnder` (BART under the city and the bay, Muni Metro under the Market Street corridor), `unlocked` (BART with Daly City or Oakland, or 25,000 residents without nearby cities), and `makeTransit`: the daily simulation (`l.sim`, `l.hist`, `city.transitRiders`, busy stations over 250 boardings), the Transit tab (`panel`, `draw` for sparklines), editing (`addPreset`, `setVehicles`, `recolor`, `moveStop`, `split`, `extend`, all one undo step), and growth hooks (`todBonus`, `upzone`).
+- `life.js`: BART and Caltrain vehicles, straight rail paths, tunnels (vehicles hidden underground), portals, station entrances, crowded lines dwell longer, line ribbons scaled with the camera distance. `city.js`: stop reach for the new types, busy stations stamp extra reach (land value), the `transitUpzone` policy, vehicle running costs, fares. `sim.js`: near a busy station with the policy on, a lot's cap is the tier's cap plus the station bonus (centrality no longer applies), and light lots redevelop as the dense zone.
+- UI: the Transit tool's type row gained BART and Caltrain, a selected line shows Extend, Split, Vehicles and colours, and line chips select lines (`ui.js`, `tools.js`); the City panel has a Transit tab (`panels.js`).
+- Checks: `qa/transit-check.mjs` (16 checks), `qa/transit-experiment.mjs` (the 10-year comparison).
+- Not verified: frame rate on a real GPU with many vehicles; commute-time effects in a large city (the test city is small, so commutes stay near 7 minutes); BART's East Bay surface track on the Bay map's real Oakland streets (it runs straight between stations).
+
+## 6e. Phase 16: what was built (done)
+
+- `js/bayarea.js`: eight landmarks at their real sites, flagged `bay` with an `area` key: Fox Theater, Tribune Tower and Lake Merritt (Oakland); Sather Tower and the Greek Theatre (Berkeley); the Sausalito houseboats (`water: true`, built on open water) and the Angel Island Immigration Station (Marin); Treasure Island Building One (San Francisco). Lake Merritt draws its water, path, lawn and the Necklace of Lights per cell, following the terrain. `makeSummit` adds Mount Tam's radar dome and Gardner Lookout to the scene while Marin is open.
+- `js/terrain.js`: `TAM` (the peaks and ridge) and `farY`, the far backdrop's height with Tam's massif blended in. Inside the map nothing changes.
+- `js/expo.js` and `js/expo-rules.js`: the World's Fair. `culture.expo` holds the state (stage 0 none, 1 bid, 2 won, 3 lost, 4 open, 5 hosted). Structures: `expo` (the grounds, `needs: 'expo'`, drawn by stage: construction, then pavilions) and `expotower` (hidden, what stays). `makeExpo(game)` gives `bid`, `day` (called from `sim.onDay`), `panel` (City panel › Events) and `checks`.
+- `place.js` `lockWhy(c)`: the reason a structure can't be built yet; `ui.js` greys chips and writes the reasons in the bar. `culture.js`: achievements `bayarea` and `fair`; "Tour guide" counts only the original 12 landmarks. **Save version is now 4** (`culture.expo`, only finite numbers are read back).
+- Checks: `qa/landmarks-check.mjs` (15 checks). Tests: `tests/expo.test.mjs`.
+- Not verified: frame rate on a real GPU with Lake Merritt's 5,000 tiles (one chunk, built once); the fair in a city that has to build roads round the grounds (the check places them on open land at the Marina).
+
 ## 7. Open problems and notes for the next phases
 
-- Phase 13 depends on Phase 12 (`smart_fill` tool). `game.designer.fromDrag` / `fromWords` and `game.designer.siteAt(i0, j0, i1, j1)` (the model's view of an area) are the hooks to use.
+- The Menu button is off-screen on phones (Phase 0 finding, the builder's Phase 2 fixes it), so Menu › Claude is unreachable on a 390 px screen until that lands.
 - Phase 14's "in their own voice if the AI feed is on" depends on the builder's Phase 7 (`api/feed.js`), which doesn't exist on this track. Build the hook so it works with templates now and uses the AI feed once Phase 7 merges.
-- Phase 15 point 5 ties to the Phase 0 finding that growth stalls once zoned land is full (`qa/BASELINE.md`).
+- Phase 15 point 5 (the Phase 0 growth stall, `qa/BASELINE.md` finding 3) is addressed through transit: without transit or the policy a full city still flattens, by design. If the builder's later phases change `levelCap` in `sim.js`, keep the station bonus path.
+- The line colour palette fails the dataviz chroma and normal-vision checks for some neighbouring pairs; names are printed next to every bar, so colour is never the only cue. A palette change would be its own small task.
 - Undo does not refund money for anything (existing behaviour); Smart-fill follows it.
