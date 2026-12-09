@@ -1,0 +1,22 @@
+{
+ "01-cloud-error-pair.png": {
+  "sha256": "6402b8aeed85fe5bd8f5eaa7eb0e0982f04bf963ee2b6ab33a43a26d12eb2458",
+  "url": "https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a257ff-b03d-7d61-ad47-2f3ae21ddc59/44ec2ace-2150-48fd-80b5-d08232862155",
+  "id": "44ec2ace-2150-48fd-80b5-d08232862155"
+ },
+ "02-salesforce-compact-pair.png": {
+  "sha256": "1c91d5b3dc9fb8d7c5a70eb2da601706d91d535c95584286f7366e90933c3248",
+  "url": "https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a257ff-b03d-7d61-ad47-2f3ae21ddc59/bdc578bd-41c9-4071-87e1-efb06f99fef4",
+  "id": "bdc578bd-41c9-4071-87e1-efb06f99fef4"
+ },
+ "03-east-edge-pair.png": {
+  "sha256": "fe4b9c464bc1d4dc85f2da6e5bebd57a0ebeba9d280361169176594c19ff23f2",
+  "url": "https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a257ff-b03d-7d61-ad47-2f3ae21ddc59/c55c613e-5fb8-4f73-861c-64a2de31ebc3",
+  "id": "c55c613e-5fb8-4f73-861c-64a2de31ebc3"
+ },
+ "04-phone-top-bar-pair.png": {
+  "sha256": "fd020b5c2dc0189bb8d33ec4491ad8341236d0cfd97720e47d9cf7484fcc62b0",
+  "url": "https://attachment.cloud.murmur.dev/v1/uploads/github/291210863/01a257ff-b03d-7d61-ad47-2f3ae21ddc59/50d70066-e6a8-4781-9942-f809240b914e",
+  "id": "50d70066-e6a8-4781-9942-f809240b914e"
+ }
+}

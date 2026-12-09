@@ -54,6 +54,11 @@ Times are UTC. Newest entries at the bottom.
 - 2026-12-09 02:18 Kdog128/sf7x7#18 went CONFLICTING. Merged `origin/main` into `murmur/phase-1-perf` in a separate worktree (`e0c1db2`). Conflicts: `.gitignore` (kept both lines), `style.css` (kept both blocks: perf HUD and the design bar), `qa/LOG.md` (kept both sections), `qa/HANDOFF.md` add/add (kept both whole, this track's first, as the parallel handoff asks). Checked `npm test` (25 of 25) and booted Market Street on :3002 with a clean console, then pushed. The PR is MERGEABLE again.
 - 2026-12-09 02:22 Merged the updated `murmur/phase-1-perf` into `murmur/phase-2-bugs`. Conflicts in `style.css` and `qa/LOG.md` (kept both). `qa/HANDOFF.md` merged on its own. `npm test` 25 of 25. Updated my half of the handoff: Phases 12–16 belong to the parallel track.
 
+- 2026-12-09 02:30 Item 3 (east edge) done: `53627b9`. No water strip: the land is continuous across the region map's east edge. What remained was a seam where locked Oakland and Berkeley (grey survey map) met the green backdrop in a straight line. The backdrop now shares the survey-grey GLSL and fades out 1.5–6 km past the edge.
+- 2026-12-09 02:33 Item 4 decision: landmarks stay at real size (the compression is geographic; the fabric and the landmarks are real size; bridges already fit with √K towers). No code change. Reasoning is in `qa/BUGS.md`.
+- 2026-12-09 02:38 Item 5 (phone top bar) done: `16063fe`. At 720 px and below the clock row spans the width, and City and Menu sit beside the ticker. Both are now tappable at 390 px; desktop is unchanged (PSNR 40.3 dB).
+- 2026-12-09 02:45 Wrote `qa/BUGS.md` and uploaded four pairs (`qa/evidence/phase-2.json`). Opened the Phase 2 PR.
+
 ## Phases 12–16: parallel track (agent `proceed-with-request`)
 
 The owner sent the Phase 12–16 brief to a new agent while the builder (`sf7x7-deep-work`) was still on Phase 1, so these phases run as a second stacked track. Each is its own branch and PR.

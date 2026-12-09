@@ -2,7 +2,7 @@
 
 You're taking over a long-running task on **Kdog128/sf7x7** from another coding agent. This file is meant to be everything you need. Read all of it before you act. Then keep `qa/LOG.md` (timestamped entries for every start, finish, blocker, plan change and judgment call) and **this file** current at the end of every step, and push both, so the next agent can take over from you the same way.
 
-Last updated: 2026-12-09 01:55 UTC, by `sf7x7-deep-work` (Claude): Phase 1 done, starting Phase 2.
+Last updated: 2026-12-09 02:45 UTC, by `sf7x7-deep-work` (Claude): Phase 2 done, starting Phase 3.
 
 ---
 
@@ -12,8 +12,8 @@ Last updated: 2026-12-09 01:55 UTC, by `sf7x7-deep-work` (Claude): Phase 1 done,
 |---|---|---|---|
 | 0 Baseline audit | `murmur/phase-0-baseline` | https://github.com/Kdog128/sf7x7/pull/15 | **Merged** into `main` (`4e448d2`) by the owner. |
 | 1 Performance | `murmur/phase-1-perf` | https://github.com/Kdog128/sf7x7/pull/18 (base `main`) | Done, PR open. Report: `qa/PERF.md`. |
-| 2 Known bugs | `murmur/phase-2-bugs` | — | **In progress** (see section 5) |
-| 3 Test suite | `murmur/phase-3-tests` | — | not started |
+| 2 Known bugs | `murmur/phase-2-bugs` | PR_P2 (base `murmur/phase-1-perf`) | Done, PR open. Report: `qa/BUGS.md`. |
+| 3 Test suite | `murmur/phase-3-tests` | — | **In progress** (see section 5) |
 | 4 Untested paths and balance | `murmur/phase-4-coverage-balance` | — | not started |
 | 5 Permit queue and NIMBY | `murmur/phase-5-permits` | — | not started |
 | 6 Microclimates | `murmur/phase-6-microclimates` | — | not started |
@@ -24,7 +24,7 @@ Last updated: 2026-12-09 01:55 UTC, by `sf7x7-deep-work` (Claude): Phase 1 done,
 | 11 Placement and snapping (added by the owner) | `murmur/phase-11-placement` | — | not started |
 | 12–16 (added by the owner) | `murmur/phase-12-smartfill` … `murmur/phase-16-landmarks` | Kdog128/sf7x7#17 (Phase 12, merged) | **Not this track.** Owned by the parallel agent `proceed-with-request`; its handoff and the verbatim 12–16 brief are the second half of this file. |
 
-**Exact next action:** on `murmur/phase-2-bugs`, work through section 5 (Phase 2), starting with item 1 (cloud save list CORS).
+**Exact next action:** create `murmur/phase-3-tests` (from `origin/main`, then merge `origin/murmur/phase-2-bugs` and `origin/main`), then work through section 5 (Phase 3).
 
 ---
 
@@ -301,22 +301,28 @@ Judgment calls already made (keep them unless you have a reason; if you change o
 
 ---
 
-## 5. Current phase: Phase 2 (known bugs)
+## 5. Current phase: Phase 3 (test suite)
 
-Branch `murmur/phase-2-bugs`: created from `origin/main` (`78015f4`), then `origin/murmur/phase-1-perf` (`ee2c7b6`, a fast-forward) and `origin/main` were merged. No conflicts. Open the PR with **base `murmur/phase-1-perf`** (the merge agent retargets it), or base `main` if Phase 1 has been merged by then.
+Branch `murmur/phase-3-tests`: from `origin/main`, then merge `origin/murmur/phase-2-bugs` and `origin/main`, logging conflicts. Open the PR with **base `murmur/phase-2-bugs`** (or the newest unmerged earlier phase branch).
 
-For each bug: repro steps, one "before" screenshot or console log, the root cause in 1–3 sentences, the fix, one "after" screenshot (one labeled pair per change: `node qa/pair.mjs`, before = `main` or the Phase 1 branch served on :3001). Write it up in `qa/BUGS.md`.
+State of testing now: `package.json` already has `"test": "node --test tests/*.test.mjs"` (added by the parallel Phase 12, with `tests/plan.test.mjs` and `tests/design-api.test.mjs`) plus the original `tests/build-scroll.test.mjs`. 25 tests pass. Game modules import the bare specifier `three`, so Node needs a resolve hook mapping `three` → `vendor/three/three.module.min.js` and `three/addons/` → `vendor/three/` (for example `tests/setup.mjs`, which calls `module.register()` for a small loader, and `node --import ./tests/setup.mjs --test ...`). Keep the existing tests passing.
 
-1. **Cloud save list CORS preflight error.** The live project works now (preflight 200, `Access-Control-Allow-Origin: *`). The project was paused during the audit and its DNS was gone (NXDOMAIN). Plan:
-   - Reproduce failure modes with Playwright `page.route` (DNS failure, a 503 or 520 **without** CORS headers like a paused or restarting gateway, a hang or timeout, a 4xx with a JSON message) and record exactly what the console says for each. The likely real cause is the gateway answering without CORS headers while a project is paused or waking, which Chrome reports as a CORS failure.
-   - Then harden `js/cloud.js` and the menu and title UI: classify errors (offline, can't reach the server, server error, rejected), retry only idempotent reads with backoff (about 0.5, 1.5 and 4 s), never auto-retry a save without an id (it could create a duplicate row), use a timeout via `AbortController`, show a clear error with a "Try again" button in the list instead of blanking it, and never fail silently (the 5-minute cloud autosave currently swallows errors with `.catch(() => {})`).
-   - Don't touch the Supabase schema. If a live round trip is needed, use a fresh sync code and delete the rows afterwards.
-2. **Landmark placement on the Compressed and region ("SF and neighbors") maps.** The old "Bay Area" map is retired; the region map replaced it. Script "Build at real site" (`game.tools.siteBuild(key)`) for Transamerica and Salesforce Tower on `?map=compact` and the region map, with and without a starter city. Find whether failures come from overlap with starter content, footprint scaling or coordinate mapping (`js/place.js`: `siteOf`, `placeAtSite`, `place`).
-3. **Water strip on the east edge.** Verify the region map's east edge (and compact) with a top-down screenshot. Fix if needed (`js/terrain.js`).
-4. **Landmarks at real size on compressed maps.** Decide whether they should scale with the map (`K`: compact 0.5, region 0.6), write the reasoning, and implement it if it's clearly better. Mind saves: a size change must not break loading old saves.
-5. **Severity-high small bugs from Phase 0:** the phone top bar (Menu and City panel buttons off-screen at 390 px; CSS in `style.css` around the "Layout v2" block and `@media (max-width: 720px)`). **Not** the night ground or the street camera (Phase 10).
+Plan (one test file per area; no browser needed where possible):
+1. `npm test` covers everything (update the script).
+2. Unit tests:
+   - growth sim (`js/sim.js`): demand, `tierOf` for all 9 tiers, lot fitting (`tryPlace` via `stepSim` on a zoned strip), upgrades
+   - roads (`js/roads.js`, `Roads`): snapping, intersection splitting, automatic bridges over water, curves
+   - zoning: brush, block fill, rectangle and de-zone (`js/tools.js` paint functions may need small exports, or drive them through the world arrays)
+   - traffic (`js/traffic.js`): routing on a hand-built network, capacity by road type, lights vs stop signs, congestion raising travel time
+   - saves (`js/save.js`): v1, v2 and current round trips, junction overrides, turned structure angles, a bad file rejected with a clear error
+   - undo/redo (`js/undo.js`) for roads, zones, bulldoze and fills
+   - tech waves (`js/tech.js`): a boom raises land value near offices, a bust reverses it
+   - Mock the cloud RPC layer where a test touches it. Some modules need a light `game` stub (`ui`, `undo`, `roads`, `life`).
+3. `qa/smoke.mjs`: Playwright boots each starter city, does one road, one zone and one bulldoze with real input, checks the console is empty, and saves screenshots (local; uploads only if something changes visibly).
+4. Fix bugs the tests find, as separate commits.
+5. `tests/README.md`.
 
-Then: update `qa/LOG.md` and this file, open the PR, and start Phase 3 (merge the latest phase-2 and `main` first).
+Then: update `qa/LOG.md` and this file, open the PR, start Phase 4.
 
 ## 6. Open problems and findings for later phases
 
