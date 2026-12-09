@@ -11,7 +11,8 @@
     "qa:ui": "node qa/ui-surfaces.mjs",
     "qa:ff": "node qa/fastforward.mjs",
     "test": "node --import ./tests/setup.mjs --test tests/*.test.mjs",
-    "qa:smartfill": "node qa/smartfill-audit.mjs"
+    "qa:smartfill": "node qa/smartfill-audit.mjs",
+    "qa:smoke": "node qa/smoke.mjs"
   },
   "engines": {
     "node": ">=18"
