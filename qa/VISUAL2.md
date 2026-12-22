@@ -24,22 +24,22 @@ Fog never hides what the player is working on: at the point looked at it stops a
 
 Phase 10's ambient occlusion drew the whole scene a second time to get normals. `ScenePass` keeps the depth of the one multisampled draw and works the normals out from that; the fog and the reflections use the same depth. The passes after it no longer run on multisampled buffers. The sky's environment map (rebuilt at dawn and dusk) is gone too: the window shader works out the reflection itself. Trees left the building meshes for a few instanced draws.
 
-Same cameras, 1440×900, High:
+Same cameras, same warm-up, 1440×900, High:
 
 | View | Draw calls | Triangles |
 |---|---|---|
-| Over the city, morning | 139 → **79** | 1.93M → **0.83M** |
-| A few blocks, afternoon | 141 → **86** | 1.95M → **1.16M** |
-| Street camera | 133 → **66** | 1.70M → **0.94M** |
-| Golden Gate in fog | 113 → **59** | 1.08M → **0.46M** |
-| Coast at sunset | 151 → **74** | 2.31M → **0.68M** |
+| Over the city, morning | 131 → **75** | 1.96M → **0.83M** |
+| A few blocks, afternoon | 137 → **84** | 1.91M → **1.12M** |
+| Street camera | 129 → **81** | 1.70M → **1.13M** |
+| Golden Gate in fog | 103 → **54** | 1.07M → **0.46M** |
+| Coast at sunset | 153 → **75** | 2.31M → **0.68M** |
 
 **Frame time, software rendering only** (SwiftShader, no GPU; runs vary by about 30%). High is about level with `main` (2.1 to 2.9 s against 2.2 to 2.6 s). Medium ranges from level to about 1.4× as slow, Low about 1.3 to 1.7×: they draw fewer triangles but each pixel reads more texture, which is what a software renderer is worst at and a GPU best at. **Real-GPU frame rate is not measured.** If Low is too heavy on an old laptop, the `LITE` define is the place to cut (`js/hq.js` lists what reads it).
 
 ## Checked
 
 - `npm test`: 145 pass, 13 of them new (`tests/visual.test.mjs`, `tests/hq-sign.test.mjs`).
-- Smoke run with real mouse input on Market Street and North Beach: road, zone and bulldoze work. The console was clean apart from the web-font host, which the test machine blocks.
+- Smoke run with real mouse input on Market Street and North Beach: road, zone and bulldoze work. The script still prints FAIL here, on two kinds of console line only: the web-font host, which the test machine blocks, and the software renderer's ReadPixels warnings. The Mission and Outer Sunset were not run.
 - By eye: all three map sizes, Low, Medium and High, both night styles, overlays, the zone tool, rain, fog by day and night, phone portrait, `?fx=0`.
 
 ## Not checked
