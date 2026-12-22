@@ -645,7 +645,7 @@ export class BuildingRenderer {
         const dist = (c) => Math.hypot((c % CXN) + 0.5 - fi, Math.floor(c / CXN) + 0.5 - fj);
         list.sort((a, b) => dist(a) - dist(b));
       }
-      for (const c of list) { this.rebuild(c); this.dirty.delete(c); if (performance.now() - t0 > budgetMs) break; }
+      for (const c of list) { this.dirty.delete(c); this.rebuild(c); if (performance.now() - t0 > budgetMs) break; }   // off the list first: a chunk that throws must not be retried every frame, which would freeze the game
     }
     this.batch.update(fx, fz, 4, eye);
   }

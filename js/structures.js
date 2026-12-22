@@ -318,7 +318,8 @@ ext.emitSpecial = (m, F, b, r) => {
   // landmarks, venues and stadiums are floodlit at night: every plain surface that is not foliage or already self-lit
   const c = CAT[b.sp]; if (c && (c.cat === 'landmark' || c.cat === 'night' || c.cat === 'sport')) for (let n = n0; n < m.n; n++) { const o = n * 4; if (m.win[o] <= 3 && !(m.win[o + 2] & 96) && m.win[o + 3] !== 255) m.win[o + 2] |= 64; }
 };
-ext.sign = (m, F, b) => { const y = b.baseY + b.height, c = b.sign; lbox(m, F, F.W * 0.22, 1.4, F.W * 0.78, 2.2, y, y + Math.min(5, 1.5 + b.height * 0.03), c, sh(c, 0.7), GLOW); };
+// a headquarters' rooftop sign: b.sign is the company's brand colour, 0xrrggbb (tech.js, and saved with the building)
+ext.sign = (m, F, b) => { const y = b.baseY + b.height, s = Number.isFinite(b.sign) ? b.sign : 0xc8c8c8, c = [(s >> 16) & 255, (s >> 8) & 255, s & 255]; lbox(m, F, F.W * 0.22, 1.4, F.W * 0.78, 2.2, y, y + Math.min(5, 1.5 + b.height * 0.03), c, sh(c, 0.7), GLOW); };
 
 // ---- styles by era and neighbourhood ---------------------------------------------------------------
 const pal = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.map(hx)]));
