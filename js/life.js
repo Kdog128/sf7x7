@@ -1,6 +1,8 @@
 // Things that move: cars, people, transit vehicles, weather, cranes and scaffolds, particles, event staging.
 import * as THREE from 'three';
 import * as M from './models.js';
+import { onModels, toGeometry } from './assets.js';
+import { makeSails } from './sails.js';
 import { MAP, K, heightAt, coastDist } from './terrain.js';
 import { CELL, buildings, stats } from './world.js';
 import { ROAD_TYPES, roadY, cumLen, previewGeometry } from './roads.js';
@@ -14,7 +16,7 @@ import { fogTexture, fogAt, marine, reach, FW, FH } from './climate.js';
 import { karl } from './scenefx.js';
 
 const nkey = (x, z) => Math.round(x * 10) + '_' + Math.round(z * 10);
-const QUALITY = { low: { cars: 250, peds: 0, parts: 700, rain: 900, shadow: 1024 }, medium: { cars: 700, peds: 200, parts: 1600, rain: 1800, shadow: 2048 }, high: { cars: 1200, peds: 450, parts: 2600, rain: 2600, shadow: 4096 }, ultra: { cars: 2000, peds: 800, parts: 4000, rain: 3600, shadow: 4096 } };
+const QUALITY = { low: { cars: 250, peds: 0, parts: 700, rain: 900, shadow: 1024 }, medium: { cars: 700, peds: 200, parts: 1600, rain: 1800, shadow: 2048 }, high: { cars: 1200, peds: 450, parts: 2600, rain: 2600, shadow: 3072 }, ultra: { cars: 2000, peds: 800, parts: 4000, rain: 3600, shadow: 4096 } };
 export const LINE_TYPES = {
   bus: { name: 'Bus', color: '#c2572f', speed: 9, size: [2.7, 3.0, 11.5], body: 0xbdb7aa, every: 650 },
   cable: { name: 'Cable car', color: '#8a2f2a', speed: 4.6, size: [2.4, 3.1, 8.4], body: 0x6e2b26, every: 420 },
@@ -48,6 +50,9 @@ export function makeLife(game) {
   // body styles: 0 saloon, 1 crossover, 2 van, 3 pickup, 4 driverless crossover with its sensor dome
   const walkU = { value: 0 }, carMat = M.tintMaterial(), CARS = [M.sedan(), M.suv(), M.van(), M.pickup(), M.suv(true)].map((g, k) => inst(g, carMat, k === 0 ? MAXC : MAXC >> 1, true));
   const carLights = inst(unit, glowMat(), MAXC * 2), HALF = [2.22, 2.3, 2.7, 2.7, 2.3];
+  // the Blender-built cars (assets.js) replace the simple ones once they have loaded, and only while the camera is near enough to tell
+  const CARS_FAR = CARS.map((m) => m.geometry), CARS_NEAR = CARS_FAR.slice(); let carsNear = false;
+  onModels(() => ['sedan', 'suv', null, 'pickup', 'robotaxi'].forEach((k, i) => { const g = k && toGeometry(k); if (g) CARS_NEAR[i] = g; }));
   const pedMat = M.tintMaterial(walkU), peds = inst(M.person(), pedMat, MAXP), scoots = inst(M.person(true), M.tintMaterial(), 300);
   const C = { seg: new Int32Array(MAXC), wait: new Float32Array(MAXC), s: new Float32Array(MAXC), dir: new Int8Array(MAXC), sp: new Float32Array(MAXC), lane: new Float32Array(MAXC), kind: new Uint8Array(MAXC), col: new Uint8Array(MAXC), n: 0 };
   const P = { seg: new Int32Array(MAXP), s: new Float32Array(MAXP), dir: new Int8Array(MAXP), sp: new Float32Array(MAXP), side: new Int8Array(MAXP), kind: new Uint8Array(MAXP), hue: new Float32Array(MAXP), lum: new Float32Array(MAXP), n: 0 };
@@ -180,6 +185,8 @@ export function makeLife(game) {
   const stopMesh = inst(unit, lambert(), 1200, true), stopSign = inst(unit, glowMat(), 600), tvGlow = inst(unit, glowMat(), 320);
   const tvMat = M.tintMaterial(), TV = { bus: inst(M.bus(), tvMat, 70, true), cable: inst(M.cableCar(), tvMat, 40, true), metro: inst(M.tram(), tvMat, 40, true), ferry: inst(M.ferry(), tvMat, 20, true), bart: inst(M.tram(), tvMat, 40, true), caltrain: inst(M.tram(), tvMat, 20, true) }, TVGLOW = { bus: [1.5, 0.75], cable: [1.5, 0.55], metro: [1.55, 0.95], ferry: [2.95, 0.9], bart: [1.6, 1], caltrain: [2.1, 1.2] };
   let vehicles = [];
+  onModels(() => { const g = toGeometry('cablecar'); if (g) { TV.cable.geometry.dispose(); TV.cable.geometry = g; } });
+  const sails = makeSails(scene), SAIL = { night: 0, rain: 0, fog: 0, on: true };
   function route(ax, az, bx, bz) { // shortest path along roads between two points near roads; null when there is none
     const A = roads.nearestSeg(ax, az, 70), B = roads.nearestSeg(bx, bz, 70); if (!A || !B) return null;
     const part = (seg, s0, s1) => { const out = [], p = seg.pts, c = seg.cum, lo = Math.min(s0, s1), hi = Math.max(s0, s1); const a = []; ptAt(seg, lo, o4); a.push(o4[0], o4[1]); for (let k = 1; k < c.length - 1; k++) if (c[k] > lo + 0.5 && c[k] < hi - 0.5) a.push(p[k * 2], p[k * 2 + 1]); ptAt(seg, hi, o4); a.push(o4[0], o4[1]); if (s0 > s1) for (let k = a.length - 2; k >= 0; k -= 2) out.push(a[k], a[k + 1]); else out.push(...a); return out; };
@@ -497,6 +504,8 @@ export function makeLife(game) {
       const night = game.sky.night; poolAcc += dt;
       if (poolAcc > 0.8) { poolAcc = 0; refreshPool(); }
       const near = rig.dist < SHADOW_DIST; if (casters[0].castShadow !== near) for (const m of casters) m.castShadow = near;   // a car's shadow is a pixel or two from further out, but each caster is a draw call in the shadow pass
+      if ((rig.dist < 620) !== carsNear) { carsNear = !carsNear; const g = carsNear ? CARS_NEAR : CARS_FAR; for (let k = 0; k < CARS.length; k++) CARS[k].geometry = g[k]; }
+      SAIL.night = night; SAIL.rain = city.wx.rain; SAIL.fog = city.wx.fog; SAIL.on = qName !== 'low'; sails.update(dt, game.clock, SAIL);
       const mv = game.mode === 'play' ? dt * Math.min(game.speed, 2) : dt * 0.6;
       vclock += mv; stepCars(mv, night, vclock); if (game.traffic) { game.traffic.frame(dt, night, vclock); game.traffic.overlay(dt); } stepPeds(mv, night); stepTransit(mv, night); stepWeather(dt, simDt); stepSites(); stepFires(mv); stepEvents(mv, night); stepParticles(dt);
       lineGroup.visible = game.tools.state.tool === 'transit' || game.overlay === 'transit';

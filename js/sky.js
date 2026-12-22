@@ -34,7 +34,7 @@ export class Sky {
 
     this.skyU = { uZen: { value: this.zen }, uHor: { value: this.hor }, uSun: { value: this.sunDir }, uSunCol: { value: new THREE.Color() }, uNight: { value: 0 }, uGold: { value: 0 }, uCloud: { value: new THREE.Vector3(0.4, 1, 0) }, uCloudCol: { value: new THREE.Color() }, uMoon: { value: new THREE.Vector3(0, 1, 0) }, ...atmosUniforms };
     const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), new THREE.ShaderMaterial({
-      uniforms: this.skyU, side: THREE.BackSide, depthTest: false, depthWrite: false, fog: false,
+      uniforms: this.skyU, side: THREE.BackSide, depthWrite: false, fog: false,   // drawn after everything solid, at the far plane: only where there is sky to see
       vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww; }',
       fragmentShader: `varying vec3 vD; uniform vec3 uZen, uHor, uSun, uSunCol, uCloud, uCloudCol, uMoon; uniform float uNight, uGold; ${ATMOS_PARS}
         float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -63,7 +63,7 @@ export class Sky {
           #include <colorspace_fragment>
         }`,
     }));
-    dome.frustumCulled = false; dome.renderOrder = -1000; scene.add(dome);
+    dome.frustumCulled = false; dome.renderOrder = 1000; scene.add(dome);
 
     this.waterU = { uZen: { value: this.zen }, uHor: { value: this.hor }, uSunCol: { value: new THREE.Color() }, uFogD: { value: 0.00004 }, uCoast: { value: coastTexture() },
       uMin: { value: new THREE.Vector2(MAP.minX, MAP.minZ) }, uSize: { value: new THREE.Vector2(MAP.maxX - MAP.minX, MAP.maxZ - MAP.minZ) }, ...atmosUniforms };
