@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { MAP, heightAt, coastDist } from './terrain.js';
 import { CELL, GX, GZ, CH, CXN, CZN, road, bid, removeBuilding, state as W, toI, toJ } from './world.js';
-import { MeshBuilder, tree, TREE_COLORS, buildingUniforms, prim, PROPS } from './buildings.js';
+import { MeshBuilder, tree, TREE_COLORS, PALM, buildingUniforms, prim, PROPS } from './buildings.js';
+import { STREET } from './foliage.js';
 import { Batcher } from './batch.js';
 import { clamp, smoothstep, hash2 } from './util.js';
 
@@ -263,32 +264,56 @@ export class Roads {
 }
 
 // ---- rendering -------------------------------------------------------------------------------------
-const ASPHALT = [70, 71, 74], WALK = [152, 148, 139], SHOULDER = [92, 88, 80], STEEL = [96, 104, 100], PIER = [142, 138, 129];
+const PALM_GREEN = [98, 122, 68], ASPHALT = [80, 80, 82], WALK = [158, 154, 145], SHOULDER = [92, 88, 80], STEEL = [96, 104, 100], PIER = [142, 138, 129];
+// Surface kinds past the lane layouts (ROAD_TYPES kind 1..6): CROSS zebra crossing, WALKWAY sidewalk
+const CROSS = 8, WALKWAY = 9;
 export function makeRoadMaterial() {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 });
   mat.onBeforeCompile = (shd) => {
-    shd.uniforms.uNight = buildingUniforms.uNight; shd.uniforms.uGlow = buildingUniforms.uGlow;
+    shd.uniforms.uNight = buildingUniforms.uNight; shd.uniforms.uGlow = buildingUniforms.uGlow; shd.uniforms.uZen = buildingUniforms.uZen; shd.uniforms.uHor = buildingUniforms.uHor;
     shd.vertexShader = shd.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aUv; attribute vec4 aWin; varying vec2 vUv2; varying vec4 vWin;')
       .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = pow(max(vColor.rgb, vec3(0.0)), vec3(2.2));')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvUv2 = aUv; vWin = aWin;');
     shd.fragmentShader = shd.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec2 vUv2; varying vec4 vWin; uniform float uNight; uniform vec3 uGlow;
-      float rh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float rn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(rh(i), rh(i+vec2(1,0)), f.x), mix(rh(i+vec2(0,1)), rh(i+vec2(1,1)), f.x), f.y); }
-      float ln(float x, float c, float w, float fw){ return 1.0 - smoothstep(w * 0.5 - fw * 0.5, w * 0.5 + fw * 0.5, abs(x - c)); }`)
+      varying vec2 vUv2; varying vec4 vWin; uniform float uNight; uniform vec3 uGlow, uZen, uHor;
+      float ln(float x, float c, float w, float fw){ return 1.0 - smoothstep(w * 0.5 - fw * 0.5, w * 0.5 + fw * 0.5, abs(x - c)); }
+      float puddle = 0.0;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       {
         float kind = floor(vWin.x * 255.0 + 0.5); float u = vUv2.x, au = abs(u), v = vUv2.y;
-        float fw = max(fwidth(u), 1e-4), lod = 1.0 - smoothstep(0.35, 1.3, fw);
-        diffuseColor.rgb *= 0.9 + 0.2 * rn(vec2(u * 0.8, v * 0.3));
-        if (kind > 0.5) {
-          vec3 yel = vec3(0.62, 0.47, 0.10), wht = vec3(0.72, 0.72, 0.68);
+        float fw = max(fwidth(u), 1e-4), lod = 1.0 - smoothstep(0.35, 1.3, fw), near = 1.0 - smoothstep(0.03, 0.16, fw);
+        vec2 p = (cameraPosition + vAtW).xz; vec4 a = texture2D(uAtNoise, p * 0.0137), b = vec4(0.5), g = vec4(0.5);
+        #ifndef LITE
+        b = texture2D(uAtNoise, p.yx * 0.071 + 0.3); g = texture2D(uAtNoise, p * 0.93);
+        #endif
+        bool walk = kind > 8.5, paint = kind > 0.5 && !walk;
+        if (walk) { // concrete flags, 1.5 m apart, with the odd replaced or stained one
+          vec2 q = vec2(u, v) / 1.5, f = fract(q), w = fwidth(q); float k = 1.0 - smoothstep(0.2, 0.6, max(w.x, w.y));
+          float joint = 1.0 - smoothstep(0.012, 0.012 + w.x + 0.01, min(f.x, 1.0 - f.x)) * smoothstep(0.012, 0.012 + w.y + 0.01, min(f.y, 1.0 - f.y));
+          diffuseColor.rgb *= (0.8 + 0.22 * a.r + 0.14 * b.g); diffuseColor.rgb *= 1.0 - 0.35 * joint * k;
+          #ifdef HQ
+          diffuseColor.rgb *= mix(1.0, 0.9 + 0.2 * texture2D(uAtNoise, floor(q) * 0.0373).a, k);
+          #endif
+          diffuseColor.rgb *= 1.0 - 0.12 * near * smoothstep(0.68, 0.85, b.b);
+        } else { // asphalt: tyre-polished tracks, darker oil between them, patches, sealed cracks and aggregate
+          float worn = 0.5 + 0.5 * cos((au - 1.75) * 3.7); diffuseColor.rgb *= (1.0 + 0.3 * a.r + 0.22 * b.r) * (paint ? 0.94 + 0.14 * worn : 1.0);
+          #ifdef HQ
+          vec2 cut = vec2(u / 2.3, v / 5.0) + texture2D(uAtNoise, vec2(floor(v / 5.0), 3.0) * 0.137).a; float patchy = step(0.8, texture2D(uAtNoise, floor(cut) * 0.0713 + 0.2).a) * (paint ? 1.0 : 0.0); diffuseColor.rgb *= 1.0 - 0.17 * patchy * lod;   // utility cuts
+          #endif
+          diffuseColor.rgb *= 1.0 + (g.a - 0.5) * 0.5 * near;
+          #ifdef HQ
+          float crack = 1.0 - smoothstep(0.0, 0.012 + fw * 0.05, abs(texture2D(uAtNoise, p * 0.021).r - 0.5 + (b.g - 0.5) * 0.06)); diffuseColor.rgb *= 1.0 - 0.45 * crack * near * smoothstep(0.45, 0.6, a.g);
+          #endif
+        }
+        if (paint) {
+          vec3 yel = vec3(0.6, 0.42, 0.07), wht = vec3(0.68, 0.68, 0.65);
           float dash = step(fract(v / 9.0), 0.42), y = 0.0, w = 0.0;
-          if (kind < 1.5) { y = ln(au, 0.2, 0.13, fw); }
+          if (kind > 7.5) { float s = abs(fract(u / 1.2) - 0.5) * 1.2; w = 1.0 - smoothstep(0.3 - fw * 0.5, 0.3 + fw * 0.5, s); }   // zebra bars
+          else if (kind < 1.5) { y = ln(au, 0.2, 0.13, fw); }
           else if (kind < 2.5) { y = ln(au, 0.2, 0.13, fw); w = ln(au, 3.9, 0.14, fw) * dash; }
           else if (kind < 3.5) {
             float med = 1.0 - smoothstep(1.6 - fw, 1.6 + fw, au);
-            diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.16, 0.2, 0.1), vec3(0.42, 0.41, 0.38), smoothstep(1.25, 1.45, au)), med);
+            diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.115, 0.15, 0.06) * (0.7 + 0.6 * b.r), vec3(0.42, 0.41, 0.38), smoothstep(1.25, 1.45, au)), med);
             w = (ln(au, 5.0, 0.14, fw) + ln(au, 8.3, 0.14, fw)) * dash; y = ln(au, 1.95, 0.13, fw);
           }
           else if (kind < 4.5) { w = ln(au, 0.0, 0.14, fw) * dash; }
@@ -298,16 +323,25 @@ export function makeRoadMaterial() {
             w = (ln(au, 4.7, 0.15, fw) + ln(au, 8.5, 0.15, fw)) * dash + ln(au, 12.3, 0.16, fw); y = ln(au, 1.0, 0.15, fw);
           }
           else { w = ln(au, 2.55, 0.14, fw); }
-          diffuseColor.rgb = mix(diffuseColor.rgb, yel, clamp(y, 0.0, 1.0) * lod * 0.9);
-          diffuseColor.rgb = mix(diffuseColor.rgb, wht, clamp(w, 0.0, 1.0) * lod * 0.8);
+          float chipped = 1.0 - 0.55 * near * smoothstep(0.5, 0.75, g.r * 0.5 + b.g * 0.5);   // the paint wears off in flecks
+          diffuseColor.rgb = mix(diffuseColor.rgb, yel, clamp(y, 0.0, 1.0) * lod * 0.88 * chipped);
+          diffuseColor.rgb = mix(diffuseColor.rgb, wht, clamp(w, 0.0, 1.0) * lod * 0.78 * chipped);
         }
+        if (uAtP.w > 0.01) { puddle = uAtP.w * (0.45 + 0.55 * smoothstep(0.42, 0.62, a.g * 0.6 + b.r * 0.4)); diffuseColor.rgb *= 1.0 - 0.5 * puddle; }
       }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      float pool = 0.0;
       if (vWin.y > 0.0 && uNight > 0.01) {
         float half_ = vWin.y * 255.0 / 8.0, per = 34.0;
         float lv = abs(fract(vUv2.y / per + (vUv2.x < 0.0 ? 0.5 : 0.0)) - 0.5) * per, du = abs(vUv2.x) - half_;
-        float pool = exp(-(lv * lv + du * du * 0.7) / 30.0);
+        pool = exp(-(lv * lv + du * du * 0.7) / 30.0);
         totalEmissiveRadiance += vec3(1.0, 0.66, 0.34) * diffuseColor.rgb * pool * uNight * 2.8 * uGlow.z;
+      }
+      if (puddle > 0.0) { // wet streets mirror the sky, and the lamps at night
+        vec3 V = normalize(vAtW), n = normalize(vec3(0.0, 1.0, 0.0) + (texture2D(uAtNoise, (cameraPosition + vAtW).xz * 0.21 + uAtP.z * 0.013).rgb - 0.5) * 0.05), r = reflect(V, n);
+        float fres = 0.04 + 0.96 * pow(1.0 - clamp(-dot(V, n), 0.0, 1.0), 5.0);
+        totalEmissiveRadiance += mix(uHor, uZen, atUp(r.y)) * fres * puddle * 0.85 + vec3(1.0, 0.62, 0.3) * pool * uNight * puddle * 0.35 * uGlow.z;
+        roughnessFactor = mix(roughnessFactor, 0.22, puddle);
       }`);
   };
   return mat;
@@ -317,12 +351,12 @@ export function makeRoadMaterial() {
 // signs) goes into the building renderer's batches, which share its material.
 export class RoadRenderer {
   constructor(scene, roads, bRender) {
-    this.scene = scene; this.roads = roads; this.mat = makeRoadMaterial(); this.props = bRender.batch;
-    this.mb = new MeshBuilder(); this.pb = new MeshBuilder();
+    this.scene = scene; this.roads = roads; this.mat = makeRoadMaterial(); this.props = bRender.batch; this.trees = bRender.trees;
+    this.mb = new MeshBuilder(); this.pb = new MeshBuilder(); this.pb.trees = [];
     this.batch = new Batcher(scene, this.mat, 1, { block: 4, receiveShadow: true, renderOrder: 1 }); this.dirty = new Set();   // roads change rarely: bigger blocks
     roads.onDirty = (c) => this.dirty.add(c);
   }
-  clear() { this.batch.clear(); for (let c = 0; c < CXN * CZN; c++) this.props.set(PROPS, c, null); this.dirty.clear(); }
+  clear() { this.batch.clear(); this.trees.clear(STREET); for (let c = 0; c < CXN * CZN; c++) this.props.set(PROPS, c, null); this.dirty.clear(); }
   update(fx, fz, budgetMs = 6) {
     if (this.dirty.size) {
       const t0 = performance.now();
@@ -342,7 +376,7 @@ export class RoadRenderer {
         const n = R.nodes.get(k); if (n && R.homeOf(n.x, n.z) === c) this.emitNode(n);
       }
     }
-    this.batch.set(0, c, mb.part()); this.props.set(PROPS, c, pb.part());
+    this.batch.set(0, c, mb.part()); this.props.set(PROPS, c, pb.part()); this.trees.set(STREET, c, pb.trees);
   }
   // direction of the other road at a two-way joint, pointing away from the node
   otherDir(node, seg) {
@@ -369,6 +403,9 @@ export class RoadRenderer {
     for (let k = 0; k < n - 1; k++) { const l = c[k + 1] - c[k], st = Math.max(1, Math.ceil(l / 8)); for (let i = 0; i < st; i++) S.push(c[k] + (l * i) / st); }
     S.push(len);
     if (rA + rB < len - 1) { if (rA > 0) S.push(rA); if (rB > 0) S.push(len - rB); }
+    // zebra crossings where streets meet, just outside the junction
+    const zA = T.access && nA && nA.segs.size >= 3 && len > rA + rB + 14, zB = T.access && nB && nB.segs.size >= 3 && len > rA + rB + 14, z0 = 0.4, z1 = 3.4;
+    if (zA) S.push(rA + z0, rA + z1); if (zB) S.push(len - rB - z0, len - rB - z1);
     S.sort((a, b) => a - b);
     const dirAt = (k) => { const dx = p[k * 2 + 2] - p[k * 2], dz = p[k * 2 + 3] - p[k * 2 + 1], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; };
     const st = [];
@@ -405,8 +442,8 @@ export class RoadRenderer {
       mb.quad(v0, v1, v2, v3);
     };
     for (let i = 0; i + 1 < st.length; i++) {
-      const A = st[i], B = st[i + 1], mid = (A.s + B.s) / 2, kind = mid > rA && mid < len - rB ? T.kind : 0;
-      strip(A, B, 0, 1, -ww, -hw + 0.6, 0, side, 0); strip(A, B, 4, 5, hw - 0.6, ww, 0, side, 0);
+      const A = st[i], B = st[i + 1], mid = (A.s + B.s) / 2, zebra = (zA && mid > rA + z0 && mid < rA + z1) || (zB && mid < len - rB - z0 && mid > len - rB - z1), kind = zebra ? CROSS : mid > rA && mid < len - rB ? T.kind : 0, sk = T.access ? WALKWAY : 0;
+      strip(A, B, 0, 1, -ww, -hw + 0.6, 0, side, sk); strip(A, B, 4, 5, hw - 0.6, ww, 0, side, sk);
       strip(A, B, 2, 3, -hw, hw, 0.13, asph, kind);
       if (A.bridge || B.bridge) this.emitBridge(A, B, T);
     }
@@ -433,7 +470,7 @@ export class RoadRenderer {
           const h = 6 + hash2(k, seg.id + sd) * 3.6;
           tree(pb, x, z, roadY(x, z) - 0.1, h, h * (0.3 + 0.1 * j), TREE_COLORS[Math.floor(hash2(seg.id + k * 7, sd + 5) * TREE_COLORS.length)]);
         }
-        if (T.kind === 3 && heightAt(a[0], a[1]) > 1.2) { const h = 7 + hash2(k, seg.id) * 3; tree(pb, a[0], a[1], roadY(a[0], a[1]), h, h * 0.36, TREE_COLORS[Math.floor(hash2(seg.id, k) * TREE_COLORS.length)]); }
+        if (T.kind === 3 && s > rA + 24 && s < len - rB - 24 && heightAt(a[0], a[1]) > 1.2) { const h = 10 + hash2(k, seg.id) * 3.5; tree(pb, a[0], a[1], roadY(a[0], a[1]), h, 3.1 + hash2(seg.id, k) * 0.7, PALM_GREEN, PALM); }   // Canary Island palms down the median, as on the Embarcadero
       }
     }
   }

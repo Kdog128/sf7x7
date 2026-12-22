@@ -2,6 +2,18 @@
 
 Player-facing changes, newest first. Each phase ships in its own PR; see `qa/LOG.md` for how the work was done and `qa/HANDOFF.md` for what is open.
 
+## Visual overhaul
+
+- **Karl the Fog is real.** On High and Ultra the fog is a volume: it rolls in through the Golden Gate, breaks around the hills, leaves the bridge towers standing above it and glows over lit streets at night. It thins out where you're looking, so it never hides your city.
+- **The land looks like San Francisco:** green hills after the winter rain, gold by late summer, with scrub, rock and yards. The Embarcadero's piers are concrete now, not sand.
+- **Real trees,** with cypress and eucalyptus in the parks and palms down the boulevards.
+- **The bay reflects** the skyline, the bridges and their lights, with surf on the ocean side and sun glitter at dusk.
+- **The Golden Gate and Bay Bridge have roadways.** Draw a road across and it sits on the deck.
+- **Streets** have worn asphalt, sidewalk joints and zebra crossings, and shine in the rain.
+- **Buildings** are made of the right things (painted Victorians no longer have brick walls), and windows have rooms, blinds and lights behind them.
+- Clouds and their shadows, a new title screen, better-dressed people.
+- High graphics draws about half as much as before (`qa/VISUAL2.md`).
+
 ## Fix: the headquarters freeze
 
 - The game no longer freezes on High, Ultra or Auto graphics when a startup makes its headquarters in a very tall tower. Saves that froze on load open again.

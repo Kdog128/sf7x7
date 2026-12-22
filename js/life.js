@@ -10,7 +10,8 @@ import { city, grid, sample, STOP_R, bpos } from './city.js';
 import { culture } from './culture.js';
 import { isUnder, railType, defaultVehicles } from './transit.js';
 import { clamp, smoothstep, hash2 } from './util.js';
-import { fogTexture, fogAt, marine, reach } from './climate.js';
+import { fogTexture, fogAt, marine, reach, FW, FH } from './climate.js';
+import { karl } from './scenefx.js';
 
 const nkey = (x, z) => Math.round(x * 10) + '_' + Math.round(z * 10);
 const QUALITY = { low: { cars: 250, peds: 0, parts: 700, rain: 900, shadow: 1024 }, medium: { cars: 700, peds: 200, parts: 1600, rain: 1800, shadow: 2048 }, high: { cars: 1200, peds: 450, parts: 2600, rain: 2600, shadow: 4096 }, ultra: { cars: 2000, peds: 800, parts: 4000, rain: 3600, shadow: 4096 } };
@@ -23,6 +24,8 @@ export const LINE_TYPES = {
   caltrain: { name: 'Caltrain', color: '#a8443a', speed: 22, size: [3.1, 4.6, 41], body: 0xd8d6cf, every: 3000, scale: [1.15, 1.3, 1.8] },
 };
 const CAR_COLS = [0x8c8f8a, 0x2f3438, 0xd6d2c6, 0x6f1f1c, 0x24364f, 0x4c5a4a, 0xa89f8c, 0x55585c, 0x1f2023, 0xb9b3a3, 0x7a6450, 0x394a5a].map((h) => new THREE.Color(h));
+// what people wear: mostly dark, denim and earth tones, with the odd bright coat
+const CLOTHES = [0x23262b, 0x2f3a4d, 0x4a5a70, 0x6b7076, 0x9a9c98, 0xcfc9bb, 0x3c4a3c, 0x5c5442, 0x7a4a38, 0x6b2a30, 0xa8895c, 0xe6e2d8, 0x8a3b2c, 0x35607a, 0xb08a2e, 0x2b2b33].map((h) => new THREE.Color(h));
 const BRIGHT = [0xd0514f, 0xe0a030, 0x4fa86a, 0x3f8fd0, 0x8a5fc8, 0xe07aa8, 0xf0d040, 0x40b8b0].map((h) => new THREE.Color(h));
 
 // cars, transit, cranes and event props cast shadows only when the camera is closer than this (metres)
@@ -165,7 +168,7 @@ export function makeLife(game) {
       P.s[i] += P.dir[i] * P.sp[i] * dt; if (P.s[i] > s.len || P.s[i] < 0) { if (Math.random() < 0.5) { spawnPed(i); continue; } P.dir[i] = -P.dir[i]; P.s[i] = clamp(P.s[i], 0, s.len); }
       ptAt(s, P.s[i], o4); const T = ROAD_TYPES[s.type], off = (P.kind[i] ? T.half - 0.7 : T.half + T.walk * 0.55) * P.side[i], x = o4[0] - o4[3] * off, z = o4[1] + o4[2] * off, y = roadY(x, z) + (P.kind[i] ? 0 : 0.12);
       const hgt = 0.92 + ((i * 37) % 17) * 0.011, sc = P.kind[i] === 1, mesh = sc ? scoots : peds, q = sc ? ns : np; if (sc && ns >= 300) continue;
-      put(mesh, q, x, y, z, hgt, hgt, hgt, o4[2] * P.dir[i], o4[3] * P.dir[i]); mesh.setColorAt(q, col.setHSL(P.hue[i], 0.32, P.lum[i])); if (sc) ns++; else np++;
+      put(mesh, q, x, y, z, hgt, hgt, hgt, o4[2] * P.dir[i], o4[3] * P.dir[i]); mesh.setColorAt(q, col.copy(CLOTHES[Math.floor(P.hue[i] * CLOTHES.length)]).multiplyScalar(0.55 + P.lum[i])); if (sc) ns++; else np++;
     }
     walkU.value = game.clock;
     commit(peds, np);
@@ -313,6 +316,9 @@ export function makeLife(game) {
         #include <colorspace_fragment>
       }`,
   });
+  // how lit each 64 m cell is at night, from the people and jobs there: the glow under the fog (scenefx.js)
+  const lampData = new Uint8Array(FW * FH), lampTex = new THREE.DataTexture(lampData, FW, FH, THREE.RedFormat, THREE.UnsignedByteType); lampTex.unpackAlignment = 1; lampTex.magFilter = lampTex.minFilter = THREE.LinearFilter; karl.lamps = lampTex; let lampAcc = 9;
+  const lightStreets = (dt) => { lampAcc += dt; if (lampAcc < 2.5) return; lampAcc = 0; for (let c = 0; c < lampData.length; c++) lampData[c] = 255 * (1 - Math.exp(-grid.act[c] / 90)); lampTex.needsUpdate = true; };
   const fogLayers = [70, 115, 160, 205].map((y, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(90000, 90000), fogMat); m.rotation.x = -Math.PI / 2; m.position.y = y * Math.max(K, 0.6) + k; m.renderOrder = 20 + k; m.visible = false; scene.add(m); return m; });
   const RN = 3600, rainGeo = new THREE.BufferGeometry(), rp = new Float32Array(RN * 6), rs = new Float32Array(RN * 2);
   for (let i = 0; i < RN; i++) { const x = Math.random(), y = Math.random(), z = Math.random(); rp.set([x, y, z, x, y, z], i * 6); rs[i * 2] = 0; rs[i * 2 + 1] = 1; }
@@ -345,10 +351,11 @@ export function makeLife(game) {
     w.fog += (tf - w.fog) * k; w.rain += (tr - w.rain) * k; if (tf === 0 && w.fog < 0.003) w.fog = 0; if (tr === 0 && w.rain < 0.003) w.rain = 0;
     if (sim.day !== sunsetDay) { sunsetDay = sim.day; game.sky.wx.sunset = cfg.sunsets ? 0.25 + hash2(sim.day, 77) * 0.75 : 0; }
     // the marine layer: on with automatic weather and fog allowed; it rolls in by the hour and season over the foggy parts of town
-    const mAmt = cfg.fog && cfg.wxAuto ? marine(seasonOf()) * cfg.fogAmt : 0, hour = game.viewHour(), rch = reach(hour);
+    const mAmt = cfg.fog && cfg.wxAuto ? (game.mode === 'title' ? 0.85 : marine(seasonOf())) * cfg.fogAmt : 0, hour = game.viewHour(), rch = reach(hour);
     fogU.uMarine.value = mAmt; fogU.uReach.value = rch;
     game.sky.wx.fog = Math.max(w.fog, 0.7 * mAmt * smoothstep(rch, rch + 0.18, fogAt(rig.target.x, rig.target.z))); game.sky.wx.rain = w.rain;   // haze when the camera is inside the bank
-    const on = w.fog > 0.01 || mAmt > 0.02; for (const m of fogLayers) m.visible = on;
+    const on = w.fog > 0.01 || mAmt > 0.02; for (const m of fogLayers) m.visible = on && !karl.on;   // High and Ultra draw the fog as a volume instead (scenefx.js)
+    karl.amt = w.fog; karl.marine = mAmt; karl.reach = rch; karl.focus = rig.dist; if (on && karl.on && game.sky.night > 0.02) lightStreets(dt); karl.field = fogU.uField.value;
     if (on) { fogU.uAmt.value = w.fog; fogU.uTime.value = game.clock; fogU.uCol.value.copy(game.sky.hor).lerp(col.set(0xffffff), 0.35).multiplyScalar(0.55 + 0.45 * (1 - game.sky.night)); }
     rain.visible = w.rain > 0.02;
     if (rain.visible) { rainU.uAmt.value = w.rain; rainU.uTime.value = game.clock; rainU.uSize.value = clamp(rig.dist * 0.9, 120, 5000); rainU.uCam.value.copy(camera.position).lerp(rig.target, 0.5); rainGeo.setDrawRange(0, Math.min(RN, Q.rain) * 2); rainU.uCol.value.copy(game.sky.hor).lerp(col.set(0xffffff), 0.5); }
@@ -430,7 +437,7 @@ export function makeLife(game) {
   }
 
   // ---- events: staging, parades, jets, racing, air taxis -----------------------------------------------
-  const props = inst(unit, lambert(), 900, true), lights = inst(unit, glowMat(), 400), crowd = inst(unit, lambert(), 2400);
+  const props = inst(unit, lambert(), 900, true), lights = inst(unit, glowMat(), 400), crowd = inst(M.figure(), M.tintMaterial(), 2400);
   let circuit = null, circuitMesh = null, airN = 0; const air = [];
   function setCircuit(pts) {
     if (circuitMesh) { scene.remove(circuitMesh); circuitMesh.geometry.dispose(); circuitMesh = null; } circuit = null; if (!pts || pts.length < 8) return;
@@ -444,7 +451,7 @@ export function makeLife(game) {
     let np = 0, nl = 0, nc = 0; const abs = sim.day * 24 + sim.time, now = game.clock;
     const P2 = (x, y, z, sx, sy, sz, c, dx, dz) => { if (np < 898) { put(props, np, x, y, z, sx, sy, sz, dx, dz); props.setColorAt(np++, c); } };
     const L2 = (x, y, z, sx, sy, sz, c) => { if (nl < 398) { put(lights, nl, x, y, z, sx, sy, sz); lights.setColorAt(nl++, c); } };
-    const CR = (x, z, seed) => { if (nc < 2398) { put(crowd, nc, x, gy(x, z), z, 0.5, 1.65, 0.4); crowd.setColorAt(nc++, col.setHSL(hash2(seed, nc), 0.3, 0.3 + hash2(nc, seed) * 0.4)); } };
+    const CR = (x, z, seed) => { if (nc < 2398) { const a = hash2(nc, seed) * 6.283, t = 0.92 + hash2(seed, nc) * 0.14; put(crowd, nc, x, gy(x, z), z, t, t, t, Math.sin(a), Math.cos(a)); crowd.setColorAt(nc++, col.copy(CLOTHES[Math.floor(hash2(seed, nc) * CLOTHES.length)])); } };
     for (const e of culture.live) {
       if (!e.on) continue; const t = (abs - e.t0) / (e.t1 - e.t0), y = gy(e.x, e.z), sc = Math.max(K, 0.6);
       if (e.kind === 'stage' || e.kind === 'games' || e.kind === 'expo') {

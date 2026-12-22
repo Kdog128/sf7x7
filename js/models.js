@@ -45,6 +45,11 @@ class G {
       for (const q of [[cx, y1, cz], [cx + Math.cos(a1) * r1, y1, cz + Math.sin(a1) * r1], [cx + Math.cos(a0) * r1, y1, cz + Math.sin(a0) * r1]]) this.v(q[0], q[1], q[2], 0, 1, 0, col, tint);
     }
   }
+  // turned shape with soft normals: rings of [y, radius across, radius deep], bottom to top, about (cx, cz)
+  lathe(cx, cz, rings, sides, col, tint = 0) {
+    const V = (k, i) => { const a = (i / sides) * Math.PI * 2, R = rings[k], A = rings[Math.max(0, k - 1)], B = rings[Math.min(rings.length - 1, k + 1)], c = Math.cos(a), s = Math.sin(a), dy = B[0] - A[0], dr = (B[1] - A[1] + B[2] - A[2]) / 2, nl = Math.hypot(dy, dr) || 1, ex = c / Math.max(R[1], 0.01), ez = s / Math.max(R[2], 0.01), el = Math.hypot(ex, ez) || 1; return [cx + c * R[1], R[0], cz + s * R[2], (ex / el) * (dy / nl), -dr / nl, (ez / el) * (dy / nl)]; };
+    for (let k = 0; k + 1 < rings.length; k++) for (let i = 0; i < sides; i++) { const a = V(k, i), b = V(k + 1, i), c = V(k + 1, i + 1), d = V(k, i + 1); for (const q of [a, b, c, a, c, d]) this.v(...q, col, tint); }
+  }
   build() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
@@ -147,16 +152,21 @@ export function ferry() { // 8.5 x 5.5 x 34
   g.drum(0, 7.3, -3, 0.9, 9.6, WHITE, 1, 0.8); g.drum(0, 9.6, -3, 0.82, 9.9, DARK); g.box(-0.06, 7.3, L - 13, 0.06, 10.4, L - 12.9, DARK);
   return g.build();
 }
+// One of a crowd: a standing figure in a few dozen triangles
+export function figure() {
+  const g = new G(); g.lathe(0, 0, [[0, 0.1, 0.09], [0.8, 0.13, 0.11]], 5, lin('#343a48')); g.lathe(0, 0, [[0.78, 0.16, 0.12], [1.36, 0.22, 0.13], [1.46, 0.05, 0.05]], 6, WHITE, 1); g.lathe(0, 0, [[1.46, 0.08, 0.09], [1.62, 0.09, 0.1], [1.72, 0.02, 0.02]], 5, lin('#8f6f58'));
+  return g.build();
+}
 // People: about 1.7 m tall. Legs and arms swing about hip and shoulder when the walk uniform runs.
 export function person(scooter = false) {
   const g = new G(), skin = lin('#c99c7a'), hair = lin('#2e2620'), trouser = lin('#343a48'), shoe = lin('#1c1c1e');
   const limb = (sign, pivot, f) => { g.swing = scooter ? [0, 0] : [sign, pivot]; f(); g.swing = [0, 0]; };
-  g.box(-0.2, 0.82, -0.11, 0.2, 1.42, 0.12, WHITE, 1);                                    // torso
-  g.box(-0.1, 1.44, -0.1, 0.1, 1.66, 0.11, skin); g.box(-0.11, 1.6, -0.12, 0.11, 1.7, 0.06, hair);  // head and hair
-  limb(1, 0.84, () => { g.box(-0.19, 0.06, -0.08, -0.03, 0.84, 0.08, trouser); g.box(-0.19, 0, -0.08, -0.03, 0.07, 0.16, shoe); });
-  limb(-1, 0.84, () => { g.box(0.03, 0.06, -0.08, 0.19, 0.84, 0.08, trouser); g.box(0.03, 0, -0.08, 0.19, 0.07, 0.16, shoe); });
-  limb(-0.8, 1.38, () => { g.box(-0.29, 0.8, -0.06, -0.2, 1.4, 0.06, WHITE, 1); g.box(-0.29, 0.72, -0.05, -0.2, 0.8, 0.05, skin); });
-  limb(0.8, 1.38, () => { g.box(0.2, 0.8, -0.06, 0.29, 1.4, 0.06, WHITE, 1); g.box(0.2, 0.72, -0.05, 0.29, 0.8, 0.05, skin); });
+  g.lathe(0, 0, [[0.8, 0.155, 0.105], [0.98, 0.15, 0.1], [1.2, 0.185, 0.115], [1.37, 0.19, 0.105], [1.44, 0.1, 0.075], [1.47, 0.055, 0.055]], 8, WHITE, 1);   // torso, shoulders
+  g.lathe(0, 0.005, [[1.44, 0.05, 0.05], [1.5, 0.07, 0.08], [1.58, 0.088, 0.1], [1.66, 0.082, 0.095], [1.72, 0.03, 0.03]], 8, skin); g.lathe(0, -0.012, [[1.575, 0.098, 0.105], [1.66, 0.096, 0.108], [1.725, 0.06, 0.07], [1.745, 0.005, 0.005]], 8, hair);
+  for (const sx of [-1, 1]) { // legs and shoes, then arms and hands, opposite ones in step
+    limb(-sx, 0.84, () => { g.lathe(sx * 0.085, 0, [[0.05, 0.05, 0.055], [0.44, 0.06, 0.068], [0.84, 0.082, 0.095]], 6, trouser, 0.12); g.box(sx * 0.085 - 0.05, 0, -0.07, sx * 0.085 + 0.05, 0.075, 0.16, shoe); });
+    limb(sx * 0.8, 1.38, () => { g.lathe(sx * 0.225, 0, [[0.84, 0.036, 0.038], [1.12, 0.045, 0.05], [1.35, 0.05, 0.058], [1.4, 0.02, 0.03]], 6, WHITE, 1); g.lathe(sx * 0.225, 0.01, [[0.74, 0.02, 0.03], [0.79, 0.034, 0.042], [0.85, 0.03, 0.034]], 5, skin); });
+  }
   if (scooter) { g.box(-0.09, 0.0, -0.45, 0.09, 0.06, 0.5, DARK); g.box(-0.03, 0.06, 0.42, 0.03, 1.1, 0.48, DARK); g.box(-0.24, 1.08, 0.41, 0.24, 1.13, 0.49, DARK); g.wheel(0, 0.09, 0.52, 0.09, 0.03); g.wheel(0, 0.09, -0.46, 0.09, 0.03); }
   return g.build();
 }

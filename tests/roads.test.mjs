@@ -64,7 +64,7 @@ test('a road across water becomes a bridge: deck above the water, no lots along 
   // the renderer turns the wet stretch into a bridge deck
   let bridges = 0; const proto = RoadRenderer.prototype, orig = proto.emitBridge;
   proto.emitBridge = function (...args) { bridges++; return orig.apply(this, args); };
-  const rr = new RoadRenderer(new THREE.Scene(), game.roads, { batch: { set() {} } });
+  const rr = new RoadRenderer(new THREE.Scene(), game.roads, { batch: { set() {} }, trees: { set() {} } });
   for (const c of new Set([...game.roads.chunkSegs.entries()].filter(([, set]) => set.size).map(([c]) => c))) rr.rebuild(c);
   proto.emitBridge = orig;
   assert.ok(bridges > 0, 'emitBridge was used');

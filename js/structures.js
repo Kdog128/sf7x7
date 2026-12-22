@@ -245,6 +245,23 @@ function emitBridge(m, cfg) {
     let w = 3.6; for (let k = 0; k < 4; k++) { prim.box(m, x - w, z - w, x + w, z + w, 6 + ((Ht - 6) * k) / 4, 6 + ((Ht - 6) * (k + 1)) / 4, c, k === 3 ? c : null); w *= 0.86; }
   }
   for (const t of cfg.towers) for (let k = 1; k <= 4; k++) { const y = deck(t) + 8 + ((Ht - deck(t) - 14) * k) / 4, a = at(t, -hw), b2 = at(t, hw); beam(m, a[0], y, a[1], b2[0], y, b2[1], 3.2, k === 4 ? 6 : 3.4, c); }
+  { // the roadway: a slab just under the level a drawn road would take (so one laid across sits on top), hung in stiffening trusses
+    const road = hx('#5b5c5e'), kerb = hx('#8f8f8a'), step = 16, n = Math.max(8, Math.round(L / step)), two = cfg.decks === 2, dp = two ? 11 : 7.6, w = hw - 0.6;
+    const slab = (a, b2, ya, yb, c2, half, th) => beam(m, a[0], ya - th, a[1], b2[0], yb - th, b2[1], half * 2, th, c2);
+    for (let k = 0; k < n; k++) {
+      const ta = k / n, tb = (k + 1) / n, a = at(ta, 0), b2 = at(tb, 0), ya = deck(ta) - 0.25, yb = deck(tb) - 0.25;
+      slab(a, b2, ya, yb, road, w, 1); if (two) slab(a, b2, ya - dp + 1.2, yb - dp + 1.2, road, w, 1);
+      m.w[0] = m.w[1] = m.w[2] = m.w[3] = 0;   // underside, seen from the water
+      { const q = [at(ta, -w), at(tb, -w), at(tb, w), at(ta, w)], yu = [ya, yb, yb, ya], base = (two ? dp + 0.1 : 1.1), v = q.map((e, i) => m.v(e[0], yu[i] - base, e[1], 0, -1, 0, 0, 0, sh(road, 0.7))); m.quad(v[0], v[1], v[2], v[3]); m.quad(v[3], v[2], v[1], v[0]); }
+      for (const o of [-w, w]) {
+        const p = at(ta, o), q = at(tb, o); beam(m, p[0], ya - 0.9, p[1], q[0], yb - 0.9, q[1], 0.9, 1.1, c); beam(m, p[0], ya - dp, p[1], q[0], yb - dp, q[1], 0.9, 0.9, c);        // chords
+        if (k & 1) beam(m, p[0], ya - dp + 0.4, p[1], q[0], yb - 0.6, q[1], 0.5, 0.55, c); else beam(m, p[0], ya - 0.6, p[1], q[0], yb - dp + 0.4, q[1], 0.5, 0.55, c);        // diagonals
+        prim.box(m, p[0] - 0.28, p[1] - 0.28, p[0] + 0.28, p[1] + 0.28, ya - dp, ya, c, null); beam(m, p[0], ya + 0.95, p[1], q[0], yb + 0.95, q[1], 0.18, 0.18, c);              // posts and handrail
+      }
+      if (k % 2 === 0) { const p = at(ta, -w), q = at(ta, w); beam(m, p[0], ya - dp + 0.2, p[1], q[0], ya - dp + 0.2, q[1], 0.6, 0.6, c); }
+      for (const o of [-w + 0.8, w - 0.8]) { const p = at(ta, o), q = at(tb, o); slab(p, q, ya + 0.12, yb + 0.12, kerb, 0.7, 0.16); }
+    }
+  }
   // roadway lamps down both sides and a red beacon on each tower, so the span reads at night
   { const lamp = hx('#ffd9a0'), red = hx('#ff4a3a'), nl = Math.max(8, Math.round(L / 55));
     for (let k = 1; k < nl; k++) for (const o of [-hw + 1.5, hw - 1.5]) { const t = k / nl, [x, z] = at(t, o), yd = deck(t); prim.box(m, x - 0.25, z - 0.25, x + 0.25, z + 0.25, yd, yd + 7, c, null); prim.box(m, x - 0.7, z - 0.7, x + 0.7, z + 0.7, yd + 7, yd + 8.1, lamp, lamp, GLOW); }
@@ -261,7 +278,7 @@ function emitBridge(m, cfg) {
 }
 export const BRIDGES = {
   goldengate: { a: [-122.4777, 37.8077], b: [-122.4797, 37.8327], towers: [0.26, 0.72], h: 227, color: C.orange },
-  baybridge: { a: [-122.3888, 37.7872], b: [-122.3668, 37.8072], towers: [0.14, 0.38, 0.62, 0.86], h: 160, color: C.bridge, anchor: 0.5 },
+  baybridge: { a: [-122.3888, 37.7872], b: [-122.3668, 37.8072], towers: [0.14, 0.38, 0.62, 0.86], h: 160, color: C.bridge, anchor: 0.5, decks: 2 },
 };
 E.goldengate = (m, F) => { lbox(m, F, 2, 2, F.W - 2, F.D - 2, F.lo - 1, F.baseY + 9, C.conc, C.conc); emitBridge(m, BRIDGES.goldengate); };
 E.baybridge = (m, F) => { lbox(m, F, 2, 2, F.W - 2, F.D - 2, F.lo - 1, F.baseY + 9, C.conc, C.conc); emitBridge(m, BRIDGES.baybridge); };

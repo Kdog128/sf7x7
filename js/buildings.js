@@ -5,6 +5,8 @@ import { MAP, heightAt } from './terrain.js';
 import { CELL, CXN, CH, buildings, chunkBuildings } from './world.js';
 import { rng, clamp } from './util.js';
 import { Batcher } from './batch.js';
+import { FACADE_PARS, SURFACE, GLASS } from './facade.js';
+import { TreeField, TREE, BROAD, PALM, YARD, STREET } from './foliage.js';
 
 const hx = (s) => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
 export const sh = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
@@ -36,8 +38,9 @@ const ICO_V = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1
 const ICO_F = [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1];
 
 export class MeshBuilder {
-  constructor() { this.cap = 0; this.icap = 0; this.n = 0; this.ni = 0; this.w = [0, 0, 0, 0]; this.birth = -100; this.baseY = 0; this.dur = 1.6; this.grow(16384); }
-  reset() { this.n = 0; this.ni = 0; }
+  // trees: a list to record trees on (drawn by foliage.js), or null to model them here (the placement ghost)
+  constructor() { this.trees = null; this.cap = 0; this.icap = 0; this.n = 0; this.ni = 0; this.w = [0, 0, 0, 0]; this.birth = -100; this.baseY = 0; this.dur = 1.6; this.grow(16384); }
+  reset() { this.n = 0; this.ni = 0; if (this.trees) this.trees.length = 0; }
   grow(cap) {
     const g = (T, k, old) => { const a = new T(cap * k); if (old) a.set(old); return a; };
     this.pos = g(Float32Array, 3, this.pos); this.nrm = g(Int8Array, 3, this.nrm); this.col = g(Uint8Array, 3, this.col);
@@ -143,14 +146,15 @@ function blob(m, cx, cy, cz, rx, ry, c, leaf = false) {
   for (let i = 0; i < 60; i += 3) m.tri(base + ICO_F[i], base + ICO_F[i + 1], base + ICO_F[i + 2]);
 }
 // A crown of three overlapping lumps reads as foliage; a single one reads as a ball on a stick.
-export function tree(m, x, z, y, h, r, c) {
+export function tree(m, x, z, y, h, r, c, kind = BROAD) {
+  if (m.trees) { m.trees.push(x, y, z, h, r, (Math.abs(x * 3.7 + z * 5.1) % 1) * 6.283, Math.min(255, c[0]), Math.min(255, c[1]), Math.min(255, c[2]), kind); return; }
   box(m, x - 0.18, z - 0.18, x + 0.18, z + 0.18, y - 0.5, y + h * 0.45, P.trunk, null);
   const k = (Math.abs(x * 13.7 + z * 7.3) % 1), a = k * 6.283, ox = Math.cos(a) * r * 0.55, oz = Math.sin(a) * r * 0.55;
   blob(m, x, y + h * 0.66, z, r * 1.0, h * 0.36, c, true);
   blob(m, x + ox, y + h * 0.54, z + oz, r * 0.78, h * 0.26, sh(c, 0.9), true);
   blob(m, x - ox * 0.8, y + h * 0.6, z - oz * 0.8, r * 0.7, h * 0.24, sh(c, 1.08), true);
 }
-export const TREE_COLORS = P.tree;
+export const TREE_COLORS = P.tree; export { PALM };
 
 // ---- lot frame: local (lx across the frontage, lz back from the street) -> world ----------------
 function frame(b) {
@@ -490,10 +494,11 @@ export function emitBuilding(m, b) {
   m.birth = b.birth ?? -100; m.baseY = F.lo - 1.5; m.dur = m.birth > 0 ? constructionTime(b.height || 8) : 1.6;
   b.baseY = F.baseY; b.topY = F.baseY + (b.height || 6);
   if (b.sp) {
-    const n0 = m.n; if (ext.emitSpecial) ext.emitSpecial(m, F, b, r); m.dur = 1.6;
+    const n0 = m.n, t0 = m.trees ? m.trees.length : 0; if (ext.emitSpecial) ext.emitSpecial(m, F, b, r); m.dur = 1.6;
     if (b.yaw) { // turn the finished model about its centre
       const c = Math.cos(b.yaw), sn = Math.sin(b.yaw), cx = b.cx, cz = b.cz, P = m.pos, N = m.nrm;
       for (let n = n0; n < m.n; n++) { const o = n * 3, dx = P[o] - cx, dz = P[o + 2] - cz; P[o] = cx + c * dx - sn * dz; P[o + 2] = cz + sn * dx + c * dz; const nx = N[o], nz = N[o + 2]; N[o] = Math.round(c * nx - sn * nz); N[o + 2] = Math.round(sn * nx + c * nz); }
+      if (m.trees) for (let o = t0; o < m.trees.length; o += TREE) { const T = m.trees, dx = T[o] - cx, dz = T[o + 2] - cz; T[o] = cx + c * dx - sn * dz; T[o + 2] = cz + sn * dx + c * dz; }
     }
     return;
   }
@@ -520,7 +525,7 @@ export function emitBuilding(m, b) {
 export const prim = { box, roof, cyl, blob, tree, lbox, lroof, lcyl, ltree, lpoly, lbarrel, cornice, roofClutter, yardTrees, frame, P, ST, hx, sh, mixc, setWin };
 
 // ---- material ----------------------------------------------------------------------------------
-export const buildingUniforms = { uTime: { value: 0 }, uNight: { value: 0 }, uLit: { value: new THREE.Vector4(0, 0, 0, 0) }, uSkyRefl: { value: new THREE.Color(0.5, 0.6, 0.7) }, uGlow: { value: new THREE.Vector3(0.4, 1.6, 1) } }; // uGlow: floodlight gain, sign and lamp gain, window gain
+export const buildingUniforms = { uTime: { value: 0 }, uNight: { value: 0 }, uLit: { value: new THREE.Vector4(0, 0, 0, 0) }, uZen: { value: new THREE.Color(0.3, 0.5, 0.75) }, uHor: { value: new THREE.Color(0.7, 0.75, 0.8) }, uGlow: { value: new THREE.Vector3(0.4, 1.6, 1) } }; // uZen, uHor: the sky the windows mirror (main.js points them at sky.js's colours); uGlow: floodlight gain, sign and lamp gain, window gain
 export function makeBuildingMaterial() {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0 });
   mat.onBeforeCompile = (shd) => {
@@ -533,16 +538,15 @@ export function makeBuildingMaterial() {
       float gk = clamp((uTime - aAnim.x) / max(aAnim.z, 0.2), 0.0, 1.0); gk = 1.0 - (1.0 - gk) * (1.0 - gk);
       transformed.y = aAnim.y + (transformed.y - aAnim.y) * gk;`);
     shd.fragmentShader = shd.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec2 vUv2; varying vec4 vWin; uniform float uNight; uniform vec4 uLit; uniform vec3 uSkyRefl; uniform vec3 uGlow;
+      varying vec2 vUv2; varying vec4 vWin; uniform float uNight; uniform vec4 uLit; uniform vec3 uGlow;
       float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       // box-filtered pulse train: window of width w starting at offset o in each unit cell
       float pint(float x, float o, float w){ return floor(x) * w + clamp(fract(x) - o, 0.0, w); }
       float pulse(float x, float o, float w, float fw){ return (pint(x + 0.5 * fw, o, w) - pint(x - 0.5 * fw, o, w)) / fw; }`)
-      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
-      #ifdef HQ
-      iblIrradiance = vec3(0.0);   // the sky map is for reflections in the glass; walls keep the light they had
-      #endif`)
+      .replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>' + FACADE_PARS)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      float relief = 0.0;   // metres the surface stands proud (or sits back), for the bump below
+      ${SURFACE}
       {
         float style = floor(vWin.z * 255.0 + 0.5);
         float prof = mod(style, 4.0), front = mod(floor(style / 8.0), 2.0), deco = mod(floor(style / 16.0), 2.0), flood = mod(floor(style / 64.0), 2.0);
@@ -562,33 +566,15 @@ export function makeBuildingMaterial() {
           float rv = pulse(vUv2.x, (1.0 - ww) * 0.5 - 0.035, ww + 0.07, fw.x) * pulse(vUv2.y, sill - 0.045, wh + 0.09, fw.y);
           diffuseColor.rgb *= 1.0 - 0.38 * rv * (1.0 - lod);                                     // shadowed reveal around the glass
           #ifdef HQ
-          { // High and Ultra (js/hq.js): wall material, window frames, weathering and a bump from all of it, near the camera
-            float near = 1.0 - lod, bs = h21(vec2(seed, 11.0)), hgt = 0.0;
+          { // window frames, sills and streaks, near the camera
+            float near = 1.0 - lod, bs = h21(vec2(seed, 11.0));
             diffuseColor.rgb *= 0.9 + 0.2 * bs; diffuseColor.rgb *= mix(vec3(1.0), vec3(1.05, 1.0, 0.93), h21(vec2(seed, 5.0)));   // each building its own shade
-            float kind = deco > 0.5 ? 2.0 : (prof < 0.5 && h21(vec2(seed, 2.0)) < 0.65 ? 1.0 : 0.0);   // 1 brick, 2 dressed stone, 0 render
-            if (kind > 0.5) {
-              vec2 sc = kind < 1.5 ? vec2(6.0, 18.0) : vec2(2.5, 6.0), bu = vUv2 * sc; bu.x += 0.5 * mod(floor(bu.y), 2.0);
-              vec2 bf = fract(bu), bfw = fw * sc, jw = vec2(kind < 1.5 ? 0.07 : 0.035) * vec2(1.0, sc.y / sc.x * 0.5);
-              float fade = near * (1.0 - smoothstep(0.08, 0.3, max(bfw.x, bfw.y)));
-              float joint = max(1.0 - smoothstep(0.0, jw.x + bfw.x, min(bf.x, 1.0 - bf.x)), 1.0 - smoothstep(0.0, jw.y + bfw.y, min(bf.y, 1.0 - bf.y))) * fade;
-              float bv = h21(floor(bu) + seed);
-              diffuseColor.rgb *= mix(1.0, kind < 1.5 ? 0.92 + 0.15 * bv : 0.95 + 0.08 * bv, fade);
-              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.48, 0.45) * (kind < 1.5 ? 1.0 : 0.8), joint * 0.32);
-              hgt -= joint * 0.2 * (1.0 - mask);   // no joints across the glass
-            }
-            float frame = clamp(rv - mask, 0.0, 1.0) * near;                                    // window frames: dark mullions on curtain walls, light or dark elsewhere
-            bool darkFrame = ww > 0.62 || h21(vec2(seed, 9.0)) < 0.4;
-            diffuseColor.rgb = mix(diffuseColor.rgb, darkFrame ? vec3(0.1, 0.105, 0.11) : vec3(0.8, 0.78, 0.72), frame * 0.6);
-            hgt -= mask * 1.2 + frame * 0.4;                                                      // the glass sits back in the wall
+            float frame = clamp(rv - mask, 0.0, 1.0) * near;                                    // dark mullions on curtain walls, light or dark elsewhere
+            bool darkFrame = ww > 0.62 || h21(vec2(seed, 9.0)) < 0.35;
+            diffuseColor.rgb = mix(diffuseColor.rgb, darkFrame ? vec3(0.07, 0.074, 0.078) : vec3(0.74, 0.72, 0.67), frame * 0.75);
+            relief += frame * 0.05 - mask * 0.12;                                                 // the frame stands proud, the glass sits back
             float below = fract(vUv2.y) < sill ? 1.0 - smoothstep(0.0, 0.5, sill - fract(vUv2.y)) : 0.0;
             diffuseColor.rgb *= 1.0 - 0.14 * mx * below * near * (0.4 + 0.6 * h21(vec2(cell.x, seed + 7.0)));   // streaks under the sills
-            diffuseColor.rgb *= 1.0 - 0.08 * near * (h21(floor(vUv2 * vec2(1.0, 0.5)) + seed * 0.37) - 0.5);       // patchy weathering
-            // the bump: the height field's screen-space slope tilts the normal (as three's bump map does, without a texture)
-            float dHx = dFdx(hgt) * near, dHy = dFdy(hgt) * near;
-            vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
-            float det = dot(sx, r1);
-            vec3 bn = abs(det) * normal - sign(det) * (dHx * r1 + dHy * r2) * 0.35;   // det is 0 edge-on or on degenerate derivatives:
-            if (dot(bn, bn) > 1e-12) normal = normalize(bn);                         // keep the normal then (normalize(0) is NaN)
           }
           #endif
           float r1 = h21(cell + seed * vec2(0.731, 1.371)), r2 = h21(cell.yx * 1.7 + seed), fr = h21(vec2(cell.y * 3.1 + 0.5, seed));
@@ -600,14 +586,20 @@ export function makeBuildingMaterial() {
           vec3 warm = mix(vec3(1.0, 0.72, 0.40), vec3(1.0, 0.86, 0.62), r2);
           vec3 lc = prof < 0.5 ? warm : prof < 1.5 ? mix(vec3(1.0, 0.9, 0.7), vec3(0.8, 0.9, 1.0), step(0.6, r2)) : prof < 2.5 ? vec3(1.0, 0.84, 0.58) : vec3(0.95, 0.9, 0.72);
           lc = mix(lc, vec3(0.45, 0.6, 1.0), step(0.93, r2) * step(prof, 0.5));
-          float fres = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
-          vec3 glass = mix(vec3(0.035, 0.045, 0.055), uSkyRefl, 0.16 + 0.5 * fres) * (0.75 + 0.5 * r2);
-          diffuseColor.rgb = mix(diffuseColor.rgb, glass, mask);
-          roughnessFactor = mix(roughnessFactor, 0.12, mask);
-          totalEmissiveRadiance += lc * lc * (lit * mask * uNight * (0.35 + 0.75 * r2) * uGlow.z);
+          ${GLASS}
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012), mask);
+          roughnessFactor = mix(roughnessFactor, 0.13, mask);
+          totalEmissiveRadiance += glass * mask;
           totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.66, 0.36) * (uNight * 0.2 * exp(-max(vUv2.y, 0.0) * 0.5) * (1.0 - mask));   // lamp light spilling up the lowest storeys
         }
-      }`);
+      }
+      #ifdef HQ
+      { // the relief's screen-space slope tilts the normal, as three's bump map does, without a texture
+        vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), e1 = cross(sy, normal), e2 = cross(normal, sx); float det = dot(sx, e1), k = 1.0 - smoothstep(40.0, 260.0, length(vViewPosition));
+        vec3 bn = abs(det) * normal - sign(det) * k * (dFdx(relief) * e1 + dFdy(relief) * e2);   // det is 0 edge-on or on degenerate derivatives:
+        if (k > 0.0 && dot(bn, bn) > 1e-12) normal = normalize(bn);                              // keep the normal then (normalize(0) is NaN)
+      }
+      #endif`);
   };
   return mat;
 }
@@ -621,7 +613,7 @@ export const BUILDINGS = 0, PROPS = 1, DETAIL = 2;
 const FURNITURE_LOD = 2600, DETAIL_LOD = 700;
 export class BuildingRenderer {
   constructor(scene) {
-    this.scene = scene; this.mat = makeBuildingMaterial(); this.mb = new MeshBuilder(); this.md = new MeshBuilder(); this.detail = false;
+    this.scene = scene; this.mat = makeBuildingMaterial(); this.mb = new MeshBuilder(); this.md = new MeshBuilder(); this.detail = false; this.mb.trees = []; this.trees = new TreeField(scene);
     this.batch = new Batcher(scene, this.mat, 3, { castShadow: true, receiveShadow: true, lod: [{ src: PROPS, dist: FURNITURE_LOD }, { src: DETAIL, dist: DETAIL_LOD }] }); this.dirty = new Set();
   }
   get verts() { return this.batch.verts; }
@@ -632,6 +624,7 @@ export class BuildingRenderer {
       const b = buildings.get(id); if (!this.detail) { emitBuilding(mb, b); continue; }
       const boxes = []; recordBoxes(boxes); emitBuilding(mb, b); recordBoxes(null); emitDetail(md, b, boxes, mb);
     }
+    this.trees.set(YARD, c, mb.trees);
     this.batch.set(BUILDINGS, c, mb.part()); this.batch.set(DETAIL, c, this.detail ? md.part() : null);
   }
   // High and Ultra: emit the near detail with every chunk (all chunks are re-emitted over the next frames)
@@ -647,7 +640,7 @@ export class BuildingRenderer {
       }
       for (const c of list) { this.dirty.delete(c); this.rebuild(c); if (performance.now() - t0 > budgetMs) break; }   // off the list first: a chunk that throws must not be retried every frame, which would freeze the game
     }
-    this.batch.update(fx, fz, 4, eye);
+    this.batch.update(fx, fz, 4, eye); if (eye) this.trees.update(eye);
   }
-  clear() { this.batch.clear(); this.dirty.clear(); }
+  clear() { this.batch.clear(); this.dirty.clear(); this.trees.clear(YARD); this.trees.clear(STREET); }
 }

@@ -1,5 +1,6 @@
 // 7x7: boot, main loop and the glue between systems.
 import * as THREE from 'three';
+import { atmos } from './atmos.js';   // patches the shared haze and cloud shadows into three.js's shaders: before any material is made
 import { MAP, MAPMODE, K, buildTerrain, buildForests, heightAt, ll, setEdits, HAS_AREAS, AREAS, areas, areaOpen } from './terrain.js';
 import { GX, GZ, zone, land, zoneTex, initLand, flushOverlay, refreshOverlay, resetWorld, updateLand, refreshAreas, stats, state as W, ZONES, tierOf, TIERS, buildings, CELL } from './world.js';
 import { BuildingRenderer, buildingUniforms } from './buildings.js';
@@ -32,6 +33,7 @@ import { makeCitizen } from './citizen.js';
 import { makeTransit } from './transit.js';
 import { cloud } from './cloud.js';
 import { makePost } from './post.js';
+import { karl } from './scenefx.js';
 import { makePerf } from './perf.js';
 import { initPermits, permitDay, updateSigns, resetPermits } from './permits.js';
 import { feedDay, stepFeed, resetFeed } from './aifeed.js';
@@ -42,7 +44,7 @@ import { PRESETS, PRESET_KEYS, EXAMPLES, buildPreset } from './presets.js';
 
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.info.autoReset = false;
 let pixelRatio = Math.min(window.devicePixelRatio || 1, 2), maxPR = pixelRatio;
@@ -54,21 +56,21 @@ const sky = new Sky(scene, renderer);
 const terrain = buildTerrain(scene, zoneTex, GX, GZ);
 terrain.uniforms.uZoneCols.value = ZONES.map((z) => new THREE.Vector3(...(z ? hex2lin(z.color) : [0, 0, 0])));
 terrain.uniforms.uHeatTex.value = heatTex; terrain.uniforms.uHeatScale.value.copy(heatScale);
-const forests = buildForests(scene);
-const bRender = new BuildingRenderer(scene);
+const bRender = new BuildingRenderer(scene), trees = bRender.trees;
+buildForests(trees);
 const roads = new Roads();
 const rRender = new RoadRenderer(scene, roads, bRender);
 const rig = new CameraRig(camera);
 W.hooks.chunkDirty = (c) => bRender.markDirty(c);
 W.hooks.cellsChanged = refreshCells;
-W.hooks.clearTrees = (x0, z0, x1, z1) => forests.clearRect(x0, z0, x1, z1);
+W.hooks.clearTrees = (x0, z0, x1, z1) => trees.clearRect(x0, z0, x1, z1);
 
 const START = { real: [-122.405, 37.787, 2600], compact: [-122.405, 37.787, 1700], region: [-122.405, 37.787, 2000] }[MAPMODE];
 const NOFX = new URLSearchParams(location.search).get('fx') === '0';
 const perf = makePerf(renderer, new URLSearchParams(location.search).get('perf') === '1');
 const game = {
   fx: !NOFX, canvas, renderer, scene, camera, rig, roads, sky, terrainU: terrain.uniforms, speed: 1, lastSpeed: 1, cycle: true, mode: 'title', clock: 0, overlay: 'none', camMode: 'angled', readOnly: false, cloudId: null, cloudName: '', exampleGen: 0, mapK: K, shake: 0,
-  fixedHour: 16.2, viewHour: () => (game.cycle ? sim.time : game.fixedHour),
+  fixedHour: 16.2, viewHour: () => (game.mode === 'title' && !stats.count ? 17.45 : game.cycle ? sim.time : game.fixedHour),   // the title screen is always golden hour
   setHour(h) { game.fixedHour = h % 24; if (game.cycle) sim.time = h % 24; },
   setSpeed(s) { if (s) game.lastSpeed = s; game.speed = s; game.ui.refresh(); },
   setShadows(on) { if (renderer.shadowMap.enabled === on) return; renderer.shadowMap.enabled = on; sky.sun.castShadow = on; scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); },
@@ -82,7 +84,7 @@ const game = {
   },
   doUndo(redo) { if (game.readOnly) return; const l = redo ? game.undo.redo() : game.undo.undo(); if (l) game.ui.toast(`${redo ? 'Redid' : 'Undid'} ${l}`); game.tools.touch(); game.ui.refresh(true); markDirty(); },
   resetCity() {
-    resetWorld(); roads.clear(); rRender.clear(); bRender.clear(); resetSim(); forests.reset(); game.undo.clear();
+    resetWorld(); roads.clear(); rRender.clear(); bRender.clear(); resetSim(); trees.reset(); game.undo.clear();
     const bb = setEdits([]); if (bb) { const G = MAP.G / CELL; updateLand(Math.floor(bb[0] * G) - 2, Math.floor(bb[1] * G) - 2, Math.ceil(bb[2] * G) + 2, Math.ceil(bb[3] * G) + 2); }
     if (game.citizen) game.citizen.stop(); game.setAreas([], false); resetCity2(true); resetTech(); resetCulture(); resetPermits(); resetFeed(); game.timelapse.reset(); game.life.reset(); game.traffic.reset(); game.setOverlay('none');
     sim.day = 1; sim.time = 10; sim.year0 = 2025; game.tools.state.selected = null; game.tools.cancel(); game.ui.showInfo(null); game.cloudId = null; game.cloudName = '';
@@ -124,7 +126,7 @@ const game = {
   setGfx(name) {
     city.cfg.gfx = name; const dpr = window.devicePixelRatio || 1;
     const P = { low: [1, false, 'low'], medium: [1.25, true, 'medium'], high: [1.75, true, 'high'], ultra: [2, true, 'ultra'], auto: [2, true, 'high'] }[name] || [2, true, 'high'];
-    maxPR = Math.min(dpr, P[0]); pixelRatio = maxPR; game.setShadows(P[1]); game.life.setQuality(P[2]); game.hq.set(P[2] === 'high' || P[2] === 'ultra'); game.fx = name !== 'low' && !NOFX; slow = 0; resize();
+    maxPR = Math.min(dpr, P[0]); pixelRatio = maxPR; game.setShadows(P[1]); game.life.setQuality(P[2]); trees.setQuality(P[2]); game.hq.set(P[2]); game.fx = name !== 'low' && !NOFX; slow = 0; resize();
   },
   setCam(mode, snap = false) { game.camMode = mode; const r = rig; if (mode === 'top') r.set(r.gTarget.x, r.gTarget.z, r.gDist, r.gYaw, 1.553, snap); else if (mode === 'street') {
       // stand just behind where the nearest street meets another, a little over the crowns, and look along it: mid-block
@@ -165,7 +167,7 @@ sim.onDay = () => {
   game.transit.simulate(); recompute(); dailyEconomy(len); techDay(); cultureDay(); game.expo.day(); permitDay(); if (!feedDay(document.getElementById('cityName').textContent)) pulse(); game.timelapse.day(); game.checkAreas(); game.citizen.season();
   if (city.cfg.money === 'budget' && city.treasury < 0 && sim.day % 2 === 0) game.ui.toast('The treasury is in the red', 'warn');
 };
-game.hq = makeHQ({ renderer, scene, sky, buildings: bRender });
+game.hq = makeHQ({ scene, sky, buildings: bRender, mats: [bRender.mat, rRender.mat, sky.water.material, ...terrain.materials] });
 game.timelapse = makeTimelapse(game, {
   rig, camera, canvas, render: () => render(),
   prepare() { rRender.update(rig.target.x, rig.target.z, 400); bRender.update(rig.target.x, rig.target.z, 400, camera.position); terrain.updateLOD(camera.position); sky.update(camera, rig.target, rig.dist, game.clock); },
@@ -186,6 +188,7 @@ function litFractions(h) {
   const shop = 0.1 + 0.75 * smoothstep(16, 18, t) * (1 - smoothstep(21.5, 24, t));
   return [home, office, shop, 0.22];
 }
+const DRY = [0.08, 0.2, 0.85, 0.95];   // how golden the hills are: winter, spring, summer, fall
 let simAcc = 0, uiAcc = 0, autoAcc = 0, cloudAcc = 0, ovAcc = 0, fpsT = 0, fpsN = 0, fps = 60, slow = 0;
 function tick(dt) {
   game.clock += dt;
@@ -201,14 +204,16 @@ function tick(dt) {
   }
   perf.sim(ts);
   const hour = game.viewHour();
-  sky.setTime(hour);
+  { const dry = DRY[seasonOf()]; atmos.p.w = city.wx.rain; atmos.c.w += (dry - atmos.c.w) * (game.mode === 'title' || manual ? 1 : 1 - Math.exp(-dt * 0.12)); }   // the hills turn over about ten seconds of a new season
+  sky.setTime(hour); renderer.toneMappingExposure = 1.12 + 0.34 * sky.golden * (1 - 0.6 * city.wx.rain);   // the eye opens up as the sun gets low
   buildingUniforms.uTime.value = game.clock; buildingUniforms.uNight.value = sky.night; terrain.uniforms.uNightG.value = sky.night;
   buildingUniforms.uLit.value.set(...litFractions(hour));
-  buildingUniforms.uSkyRefl.value.copy(sky.zen).lerp(sky.hor, 0.5);
+  buildingUniforms.uZen.value = sky.zen; buildingUniforms.uHor.value = sky.hor;
   { const neon = city.cfg.night === 'neon'; buildingUniforms.uGlow.value.set(neon ? 0.8 : 0.5, neon ? 3.0 : 1.5, neon ? 1.25 : 1.0); sky.neon = neon; }
+  karl.on = !!(game.fx && post3 && game.hq.on); sky.deck = karl.on ? 1 : 0;
   updateSigns(heightAt); rRender.update(rig.target.x, rig.target.z, 6); bRender.update(rig.target.x, rig.target.z, 7, camera.position); flushOverlay();
   game.life.update(dt, simDt); game.citizen.update(); game.audio.update(dt); game.finder.update(dt); { const tt = perf.mark(); game.traffic.update(dt); perf.sim(tt); }
-  sky.update(camera, rig.target, rig.dist, game.clock); terrain.updateLOD(camera.position); game.hq.update(dt);
+  sky.update(camera, rig.target, rig.dist, game.clock); terrain.updateLOD(camera.position);
   if (game.overlay !== 'none') { ovAcc += dt; if (ovAcc > 1.5) { ovAcc = 0; paintOverlay(game.overlay); } }
   uiAcc += dt; if (uiAcc > 0.2) { uiAcc = 0; if (game.mode === 'play') game.ui.update(); }
   game.ui.frame(); game.timelapse.frame();
@@ -220,7 +225,7 @@ function tick(dt) {
 let post3 = null; // bloom and colour grade; built on first use so a failure leaves the plain renderer working
 function render() {
   renderer.info.reset();
-  if (game.fx && !post3) { try { post3 = makePost(renderer, scene, camera); post3.setSize(window.innerWidth, window.innerHeight, pixelRatio); game.hq.post(post3); } catch (e) { console.warn('post-processing off:', e.message); game.fx = false; } }
+  if (game.fx && !post3) { try { post3 = makePost(renderer, scene, camera, { sky }); post3.setSize(window.innerWidth, window.innerHeight, pixelRatio); game.hq.post(post3); } catch (e) { console.warn('post-processing off:', e.message); game.fx = false; } }
   if (game.fx && post3) { const s = sky.sunH, golden = smoothstep(-0.05, 0.08, s) * (1 - smoothstep(0.18, 0.42, s)); post3.update(sky.night, golden, city.cfg.night === 'neon'); post3.render(); }
   else renderer.render(scene, camera);
 }
@@ -243,7 +248,7 @@ function frame(now) {
     showDebug();
     if (city.cfg.gfx !== 'auto') return;
     // auto: drop resolution a step when the frame rate stays low, then detail; restore when there is headroom
-    if (fps < 27) { if (++slow >= 3) { if (pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - 0.25); resize(); } else if (game.life.quality() === 'high') { game.life.setQuality('medium'); game.hq.set(false); } else if (game.fx && fps < 20) game.fx = false; else if (game.life.quality() === 'medium') game.life.setQuality('low'); slow = 0; } }
+    if (fps < 27) { if (++slow >= 3) { if (pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - 0.25); resize(); } else if (game.life.quality() === 'high') { game.life.setQuality('medium'); trees.setQuality('medium'); game.hq.set('medium'); } else if (game.fx && fps < 20) game.fx = false; else if (game.life.quality() === 'medium') { game.life.setQuality('low'); trees.setQuality('low'); game.hq.set('low'); } slow = 0; } }
     else { slow = Math.min(slow, 0) - (fps > 57 ? 1 : 0); if (slow <= -6 && pixelRatio < maxPR) { pixelRatio = Math.min(maxPR, pixelRatio + 0.25); resize(); slow = 0; } }
   }
 }
@@ -287,7 +292,8 @@ window.game = Object.assign(game, { sim, stats, buildings, spawn, heightAt, bRen
   worldToScreen(x, z, y) { _v.set(x, y ?? Math.max(heightAt(x, z), 0), z).project(camera); return [(_v.x + 1) / 2 * window.innerWidth, (1 - _v.y) / 2 * window.innerHeight, _v.z < 1 && _v.z > -1]; } });
 
 // ---- boot ----------------------------------------------------------------------------------------
-{ const [x, z] = ll(-122.41, 37.775); rig.set(x, z, 13500 * Math.max(K, 0.6), 0.55, 0.62); }
+{ const [x, z] = ll(-122.462, 37.800); rig.set(x, z, 5600 * Math.max(K, 0.6), 1.02, 0.24); }   // the title: over the Presidio toward the Golden Gate, the fog coming in
+game.hq.set('high');   // Auto starts at High; set before the first frame, so its shaders compile once
 sim.time = 16.2;
 const params = new URLSearchParams(location.search), loading = document.getElementById('loading');
 const reveal = () => { loading.classList.add('out'); setTimeout(() => loading.remove(), 600); };

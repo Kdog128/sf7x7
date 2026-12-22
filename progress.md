@@ -100,3 +100,6 @@ Verified in the browser: audio level with an analyser (ambience about 0.02 RMS, 
 - Phase 9: every Phase 0 shot retaken on the final build, side by side (`qa/COMPARE.md`); perf matrix rerun (draw calls still at the Phase 1 level); 97 tests pass; `qa/FINAL_REPORT.md`.
 Verified in the browser (software GL) with scripted real input, before/after pairs and inspected recordings; the console stays empty in every scripted run.
 Not verified: frame rate on a real GPU, a live Claude call (tested against a fake model only), Safari and Firefox. The open parallel-track PRs (Phases 13–16) conflict with `main` in up to 13 files, including the save version (v3 here, v4 there); `qa/FINAL_REPORT.md` gives the merge order.
+
+## Visual overhaul (Dec 21)
+Notes, numbers and limits: `qa/VISUAL2.md`. New modules: `atmos.js` (shared haze, cloud shadows and the noise texture, patched into three.js's shader chunks before any material compiles), `ground.js`, `facade.js` (shader text for the land and the buildings), `foliage.js` (every tree, instanced with three levels of detail) and `scenefx.js` (one scene draw, then occlusion, fog and reflections from its depth). `hq.js` sets the `HQ` and `LITE` defines that the shaders read. Not verified: frame rate on a real GPU, Safari, Firefox.
