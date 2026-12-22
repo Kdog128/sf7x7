@@ -122,7 +122,7 @@ function material(atlas, near) {
       normal = normalize(vNormal);   // crowns are lit as one soft volume, whichever way a card faces
       { vec4 a = texture2D(uAtNoise, vCrown.xz * 0.11 + vCrown.y * 0.07), b = texture2D(uAtNoise, vCrown.xy * 0.13 + vCrown.z * 0.09);
         float n = a.r * 0.5 + b.g * 0.5; ${near ? 'diffuseColor.rgb *= mix(1.0, 0.78 + 0.5 * n, vLeaf);' : `diffuseColor.rgb *= mix(1.0, 0.42 + 1.05 * smoothstep(0.25, 0.8, n), vLeaf);
-        normal = normalize(normal + (vec3(a.g, b.r, b.b) - 0.5) * 1.1 * vLeaf);`} }`)
+        normal = normalize(normal + mat3(viewMatrix) * (vec3(a.g, b.r, b.b) - 0.5) * 1.1 * vLeaf);`} }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       #if NUM_DIR_LIGHTS > 0   // sun through the leaves, looking toward it
         totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 1.05, 0.55) * directionalLights[0].color * (vLeaf * 0.09 * (0.12 + 0.88 * pow(max(dot(normalize(-vViewPosition), directionalLights[0].direction), 0.0), 3.0)));
@@ -134,6 +134,12 @@ function material(atlas, near) {
 // ---- the field ------------------------------------------------------------------------------------------
 const QUALITY = { low: [0, 700, 2600], medium: [150, 900, 4200], high: [340, 1300, 6000], ultra: [520, 1900, 8000] };   // near and mid reach, and where planted trees stop (wild woods never do)
 const D = { x: 0, y: 0, z: 0 };
+// A list's own middle and radius: a long road keeps all its trees under the chunk it starts in, so the chunk says little about where they are.
+function bound(l) {
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9; for (let o = 0; o < l.length; o += TREE) { x0 = Math.min(x0, l[o]); x1 = Math.max(x1, l[o]); y0 = Math.min(y0, l[o + 1]); y1 = Math.max(y1, l[o + 1]); z0 = Math.min(z0, l[o + 2]); z1 = Math.max(z1, l[o + 2]); }
+  l.x = (x0 + x1) / 2; l.y = (y0 + y1) / 2; l.z = (z0 + z1) / 2; l.r = Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2; return l;
+}
+const fresh = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n); a.needsUpdate = true; };
 export class TreeField {
   constructor(scene) {
     this.scene = scene; this.parts = [0, 1, 2].map(() => new Map()); this.reach = QUALITY.high; this.dirty = true; this.eye = { x: 1e9, y: 0, z: 1e9 }; this.count = 0;
@@ -142,7 +148,7 @@ export class TreeField {
   }
   mesh(geo, mat, shadow, cap = 512) { const m = new THREE.InstancedMesh(geo, mat, cap); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0; m.visible = false; m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = true; m.matrixAutoUpdate = false; this.scene.add(m); return m; }
   // list: TREE numbers per tree, or null; replaces what this source had in the chunk
-  set(src, c, list) { const P = this.parts[src]; if (list && list.length) P.set(c, Float32Array.from(list)); else if (!P.delete(c)) return; this.dirty = true; }
+  set(src, c, list) { const P = this.parts[src]; if (list && list.length) P.set(c, bound(Float32Array.from(list))); else if (!P.delete(c)) return; this.dirty = true; }
   plantWild(list) {
     const by = new Map(), S = CELL * CH;
     for (let o = 0; o < list.length; o += TREE) { const c = Math.floor((list[o + 2] - MAP.minZ) / S) * CXN + Math.floor((list[o] - MAP.minX) / S); let l = by.get(c); if (!l) by.set(c, (l = [])); for (let k = 0; k < TREE; k++) l.push(list[o + k]); }
@@ -163,19 +169,19 @@ export class TreeField {
     const e = this.eye, step = Math.max(14, eye.y * 0.05);
     if (!this.dirty && Math.abs(eye.x - e.x) + Math.abs(eye.y - e.y) + Math.abs(eye.z - e.z) < step) return;
     this.dirty = false; e.x = eye.x; e.y = eye.y; e.z = eye.z; this.count = 0;
-    const [near, mid, end] = this.reach, S = CELL * CH, half = S * 0.71;
+    const near = this.reach[0], mid = this.reach[1], end = this.reach[2];
     for (const row of this.lods) for (const m of row) m.count = 0;
-    for (let src = 0; src < 3; src++) for (const [c, l] of this.parts[src]) {
-      const cx = MAP.minX + ((c % CXN) + 0.5) * S - e.x, cz = MAP.minZ + (Math.floor(c / CXN) + 0.5) * S - e.z, cy = e.y - l[1], cd = Math.sqrt(cx * cx + cz * cz + cy * cy);
-      if (src !== WILD && cd > end) continue;
-      const whole = cd - half > mid ? 2 : cd - half > near && cd + half < mid ? 1 : -1;   // most chunks sit inside one level
+    for (let src = 0; src < 3; src++) for (const l of this.parts[src].values()) {
+      const cx = l.x - e.x, cz = l.z - e.z, cy = l.y - e.y, cd = Math.sqrt(cx * cx + cz * cz + cy * cy), half = l.r, wild = src === WILD;
+      if (!wild && cd - half > end) continue;
+      const whole = cd - half > mid && (wild || cd + half < end) ? 2 : cd - half > near && cd + half < mid ? 1 : -1;   // most lists sit inside one level
       for (let o = 0; o < l.length; o += TREE) {
         const h = l[o + 3]; if (h <= 0) continue;
-        let lod = whole; if (lod < 0) { D.x = l[o] - e.x; D.y = l[o + 1] - e.y; D.z = l[o + 2] - e.z; const d = Math.sqrt(D.x * D.x + D.y * D.y + D.z * D.z); lod = d < near ? 0 : d < mid ? 1 : 2; }
+        let lod = whole; if (lod < 0) { D.x = l[o] - e.x; D.y = l[o + 1] - e.y; D.z = l[o + 2] - e.z; const d = Math.sqrt(D.x * D.x + D.y * D.y + D.z * D.z); if (!wild && d > end) continue; lod = d < near ? 0 : d < mid ? 1 : 2; }
         this.put(l[o + 9], lod, l, o, h);
       }
     }
-    for (const row of this.lods) for (const m of row) { const n = m.count; m.visible = n > 0; this.count += n; if (!n) continue; for (const [a, k] of [[m.instanceMatrix, 16], [m.instanceColor, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * k); a.needsUpdate = true; } }
+    for (const row of this.lods) for (const m of row) { const n = m.count; m.visible = n > 0; this.count += n; if (n) { fresh(m.instanceMatrix, n * 16); fresh(m.instanceColor, n * 3); } }
   }
   put(kind, lod, l, o, h) {
     let m = this.lods[kind][lod]; const i = m.count;

@@ -63,6 +63,14 @@ test('a turned plaza turns its trees with it', () => {
 
 test('the placement ghost still models its own trees', () => { const m = new MeshBuilder(); tree(m, 0, 0, 0, 8, 2.5, [90, 120, 60]); assert.ok(m.n > 30); });
 
+test('a long road draws its trees by where they stand, not by the chunk it starts in', () => {
+  const t = new TreeField(new THREE.Scene()), l = [], n = 61; for (let k = 0; k < n; k++) l.push(...at(k * 100, 0)); t.set(STREET, chunk(0, 0), l);
+  for (const q of ['low', 'high']) {
+    t.setQuality(q); const [near, mid, end] = { low: [0, 700, 2600], high: [340, 1300, 6000] }[q];
+    for (const x of [0, 3000, 6000]) { t.update({ x, y: 0, z: 40 }); const d = Array.from({ length: n }, (_, k) => Math.hypot(k * 100 - x, 40)), want = [0, 0, 0]; for (const v of d) if (v <= end) want[v < near ? 0 : v < mid ? 1 : 2]++; assert.deepEqual(t.lods[BROAD].map((m) => m.count), want, `${q} at ${x} m`); }
+  }
+});
+
 test('the woods stay off the water', () => { const t = new TreeField(new THREE.Scene()), n = buildForests(t); assert.ok(n > 500, `${n} trees`); for (const l of t.parts[WILD].values()) for (let o = 0; o < l.length; o += TREE) assert.ok(coastDist(l[o], l[o + 2]) >= 25); });
 
 test('both landmark bridges have a roadway from end to end', () => {

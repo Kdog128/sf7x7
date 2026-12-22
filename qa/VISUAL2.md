@@ -38,7 +38,7 @@ Same cameras, same warm-up, 1440×900, High:
 
 ## Checked
 
-- `npm test`: 145 pass, 13 of them new (`tests/visual.test.mjs`, `tests/hq-sign.test.mjs`).
+- `npm test`: 146 pass, 14 of them new (`tests/visual.test.mjs`, `tests/hq-sign.test.mjs`).
 - Smoke run with real mouse input on Market Street and North Beach: road, zone and bulldoze work. The script still prints FAIL here, on two kinds of console line only: the web-font host, which the test machine blocks, and the software renderer's ReadPixels warnings. The Mission and Outer Sunset were not run.
 - By eye: all three map sizes, Low, Medium and High, both night styles, overlays, the zone tool, rain, fog by day and night, phone portrait, `?fx=0`.
 
