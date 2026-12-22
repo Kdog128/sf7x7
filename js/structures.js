@@ -236,7 +236,13 @@ E.oracle = E.ballpark;
 // Suspension bridges at their real sites. cfg: a, b (lon/lat ends), towers (fractions), h, colour, anchor (fraction or null)
 function emitBridge(m, cfg) {
   const A = ll(...cfg.a), B = ll(...cfg.b), dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, px = -uz, pz = ux, c = cfg.color, hw = 15, Ht = cfg.h * K ** 0.5;
-  const at = (t, o) => [A[0] + dx * t + px * o, A[1] + dz * t + pz * o], deck = (t) => roadY(A[0] + dx * t, A[1] + dz * t);
+  const at = (t, o) => [A[0] + dx * t + px * o, A[1] + dz * t + pz * o], n = Math.max(8, Math.round(L / 16)), Y = new Float64Array(n + 1);
+  for (let k = 0; k <= n; k++) Y[k] = roadY(A[0] + (dx * k) / n, A[1] + (dz * k) / n);
+  // past the outer towers it climbs no steeper than 8%, so it runs into a hillside (the Marin cliffs) and not up it
+  const rise = (L / n) * 0.08, t0 = cfg.towers[0], t1 = cfg.towers[cfg.towers.length - 1];
+  for (let k = Math.ceil(t1 * n) + 1; k <= n; k++) Y[k] = Math.min(Y[k], Y[k - 1] + rise);
+  for (let k = Math.floor(t0 * n) - 1; k >= 0; k--) Y[k] = Math.min(Y[k], Y[k + 1] + rise);
+  const deck = (t) => { const f = Math.max(0, Math.min(n, t * n)), k = Math.min(n - 1, Math.floor(f)); return Y[k] + (Y[k + 1] - Y[k]) * (f - k); };
   const sup = [[0, deck(0) + 2], ...cfg.towers.map((t) => [t, Ht]), [1, deck(1) + 2]];
   if (cfg.anchor) { sup.push([cfg.anchor, deck(cfg.anchor) + 14]); sup.sort((a, b) => a[0] - b[0]); const [x, z] = at(cfg.anchor, 0); prim.box(m, x - 14, z - 14, x + 14, z + 14, -8, deck(cfg.anchor) + 12, C.conc, C.conc); }
   for (const t of cfg.towers) for (const o of [-hw, hw]) {
@@ -246,7 +252,7 @@ function emitBridge(m, cfg) {
   }
   for (const t of cfg.towers) for (let k = 1; k <= 4; k++) { const y = deck(t) + 8 + ((Ht - deck(t) - 14) * k) / 4, a = at(t, -hw), b2 = at(t, hw); beam(m, a[0], y, a[1], b2[0], y, b2[1], 3.2, k === 4 ? 6 : 3.4, c); }
   { // the roadway: a slab just under the level a drawn road would take (so one laid across sits on top), hung in stiffening trusses
-    const road = hx('#5b5c5e'), kerb = hx('#8f8f8a'), step = 16, n = Math.max(8, Math.round(L / step)), two = cfg.decks === 2, dp = two ? 11 : 7.6, w = hw - 0.6;
+    const road = hx('#5b5c5e'), kerb = hx('#8f8f8a'), two = cfg.decks === 2, dp = two ? 11 : 7.6, w = hw - 0.6;
     const slab = (a, b2, ya, yb, c2, half, th) => beam(m, a[0], ya - th, a[1], b2[0], yb - th, b2[1], half * 2, th, c2);
     for (let k = 0; k < n; k++) {
       const ta = k / n, tb = (k + 1) / n, a = at(ta, 0), b2 = at(tb, 0), ya = deck(ta) - 0.25, yb = deck(tb) - 0.25;
@@ -264,7 +270,7 @@ function emitBridge(m, cfg) {
   }
   // roadway lamps down both sides and a red beacon on each tower, so the span reads at night
   { const lamp = hx('#ffd9a0'), red = hx('#ff4a3a'), nl = Math.max(8, Math.round(L / 55));
-    for (let k = 1; k < nl; k++) for (const o of [-hw + 1.5, hw - 1.5]) { const t = k / nl, [x, z] = at(t, o), yd = deck(t); prim.box(m, x - 0.25, z - 0.25, x + 0.25, z + 0.25, yd, yd + 7, c, null); prim.box(m, x - 0.7, z - 0.7, x + 0.7, z + 0.7, yd + 7, yd + 8.1, lamp, lamp, GLOW); }
+    for (let k = 1; k < nl; k++) for (const o of [-hw + 1.5, hw - 1.5]) { const t = k / nl, [x, z] = at(t, o), yd = deck(t); if (roadY(x, z) > yd + 4) continue; prim.box(m, x - 0.25, z - 0.25, x + 0.25, z + 0.25, yd, yd + 7, c, null); prim.box(m, x - 0.7, z - 0.7, x + 0.7, z + 0.7, yd + 7, yd + 8.1, lamp, lamp, GLOW); }
     for (const t of cfg.towers) for (const o of [-hw, hw]) { const [x, z] = at(t, o); prim.box(m, x - 0.9, z - 0.9, x + 0.9, z + 0.9, Ht, Ht + 1.8, red, red, GLOW); } }
   for (let s = 0; s + 1 < sup.length; s++) {
     const [t0, y0] = sup[s], [t1, y1] = sup[s + 1], n = Math.max(6, Math.round(((t1 - t0) * L) / 45)), low = Math.min(deck((t0 + t1) / 2) + 5, Math.min(y0, y1));

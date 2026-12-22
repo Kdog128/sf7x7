@@ -68,9 +68,11 @@ test('the woods stay off the water', () => { const t = new TreeField(new THREE.S
 test('both landmark bridges have a roadway from end to end', () => {
   for (const [key, cfg] of Object.entries(BRIDGES)) {
     const [x, z] = ll(...cfg.a), m = new MeshBuilder(); emitBuilding(m, { id: 1, i: toI(x), j: toJ(z), w: 3, d: 3, sp: key, seed: 3, front: 0, height: 30, floors: 0, birth: -100 });
-    finite(m.pos.subarray(0, m.n * 3), key); const A = ll(...cfg.a), B = ll(...cfg.b), L = Math.hypot(B[0] - A[0], B[1] - A[1]), hit = new Set();
+    finite(m.pos.subarray(0, m.n * 3), key); const A = ll(...cfg.a), B = ll(...cfg.b), L = Math.hypot(B[0] - A[0], B[1] - A[1]), hit = new Set(), top = new Map();
     for (let k = 0; k < m.n; k++) { const r = m.col[k * 3], g = m.col[k * 3 + 1], b = m.col[k * 3 + 2]; if (r === 0x5b && g === 0x5c && b === 0x5e) hit.add(Math.round((((m.pos[k * 3] - A[0]) * (B[0] - A[0]) + (m.pos[k * 3 + 2] - A[1]) * (B[1] - A[1])) / L / L) * 20)); }
     for (let k = 0; k <= 20; k++) assert.ok(hit.has(k), `${key} has no deck at ${k * 5}%`);
+    for (let k = 0; k < m.n; k++) if (m.col[k * 3] === 0x5b && m.col[k * 3 + 1] === 0x5c) { const s = Math.round((((m.pos[k * 3] - A[0]) * (B[0] - A[0]) + (m.pos[k * 3 + 2] - A[1]) * (B[1] - A[1])) / L)); top.set(s, Math.max(top.get(s) ?? -99, m.pos[k * 3 + 1])); }
+    const run = [...top].filter(([s]) => s > L * cfg.towers.at(-1) + 20).sort((p, q) => p[0] - q[0]); for (let k = 1; k < run.length; k++) if (run[k][0] - run[k - 1][0] > 4) assert.ok((run[k][1] - run[k - 1][1]) / (run[k][0] - run[k - 1][0]) < 0.1, `${key} climbs too steeply at ${run[k][0]} m`);
   }
 });
 
