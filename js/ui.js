@@ -223,7 +223,7 @@ export function makeUI(game) {
     document.querySelectorAll('.speed [data-speed]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.speed === game.speed)));
     $('undoBtn').disabled = !game.undo.canUndo(); $('redoBtn').disabled = !game.undo.canRedo();
     syncMore();
-    const segs = { growthSeg: sim.growth, scrollSeg: t.scroll, gfxSeg: city.cfg.gfx, camSeg: game.camMode, uiSeg: city.cfg.ui, trafficSeg: city.cfg.traffic, moneySeg: city.cfg.money };
+    const segs = { growthSeg: sim.growth, scrollSeg: t.scroll, gfxSeg: city.cfg.gfx, paceSeg: game.pace.full ? 'full' : 'smart', camSeg: game.camMode, uiSeg: city.cfg.ui, trafficSeg: city.cfg.traffic, moneySeg: city.cfg.money };
     for (const id in segs) document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === String(segs[id]))));
     $('landValue').checked = city.cfg.landValue; $('permitsOn').checked = !!city.cfg.permits; $('tipsOn').checked = city.cfg.tips; $('parody').checked = city.cfg.parody; $('parody').disabled = !!game.readOnly;
     $('aiFeedOn').checked = aiOn(); $('aiFeedOn').disabled = feedMock || !!game.readOnly; $('aiFeedNote').textContent = feedNote();
@@ -378,7 +378,7 @@ export function makeUI(game) {
   $('confirmYes').addEventListener('click', () => { const f = pending; pending = null; $('confirm').hidden = true; if (f) f(); });
   $('confirmNo').addEventListener('click', () => { pending = null; $('confirm').hidden = true; });
   const segClick = (id, fn) => $(id).addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { fn(b.dataset.v); refresh(); } });
-  segClick('growthSeg', (v) => { sim.growth = +v; }); segClick('scrollSeg', (v) => { T().scroll = v; }); segClick('gfxSeg', (v) => game.setGfx(v)); segClick('camSeg', (v) => game.setCam(v));
+  segClick('growthSeg', (v) => { sim.growth = +v; }); segClick('scrollSeg', (v) => { T().scroll = v; }); segClick('gfxSeg', (v) => game.setGfx(v)); segClick('paceSeg', (v) => game.setPace(v)); segClick('camSeg', (v) => game.setCam(v));
   segClick('uiSeg', (v) => { city.cfg.ui = v; setHud(true); }); segClick('trafficSeg', (v) => { city.cfg.traffic = v; markDirty(); }); segClick('moneySeg', (v) => { city.cfg.money = v; });
   $('landValue').addEventListener('change', (e) => { city.cfg.landValue = e.target.checked; markDirty(); });
   $('permitsOn').addEventListener('change', (e) => { city.cfg.permits = e.target.checked; if (!e.target.checked) releaseAll(); panels.render(); });

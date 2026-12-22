@@ -4,6 +4,7 @@ import { prim, ext } from './buildings.js';
 import { heightAt, ll, K } from './terrain.js';
 import { roadY } from './roads.js';
 import { rng } from './util.js';
+import { stamp, models } from './assets.js';
 
 const { lbox, lroof, lcyl, ltree, cornice, P, ST, hx, sh, mixc } = prim;
 const GLOW = { bay: 1, fh: 1, base: 0, ww: 0, wh: 0, style: 32, seed: 0 };
@@ -245,12 +246,14 @@ function emitBridge(m, cfg) {
   const deck = (t) => { const f = Math.max(0, Math.min(n, t * n)), k = Math.min(n - 1, Math.floor(f)); return Y[k] + (Y[k + 1] - Y[k]) * (f - k); };
   const sup = [[0, deck(0) + 2], ...cfg.towers.map((t) => [t, Ht]), [1, deck(1) + 2]];
   if (cfg.anchor) { sup.push([cfg.anchor, deck(cfg.anchor) + 14]); sup.sort((a, b) => a[0] - b[0]); const [x, z] = at(cfg.anchor, 0); prim.box(m, x - 14, z - 14, x + 14, z + 14, -8, deck(cfg.anchor) + 12, C.conc, C.conc); }
-  for (const t of cfg.towers) for (const o of [-hw, hw]) {
+  const modelled = models.has(cfg.tower), lampAt = modelled ? 16.4 : hw;   // the towers built in Blender (assets.js), or plain ones until those have loaded
+  if (modelled) for (const t of cfg.towers) { const [x, z] = at(t, 0); stamp(m, cfg.tower, x, 0, z, px, pz, { sy: Ht / cfg.h }); }
+  else for (const t of cfg.towers) for (const o of [-hw, hw]) {
     const [x, z] = at(t, o);
     prim.box(m, x - 5, z - 5, x + 5, z + 5, -10, 6, C.conc, C.conc);
     let w = 3.6; for (let k = 0; k < 4; k++) { prim.box(m, x - w, z - w, x + w, z + w, 6 + ((Ht - 6) * k) / 4, 6 + ((Ht - 6) * (k + 1)) / 4, c, k === 3 ? c : null); w *= 0.86; }
   }
-  for (const t of cfg.towers) for (let k = 1; k <= 4; k++) { const y = deck(t) + 8 + ((Ht - deck(t) - 14) * k) / 4, a = at(t, -hw), b2 = at(t, hw); beam(m, a[0], y, a[1], b2[0], y, b2[1], 3.2, k === 4 ? 6 : 3.4, c); }
+  if (!modelled) for (const t of cfg.towers) for (let k = 1; k <= 4; k++) { const y = deck(t) + 8 + ((Ht - deck(t) - 14) * k) / 4, a = at(t, -hw), b2 = at(t, hw); beam(m, a[0], y, a[1], b2[0], y, b2[1], 3.2, k === 4 ? 6 : 3.4, c); }
   { // the roadway: a slab just under the level a drawn road would take (so one laid across sits on top), hung in stiffening trusses
     const road = hx('#5b5c5e'), kerb = hx('#8f8f8a'), two = cfg.decks === 2, dp = two ? 11 : 7.6, w = hw - 0.6;
     const slab = (a, b2, ya, yb, c2, half, th) => beam(m, a[0], ya - th, a[1], b2[0], yb - th, b2[1], half * 2, th, c2);
@@ -271,7 +274,7 @@ function emitBridge(m, cfg) {
   // roadway lamps down both sides and a red beacon on each tower, so the span reads at night
   { const lamp = hx('#ffd9a0'), red = hx('#ff4a3a'), nl = Math.max(8, Math.round(L / 55));
     for (let k = 1; k < nl; k++) for (const o of [-hw + 1.5, hw - 1.5]) { const t = k / nl, [x, z] = at(t, o), yd = deck(t); if (roadY(x, z) > yd + 4) continue; prim.box(m, x - 0.25, z - 0.25, x + 0.25, z + 0.25, yd, yd + 7, c, null); prim.box(m, x - 0.7, z - 0.7, x + 0.7, z + 0.7, yd + 7, yd + 8.1, lamp, lamp, GLOW); }
-    for (const t of cfg.towers) for (const o of [-hw, hw]) { const [x, z] = at(t, o); prim.box(m, x - 0.9, z - 0.9, x + 0.9, z + 0.9, Ht, Ht + 1.8, red, red, GLOW); } }
+    for (const t of cfg.towers) for (const o of [-lampAt, lampAt]) { const [x, z] = at(t, o); prim.box(m, x - 0.9, z - 0.9, x + 0.9, z + 0.9, Ht, Ht + 1.8, red, red, GLOW); } }
   for (let s = 0; s + 1 < sup.length; s++) {
     const [t0, y0] = sup[s], [t1, y1] = sup[s + 1], n = Math.max(6, Math.round(((t1 - t0) * L) / 45)), low = Math.min(deck((t0 + t1) / 2) + 5, Math.min(y0, y1));
     const cy = (u) => { const lin = y0 + (y1 - y0) * u, sag = (lin - low) * 4 * u * (1 - u) * (Math.min(y0, y1) > low + 1 ? 1 : 0); return lin - sag * (y0 !== y1 && (s === 0 || s === sup.length - 2) ? 0.55 : 1); };
@@ -283,8 +286,8 @@ function emitBridge(m, cfg) {
   }
 }
 export const BRIDGES = {
-  goldengate: { a: [-122.4777, 37.8077], b: [-122.4797, 37.8327], towers: [0.26, 0.72], h: 227, color: C.orange },
-  baybridge: { a: [-122.3888, 37.7872], b: [-122.3668, 37.8072], towers: [0.14, 0.38, 0.62, 0.86], h: 160, color: C.bridge, anchor: 0.5, decks: 2 },
+  goldengate: { a: [-122.4777, 37.8077], b: [-122.4797, 37.8327], towers: [0.26, 0.72], h: 227, color: C.orange, tower: 'ggtower' },
+  baybridge: { a: [-122.3888, 37.7872], b: [-122.3668, 37.8072], towers: [0.14, 0.38, 0.62, 0.86], h: 160, color: C.bridge, anchor: 0.5, decks: 2, tower: 'bbtower' },
 };
 E.goldengate = (m, F) => { lbox(m, F, 2, 2, F.W - 2, F.D - 2, F.lo - 1, F.baseY + 9, C.conc, C.conc); emitBridge(m, BRIDGES.goldengate); };
 E.baybridge = (m, F) => { lbox(m, F, 2, 2, F.W - 2, F.D - 2, F.lo - 1, F.baseY + 9, C.conc, C.conc); emitBridge(m, BRIDGES.baybridge); };

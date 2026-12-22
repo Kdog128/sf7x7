@@ -2,6 +2,14 @@
 
 Player-facing changes, newest first. Each phase ships in its own PR; see `qa/LOG.md` for how the work was done and `qa/HANDOFF.md` for what is open.
 
+## Cooler running, better landmarks
+
+- **Runs cooler.** The game draws 60 frames a second while you play and fewer while you watch, and each frame costs about half as much on a Retina screen. Settings › Frame rate › Always 60 turns the slowing down off (`qa/COOL.md`).
+- **Landmarks modelled in Blender:** the Golden Gate's Art Deco towers, the Bay Bridge, the Transamerica Pyramid, Salesforce Tower, Coit Tower, the Palace of Fine Arts, the Painted Ladies and the Ferry Building.
+- **Sutro Tower** can be built at its real site.
+- **Sailboats** on the bay on clear days. New cars, driverless cars and cable cars.
+- Low graphics gets the same colour treatment as the other levels.
+
 ## Visual overhaul
 
 - **Karl the Fog is real.** On High and Ultra the fog is a volume: it rolls in through the Golden Gate, breaks around the hills, leaves the bridge towers standing above it and glows over lit streets at night. It thins out where you're looking, so it never hides your city.

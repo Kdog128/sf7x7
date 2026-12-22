@@ -16,6 +16,8 @@ import { hex2lin, smoothstep } from './util.js';
 import './structures.js';
 import './blocks.js';
 import './decor.js';
+import { refreshLandmarks } from './landmarks.js';
+import { loadModels, onModels } from './assets.js';
 import { makeSummit } from './bayarea.js';
 import { makeExpo } from './expo.js';
 import { city, initCity, resetCity2, stepCity, recompute, dailyEconomy, markDirty, heatTex, heatScale, paintOverlay, priceIndex, post, transitFx } from './city.js';
@@ -39,15 +41,16 @@ import { initPermits, permitDay, updateSigns, resetPermits } from './permits.js'
 import { feedDay, stepFeed, resetFeed } from './aifeed.js';
 import { makeTimelapse } from './timelapse.js';
 import { makeHQ } from './hq.js';
+import { makePace, makeAuto } from './pace.js';
 import { placePermitted } from './place.js';
 import { PRESETS, PRESET_KEYS, EXAMPLES, buildPreset } from './presets.js';
 
 const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });   // the scene is smoothed in its own buffer (scenefx.js); a smoothed canvas as well would only cost memory and heat
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.info.autoReset = false;
-let pixelRatio = Math.min(window.devicePixelRatio || 1, 2), maxPR = pixelRatio;
+renderer.info.autoReset = false; renderer.shadowMap.autoUpdate = false;   // render() says when
+let pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5), maxPR = pixelRatio;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(38, 1, 1, 150000);
 
@@ -62,14 +65,16 @@ const roads = new Roads();
 const rRender = new RoadRenderer(scene, roads, bRender);
 const rig = new CameraRig(camera);
 W.hooks.chunkDirty = (c) => bRender.markDirty(c);
+onModels(() => refreshLandmarks((c) => bRender.markDirty(c))); loadModels();
 W.hooks.cellsChanged = refreshCells;
 W.hooks.clearTrees = (x0, z0, x1, z1) => trees.clearRect(x0, z0, x1, z1);
 
 const START = { real: [-122.405, 37.787, 2600], compact: [-122.405, 37.787, 1700], region: [-122.405, 37.787, 2000] }[MAPMODE];
 const NOFX = new URLSearchParams(location.search).get('fx') === '0';
 const perf = makePerf(renderer, new URLSearchParams(location.search).get('perf') === '1');
+const pace = makePace(); try { pace.full = localStorage.getItem('7x7.pace') === 'full'; } catch { /* private window */ }
 const game = {
-  fx: !NOFX, canvas, renderer, scene, camera, rig, roads, sky, terrainU: terrain.uniforms, speed: 1, lastSpeed: 1, cycle: true, mode: 'title', clock: 0, overlay: 'none', camMode: 'angled', readOnly: false, cloudId: null, cloudName: '', exampleGen: 0, mapK: K, shake: 0,
+  fx: !NOFX, lite: false, pace, canvas, renderer, scene, camera, rig, roads, sky, terrainU: terrain.uniforms, speed: 1, lastSpeed: 1, cycle: true, mode: 'title', clock: 0, overlay: 'none', camMode: 'angled', readOnly: false, cloudId: null, cloudName: '', exampleGen: 0, mapK: K, shake: 0,
   fixedHour: 16.2, viewHour: () => (game.mode === 'title' && !stats.count ? 17.45 : game.cycle ? sim.time : game.fixedHour),   // the title screen is always golden hour
   setHour(h) { game.fixedHour = h % 24; if (game.cycle) sim.time = h % 24; },
   setSpeed(s) { if (s) game.lastSpeed = s; game.speed = s; game.ui.refresh(); },
@@ -125,9 +130,11 @@ const game = {
   setWeather(k) { const w = city.wx; city.cfg.wxAuto = false; w.manual = 1; w.tFog = k === 'fog' ? 1 : k === 'storm' ? 0.35 : 0; w.tRain = k === 'rain' ? 0.65 : k === 'storm' ? 1 : 0; if (k === 'fog') city.cfg.fog = true; if (k === 'rain' || k === 'storm') city.cfg.rain = true; game.ui.syncPops(); },
   setGfx(name) {
     city.cfg.gfx = name; const dpr = window.devicePixelRatio || 1;
-    const P = { low: [1, false, 'low'], medium: [1.25, true, 'medium'], high: [1.75, true, 'high'], ultra: [2, true, 'ultra'], auto: [2, true, 'high'] }[name] || [2, true, 'high'];
-    maxPR = Math.min(dpr, P[0]); pixelRatio = maxPR; game.setShadows(P[1]); game.life.setQuality(P[2]); trees.setQuality(P[2]); game.hq.set(P[2]); game.fx = name !== 'low' && !NOFX; slow = 0; resize();
+    const P = { low: [1, false, 'low'], medium: [1.25, true, 'medium'], high: [1.5, true, 'high'], ultra: [2, true, 'ultra'], auto: [1.5, true, 'high'] }[name] || [1.5, true, 'high'];
+    maxPR = Math.min(dpr, P[0]); pixelRatio = maxPR; game.setShadows(P[1]); game.life.setQuality(P[2]); trees.setQuality(P[2]); game.hq.set(P[2]); game.fx = !NOFX; game.lite = name === 'low'; auto.reset(); resize();
   },
+  // a setting of this computer, not of the city: a save opened elsewhere shouldn't carry it
+  setPace(v) { pace.full = v === 'full'; try { localStorage.setItem('7x7.pace', v); } catch { /* private window */ } },
   setCam(mode, snap = false) { game.camMode = mode; const r = rig; if (mode === 'top') r.set(r.gTarget.x, r.gTarget.z, r.gDist, r.gYaw, 1.553, snap); else if (mode === 'street') {
       // stand just behind where the nearest street meets another, a little over the crowns, and look along it: mid-block
       // at 8 m the camera stood among the street trees and lamp heads (Phase 0 audit item 4); junctions have neither
@@ -189,7 +196,7 @@ function litFractions(h) {
   return [home, office, shop, 0.22];
 }
 const DRY = [0.08, 0.2, 0.85, 0.95];   // how golden the hills are: winter, spring, summer, fall
-let simAcc = 0, uiAcc = 0, autoAcc = 0, cloudAcc = 0, ovAcc = 0, fpsT = 0, fpsN = 0, fps = 60, slow = 0;
+let simAcc = 0, uiAcc = 0, autoAcc = 0, cloudAcc = 0, ovAcc = 0, fpsT = 0, fpsN = 0, fps = 60;
 function tick(dt) {
   game.clock += dt;
   game.tools.update(dt);
@@ -223,34 +230,42 @@ function tick(dt) {
   }
 }
 let post3 = null; // bloom and colour grade; built on first use so a failure leaves the plain renderer working
-function render() {
-  renderer.info.reset();
-  if (game.fx && !post3) { try { post3 = makePost(renderer, scene, camera, { sky }); post3.setSize(window.innerWidth, window.innerHeight, pixelRatio); game.hq.post(post3); } catch (e) { console.warn('post-processing off:', e.message); game.fx = false; } }
-  if (game.fx && post3) { const s = sky.sunH, golden = smoothstep(-0.05, 0.08, s) * (1 - smoothstep(0.18, 0.42, s)); post3.update(sky.night, golden, city.cfg.night === 'neon'); post3.render(); }
+function render(shadows = true) {
+  renderer.info.reset(); if (shadows) renderer.shadowMap.needsUpdate = true;
+  if (game.fx && !post3) { try { post3 = makePost(renderer, scene, camera, { sky }); post3.setSize(window.innerWidth, window.innerHeight, pixelRatio, window.devicePixelRatio || 1); game.hq.post(post3); } catch (e) { console.warn('post-processing off:', e.message); game.fx = false; } }
+  if (game.fx && post3) { const s = sky.sunH, golden = smoothstep(-0.05, 0.08, s) * (1 - smoothstep(0.18, 0.42, s)); post3.update(sky.night, golden, city.cfg.night === 'neon'); post3.lite(game.lite); post3.render(); }
   else renderer.render(scene, camera);
 }
+let stale = true;   // resizing wipes the canvas: draw at the next chance, whatever the pace says
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
-  renderer.setPixelRatio(pixelRatio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (post3) post3.setSize(w, h, pixelRatio);
+  renderer.setPixelRatio(pixelRatio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (post3) post3.setSize(w, h, pixelRatio, window.devicePixelRatio || 1);
+  renderer.shadowMap.needsUpdate = true; stale = true;   // graphics changes end up here too, and may have dropped the old shadow map
 }
 window.addEventListener('resize', resize); resize();
 
 let last = performance.now(), manual = false;
+// Automatic graphics: resolution first, then High's extras, then Medium's
+const auto = makeAuto({
+  down() {
+    const q = game.life.quality(), to = q === 'high' ? 'medium' : 'low';
+    if (pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - 0.25); resize(); } else if (q !== 'low') { game.life.setQuality(to); trees.setQuality(to); game.hq.set(to); if (to === 'low') game.lite = true; resize(); } else return false;
+    return true;
+  },
+  up() {
+    const q = game.life.quality(), top = q === 'high' ? maxPR : Math.min(maxPR, 1.25);
+    if (pixelRatio < top) { pixelRatio = Math.min(top, pixelRatio + 0.25); resize(); } else if (q !== 'high') { const to = q === 'low' ? 'medium' : 'high'; pixelRatio = 1; game.lite = false; game.life.setQuality(to); trees.setQuality(to); game.hq.set(to); resize(); }
+  },
+});
 function frame(now) {
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame); if (manual) return;
+  const due = pace.due(now, pace.moved(rig), game.speed === 0 && game.mode === 'play'); if (!due && !stale) return;
   let dt = Math.min((now - last) / 1000, 0.1); last = now;
   if (!(dt > 0)) dt = 0;   // a frame stamped before the page finished loading must not run the clock backwards
-  if (manual) return;
-  tick(dt); const tr = perf.mark(); render(); perf.render(tr); perf.frame(dt);
+  if (city.cfg.gfx === 'auto') auto.frame(dt, pace.fps);   // before the drawing: a step resizes the canvas, which wipes it
+  stale = false; tick(dt); const tr = perf.mark(); perf.gpu(true); render(pace.shadows(rig.dist)); perf.gpu(false); perf.render(tr); perf.frame(dt, pixelRatio);
   fpsN++; fpsT += dt;
-  if (fpsT >= 1) {
-    fps = fpsN / fpsT; fpsN = 0; fpsT = 0;
-    showDebug();
-    if (city.cfg.gfx !== 'auto') return;
-    // auto: drop resolution a step when the frame rate stays low, then detail; restore when there is headroom
-    if (fps < 27) { if (++slow >= 3) { if (pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - 0.25); resize(); } else if (game.life.quality() === 'high') { game.life.setQuality('medium'); trees.setQuality('medium'); game.hq.set('medium'); } else if (game.fx && fps < 20) game.fx = false; else if (game.life.quality() === 'medium') { game.life.setQuality('low'); trees.setQuality('low'); game.hq.set('low'); } slow = 0; } }
-    else { slow = Math.min(slow, 0) - (fps > 57 ? 1 : 0); if (slow <= -6 && pixelRatio < maxPR) { pixelRatio = Math.min(maxPR, pixelRatio + 0.25); resize(); slow = 0; } }
-  }
+  if (fpsT >= 1) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; showDebug(); }
 }
 const fmt2 = (n) => n.toLocaleString('en-US');
 function showDebug() {
@@ -263,7 +278,7 @@ window.advanceTime = (ms) => { manual = true; const n = Math.max(1, Math.round(m
 // n scripted frames at 60 Hz, each timed: tick (all updates), the simulation part of it, and the render submit
 window.perfSample = (n = 30) => {
   manual = true; let tk = 0, rd = 0; const i = renderer.info.render;
-  for (let k = 0; k < n; k++) { const a = performance.now(); tick(1 / 60); const b = performance.now(); render(); rd += performance.now() - b; tk += b - a; }
+  for (let k = 0; k < n; k++) { const a = performance.now(); tick(1 / 60); const b = performance.now(); render(pace.shadows(rig.dist)); rd += performance.now() - b; tk += b - a; }
   return { tickMs: tk / n, renderMs: rd / n, frameMs: (tk + rd) / n, calls: i.calls, tris: i.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures };
 };
 window.resumeRealtime = () => { manual = false; last = performance.now(); };

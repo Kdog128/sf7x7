@@ -103,3 +103,7 @@ Not verified: frame rate on a real GPU, a live Claude call (tested against a fak
 
 ## Visual overhaul (Dec 21)
 Notes, numbers and limits: `qa/VISUAL2.md`. New modules: `atmos.js` (shared haze, cloud shadows and the noise texture, patched into three.js's shader chunks before any material compiles), `ground.js`, `facade.js` (shader text for the land and the buildings), `foliage.js` (every tree, instanced with three levels of detail) and `scenefx.js` (one scene draw, then occlusion, fog and reflections from its depth). `hq.js` sets the `HQ` and `LITE` defines that the shaders read. Not verified: frame rate on a real GPU, Safari, Firefox.
+
+## Cooler running and Blender models (Dec 21)
+Notes, numbers and limits: `qa/COOL.md`. New modules: `pace.js` (how often to draw, how often to redraw shadows, Automatic graphics), `occlusion.js` (contact shade, in place of three's GTAOPass), `assets.js` (loads `assets/models.bin`; `stamp()` copies a model into a chunk mesh, `toGeometry()` makes an instanced one), `landmarks.js` (puts the modelled landmarks over the ones in `structures.js`, adds Sutro Tower), `sails.js`. `post.js` no longer uses EffectComposer. The models are built by `tools/blender/build.py`; rebuild `assets/models.bin` after changing them.
+Not verified: GPU time, heat or battery on a real Mac, Safari, Firefox.

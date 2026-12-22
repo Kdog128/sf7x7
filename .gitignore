@@ -1,3 +1,4 @@
 node_modules/
 # screenshots and videos are uploaded through Murmur, not committed (see qa/upload.mjs)
 qa/screenshots/
+__pycache__/
