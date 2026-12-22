@@ -2,6 +2,11 @@
 
 Player-facing changes, newest first. Each phase ships in its own PR; see `qa/LOG.md` for how the work was done and `qa/HANDOFF.md` for what is open.
 
+## Fix: the headquarters freeze
+
+- The game no longer freezes on High, Ultra or Auto graphics when a startup makes its headquarters in a very tall tower. Saves that froze on load open again.
+- Headquarters' rooftop signs show the company's own colour. They were always black.
+
 ## Phase 16: Bay Area landmarks and the 1915 World's Fair
 
 - **Bay Area landmarks at their real sites**, each opening with its nearby city. Until then the chip in Build › Landmarks is greyed out, says which city it waits for, and the bar spells it out for phones.
