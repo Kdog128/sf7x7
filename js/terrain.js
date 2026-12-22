@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { LAND as LAND0, FAR_LAND as FAR0, PARK_GGP as GGP0, PARK_PRESIDIO as PRE0, LON0, LAT0, MX, MZ } from './data/geo.js';
 import { clamp, lerp, smoothstep, fbm, noise2, pointInRing, hex2lin, hash2 } from './util.js';
+import './atmos.js';
+import { GROUND_PARS, GROUND_NORMAL } from './ground.js';
 
 // Map size is fixed for the life of the page: 'region' (San Francisco at 0.6 scale with Daly City, South City, Oakland, Berkeley and Marin around it),
 // 'real' (the 7x7 mile city at true size) or 'compact' (half scale).
@@ -165,6 +167,16 @@ export function coastDist(x, z) {
   return bil(SDC, CN, CN, (x - C0) / CG, (z - C0) / CG);
 }
 
+// distance to the shore for the sea shader: metres of open water, 0 on land, 255 and up far out. Refilled where the land is reshaped.
+let coastTex = null, coastData = null;
+const coastFill = (o) => { const v = -SD[o]; coastData[o] = v <= 0 ? 0 : v >= 255 ? 255 : v; };
+export function coastTexture() {
+  if (coastTex) return coastTex;
+  coastData = new Uint8Array(RW * RH); for (let o = 0; o < coastData.length; o++) coastFill(o);
+  coastTex = new THREE.DataTexture(coastData, RW, RH, THREE.RedFormat, THREE.UnsignedByteType); coastTex.unpackAlignment = 1; coastTex.magFilter = coastTex.minFilter = THREE.LinearFilter; coastTex.needsUpdate = true;
+  return coastTex;
+}
+
 const swells = SWELLS.map(([lon, lat, h, rx, rz]) => [...ll(lon, lat), h * HS, rx * K, rz * K]);
 const hills = HILLS.map(([lon, lat, h, r]) => [...ll(lon, lat), h * HS, r * K]);
 // Mount Tamalpais, 2.5 km beyond the regional map's north-west corner, so it only shapes the backdrop: West, Middle and
@@ -220,6 +232,7 @@ function fixRegion(i0, j0, i1, j1) {
     const v = loc[j * w + i], o = (b0 + j) * RW + a0 + i, old = SD[o], m = Math.min(i, j, w - 1 - i, h - 1 - j) * R, same = (old > 0) === (v > 0);
     SD[o] = Math.abs(v) <= m ? v : Math.sign(v) * (same ? Math.max(Math.abs(old), m) : Math.max(m, R));
   }
+  if (coastTex) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) coastFill((b0 + j) * RW + a0 + i); coastTex.needsUpdate = true; }
   if (terra.refresh) terra.refresh(i0, j0, i1, j1);
 }
 // mode: raise | lower | flatten | fill (make land) | dig (make water). guard(i, j) may veto a vertex.
@@ -300,7 +313,12 @@ const C = {
 };
 const mix3 = (a, b, t, o) => { o[0] = lerp(a[0], b[0], t); o[1] = lerp(a[1], b[1], t); o[2] = lerp(a[2], b[2], t); return o; };
 
-function groundColor(x, z, h, d, slope, out) {
+// the bay side of the city, north and east from Fort Mason: seawall and finger piers, not beach
+const QUAY = ll(-122.4300, 37.8000), QUAY_E = ll(-122.3985, 37.7600);
+const builtShore = (x, z) => x < SFB.maxX && z < 5600 * K && z > -4500 * K && ((x > QUAY[0] && z < QUAY_E[1]) || (x > QUAY_E[0] && z >= QUAY_E[1])) ? 1 : 0;
+// mask: [wild grass, watered lawn, built shore], 0..1, for the ground shader (ground.js)
+function groundColor(x, z, h, d, slope, out, mask = null) {
+  if (mask) mask[0] = mask[1] = mask[2] = 0;
   if (d <= 0) return mix3(C.shallow, C.deep, smoothstep(0, 9, -h - 0.6), out);
   const rx = x * 0.829 - z * 0.559, rz = x * 0.559 + z * 0.829;   // rotated so the noise lattice does not line up with the street grid
   const n = fbm(rx / 420, rz / 420, 3), n2 = fbm(rx / 170 + 11, rz / 170 - 4, 2);
@@ -310,7 +328,9 @@ function groundColor(x, z, h, d, slope, out) {
   mix3(out, C.dune, west * 0.7, out);
   if (inGGP(x, z) || inPresidio(x, z)) mix3(out, C.park, 0.8, out);
   mix3(out, C.rock, smoothstep(0.32, 0.62, slope) * 0.8, out);
-  mix3(out, C.sand, (1 - smoothstep(6, 46, d)) * (1 - smoothstep(2.5, 7, h)), out);
+  const shore = 1 - smoothstep(6, 46, d), sand = shore * (1 - smoothstep(2.5, 7, h)), quay = builtShore(x, z);
+  mix3(out, C.sand, sand, out);
+  if (mask) { mask[2] = quay * (1 - smoothstep(24, 60, d)); mask[0] = (1 - sand) * (1 - west * 0.75) * (1 - mask[2]); mask[1] = inGGP(x, z) ? 0.85 : inPresidio(x, z) ? 0.45 : 0; }
   return out;
 }
 
@@ -338,19 +358,19 @@ export function buildTerrain(scene, zoneTex, GX, GZ) {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vWp;
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vG = aG; vWn = normal;')
+      .replace('varying vec3 vWp;', 'varying vec3 vWp, vWn; attribute vec4 aG; varying vec4 vG;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + GROUND_NORMAL).replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>' + GROUND_PARS)
+      .replace('#include <common>', `#include <common>
+      varying vec3 vWp, vWn;
       uniform sampler2D uZoneTex; uniform vec2 uMapMin, uMapSize, uCells; uniform vec3 uZoneCols[13]; uniform sampler2D uHeatTex; uniform float uHeat; uniform vec2 uHeatScale;
       uniform float uShowEmpty, uShowDev, uGrid, uRectOn; uniform vec4 uBrush, uRect; uniform vec3 uPrevCol; uniform float uLock[6]; uniform float uK; uniform float uNightG;
       ${SURVEY_GLSL}${NIGHT_GLSL}
-      float th(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float tn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
-        return mix(mix(th(i), th(i+vec2(1,0)), f.x), mix(th(i+vec2(0,1)), th(i+vec2(1,1)), f.x), f.y); }`)
+      `)
       .replace('#include <color_fragment>', `#include <color_fragment>
       {
-        float dn = tn(vWp.xz * 0.045) * 0.6 + tn(vWp.xz * 0.37) * 0.4;
-        diffuseColor.rgb *= 0.86 + 0.28 * dn;
+        float slope = length(vWn.xz) / max(vWn.y, 0.05), grough; diffuseColor.rgb = wild(diffuseColor.rgb, vWp, slope, grough);
+        float dn = gMid.r;
         vec2 cc = (vWp.xz - uMapMin) / uMapSize;
         if (cc.x > 0.0 && cc.x < 1.0 && cc.y > 0.0 && cc.y < 1.0 && vWp.y > 0.2) {
           vec2 rr = vWp.xz / uK; // areas that are not open yet read as a grey survey map
@@ -361,11 +381,12 @@ export function buildTerrain(scene, zoneTex, GX, GZ) {
           float paved = mod(flags, 2.0), dev = mod(floor(flags / 2.0), 2.0), held = mod(floor(flags / 4.0), 2.0);
           vec2 cell = cc * uCells; vec2 fw = fwidth(cell);
           if (held > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.42, 0.31) * (0.85 + 0.3 * dn), 0.9);   // permit site: bare earth
-          else if (paved > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.295, 0.285) * (0.9 + 0.2 * dn), 0.94);
-          else if (dev > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.27, 0.31, 0.2), 0.45);
+          else if (paved > 0.5) diffuseColor.rgb = paving(vWp);
+          else if (dev > 0.5) diffuseColor.rgb = yard(diffuseColor.rgb, vWp);
           if (zone > 0.5) {
             vec3 zc = uZoneCols[int(zone)];
-            diffuseColor.rgb = mix(diffuseColor.rgb, zc, dev > 0.5 ? uShowDev : uShowEmpty);
+            float show = dev > 0.5 ? uShowDev : uShowEmpty;   // full colour with the zone tool, a faint wash otherwise
+            diffuseColor.rgb = mix(diffuseColor.rgb, mix(zc * (0.25 + dot(diffuseColor.rgb, vec3(1.0))), zc, smoothstep(0.2, 0.5, show)), show);
           }
           if (uHeat > 0.0) { vec4 hc = texture2D(uHeatTex, cc * uHeatScale); diffuseColor.rgb = mix(diffuseColor.rgb, pow(hc.rgb, vec3(2.2)), hc.a * uHeat); }
           if (uGrid > 0.0) {
@@ -397,16 +418,17 @@ export function buildTerrain(scene, zoneTex, GX, GZ) {
     const dx = (H[j * NX + i1] - H[j * NX + i0]) / ((i1 - i0) * MAP.G), dz = (H[j1 * NX + i] - H[j0 * NX + i]) / ((j1 - j0) * MAP.G);
     const l = 1 / Math.hypot(dx, 1, dz); o[0] = -dx * l; o[1] = l; o[2] = -dz * l; return Math.hypot(dx, dz);
   };
-  const nv = [0, 0, 0];
+  const nv = [0, 0, 0], mk = [0, 0, 0];
   for (let tz = 0; tz < NZ - 1; tz += TZ) for (let tx = 0; tx < NX - 1; tx += TX) {
     const w = Math.min(TX, NX - 1 - tx) + 1, h = Math.min(TZ, NZ - 1 - tz) + 1;
-    const pos = new Float32Array(w * h * 3), nor = new Float32Array(w * h * 3), cols = new Float32Array(w * h * 3);
+    const pos = new Float32Array(w * h * 3), nor = new Float32Array(w * h * 3), cols = new Float32Array(w * h * 3), msk = new Uint8Array(w * h * 4);
     let top = -1e9;
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
       const gi = tx + i, gj = tz + j, x = MAP.minX + gi * MAP.G, z = MAP.minZ + gj * MAP.G, y = H[gj * NX + gi], o = (j * w + i) * 3;
       pos[o] = x; pos[o + 1] = y; pos[o + 2] = z; if (y > top) top = y;
       const sl = nrm(gi, gj, nv); nor[o] = nv[0]; nor[o + 1] = nv[1]; nor[o + 2] = nv[2];
-      groundColor(x, z, y, coastDist(x, z), sl, col); cols[o] = col[0]; cols[o + 1] = col[1]; cols[o + 2] = col[2];
+      groundColor(x, z, y, coastDist(x, z), sl, col, mk); cols[o] = col[0]; cols[o + 1] = col[1]; cols[o + 2] = col[2];
+      const q = (j * w + i) * 4; msk[q] = mk[0] * 255; msk[q + 1] = mk[1] * 255; msk[q + 2] = mk[2] * 255;
     }
     const lods = [1, 2, 4].map((st) => {
       const idx = new Uint32Array(Math.ceil((w - 1) / st) * Math.ceil((h - 1) / st) * 6); let k = 0;
@@ -416,12 +438,12 @@ export function buildTerrain(scene, zoneTex, GX, GZ) {
       }
       return new THREE.BufferAttribute(idx, 1);
     });
-    const idx = lods[0].array;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-    void idx; geo.setIndex(lods[0]);
+    geo.setAttribute('aG', new THREE.BufferAttribute(msk, 4, true));
+    geo.setIndex(lods[0]);
     geo.computeBoundingSphere(); geo.computeBoundingBox();
     const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.matrixAutoUpdate = false;
     m.userData = { lods, lod: 0, top, tx, tz, w, h };
@@ -433,16 +455,19 @@ export function buildTerrain(scene, zoneTex, GX, GZ) {
     for (const m of tiles) {
       const u = m.userData, a0 = Math.max(i0, u.tx), a1 = Math.min(i1, u.tx + u.w - 1), b0 = Math.max(j0, u.tz), b1 = Math.min(j1, u.tz + u.h - 1);
       if (a0 > a1 || b0 > b1) continue;
-      const P = m.geometry.attributes.position, N = m.geometry.attributes.normal, Cc = m.geometry.attributes.color;
+      const P = m.geometry.attributes.position, N = m.geometry.attributes.normal, Cc = m.geometry.attributes.color, Mk = m.geometry.attributes.aG;
       for (let gj = b0; gj <= b1; gj++) for (let gi = a0; gi <= a1; gi++) {
         const o = ((gj - u.tz) * u.w + (gi - u.tx)) * 3, x = MAP.minX + gi * MAP.G, z = MAP.minZ + gj * MAP.G, y = H[gj * NX + gi];
         P.array[o + 1] = y; const sl = nrm(gi, gj, nv); N.array[o] = nv[0]; N.array[o + 1] = nv[1]; N.array[o + 2] = nv[2];
-        groundColor(x, z, y, coastDist(x, z), sl, col); if (terra.edits.has(gj * NX + gi) && y > 0.5) mix3(col, C.fill, 0.55, col);
+        const filled = terra.edits.has(gj * NX + gi) && y > 0.5, q = ((gj - u.tz) * u.w + (gi - u.tx)) * 4;
+        groundColor(x, z, y, coastDist(x, z), sl, col, mk); if (filled) mix3(col, C.fill, 0.55, col);
+        Mk.array[q] = mk[0] * (filled ? 0.4 : 1) * 255; Mk.array[q + 1] = mk[1] * 255; Mk.array[q + 2] = mk[2] * 255;   // reshaped ground shows its bare fill
         Cc.array[o] = col[0]; Cc.array[o + 1] = col[1]; Cc.array[o + 2] = col[2];
       }
-      P.needsUpdate = N.needsUpdate = Cc.needsUpdate = true;
+      P.needsUpdate = N.needsUpdate = Cc.needsUpdate = Mk.needsUpdate = true;
     }
   };
+  let farMat = null;
   // distant land, same height function sampled coarsely; cells inside the map are skipped
   {
     const pos = new Float32Array(CN * CN * 3), cols = new Float32Array(CN * CN * 3);
@@ -494,15 +519,18 @@ export function buildTerrain(scene, zoneTex, GX, GZ) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    const msk = new Uint8Array(CN * CN * 4); for (let k = 0; k < CN * CN; k++) msk[k * 4] = hs[k] > 0 ? 235 : 0;
+    geo.setAttribute('aG', new THREE.BufferAttribute(msk, 4, true));
     geo.setIndex(idx); geo.computeVertexNormals();
-    const farMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+    farMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
     // a locked nearby city stays grey past the map edge, fading back to natural colour 1.5 to 6 km out; the night
     // ground colour as on the map
     farMat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, { uLock: uniforms.uLock, uK: uniforms.uK, uMapMin: uniforms.uMapMin, uMapSize: uniforms.uMapSize, uNightG: uniforms.uNightG });
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vWp; uniform float uLock[6]; uniform float uK; uniform vec2 uMapMin, uMapSize; uniform float uNightG;${SURVEY_GLSL}${NIGHT_GLSL}`).replace('#include <color_fragment>', `#include <color_fragment>
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp, vWn; attribute vec4 aG; varying vec4 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vG = aG; vWn = normal;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>' + GROUND_PARS).replace('#include <common>', `#include <common>
+      varying vec3 vWp, vWn; uniform float uLock[6]; uniform float uK; uniform vec2 uMapMin, uMapSize; uniform float uNightG;${SURVEY_GLSL}${NIGHT_GLSL}`).replace('#include <color_fragment>', `#include <color_fragment>
+      { float gr; diffuseColor.rgb = wild(diffuseColor.rgb, vWp, length(vWn.xz) / max(vWn.y, 0.05), gr); }
       if (${HAS_AREAS ? 'true' : 'false'} && vWp.y > 0.2) {
         vec2 lo = uMapMin, hi = uMapMin + uMapSize;
         float beyond = max(max(lo.x - vWp.x, vWp.x - hi.x), max(lo.y - vWp.z, vWp.z - hi.y));
@@ -527,73 +555,31 @@ export function buildTerrain(scene, zoneTex, GX, GZ) {
       if (l !== m.userData.lod) { m.userData.lod = l; m.geometry.setIndex(m.userData.lods[l]); }
     }
   }
-  return { uniforms, group, material: mat, updateLOD };
+  return { uniforms, group, materials: [mat, farMat], updateLOD };
 }
 
 // ---- wild trees (parks + wooded hills) ------------------------------------------------------
-export function buildForests(scene) {
-  const forests = FORESTS.map(([lon, lat, r, dens]) => [...ll(lon, lat), r * K, dens]);
-  const S = 27, BUCKET = 3456;   // one InstancedMesh (one draw call) per bucket; the woods never move, so coarse buckets cull well enough
-  const buckets = new Map();
-  const palette = ['#4c6a3c', '#59764a', '#42603a', '#66804f', '#6c8458', '#8d8a3e', '#9a7a36', '#7f6a34'].map(hex2lin);
+// cypress, eucalyptus and oak where the city's woods are; drawn by foliage.js (field: its TreeField)
+export function buildForests(field) {
+  const forests = FORESTS.map(([lon, lat, r, dens]) => [...ll(lon, lat), r * K, dens]), S = 20, list = [];
+  const palette = [[70, 98, 58], [82, 112, 72], [60, 88, 54], [96, 120, 78], [100, 122, 84], [122, 124, 74], [112, 108, 66]];
   for (let z = MAP.minZ + S; z < MAP.maxZ; z += S) for (let x = MAP.minX + S; x < MAP.maxX; x += S) {
     const ci = Math.round(x / S), cj = Math.round(z / S);
-    const px = x + (hash2(ci, cj) - 0.5) * S * 0.9, pz = z + (hash2(cj + 91, ci - 17) - 0.5) * S * 0.9;
+    const px = x + (hash2(ci, cj) - 0.5) * S * 0.95, pz = z + (hash2(cj + 91, ci - 17) - 0.5) * S * 0.95;
     let dens = 0;
     for (const f of forests) {
       const q = Math.hypot(px - f[0], pz - f[1]) / f[2];
       if (q < 1) dens = Math.max(dens, f[3] * (1 - q * q * 0.6));
     }
-    if (inGGP(px, pz)) dens = Math.max(dens, 0.2 + 0.5 * smoothstep(0.35, 0.65, fbm(px / 260, pz / 260, 2)));
-    else if (inPresidio(px, pz)) dens = Math.max(dens, 0.12 + 0.6 * smoothstep(0.4, 0.62, fbm(px / 330 + 9, pz / 330, 2)));
+    if (inGGP(px, pz)) dens = Math.max(dens, 0.12 + 0.6 * smoothstep(0.38, 0.62, fbm(px / 260, pz / 260, 2)));
+    else if (inPresidio(px, pz)) dens = Math.max(dens, 0.06 + 0.7 * smoothstep(0.42, 0.6, fbm(px / 330 + 9, pz / 330, 2)));
     if (hash2(ci * 3 + 5, cj * 7 - 2) > dens) continue;
     const h = heightAt(px, pz);
-    if (h < 2.2 || coastDist(px, pz) < 26) continue;
-    const key = Math.floor((px - MAP.minX) / BUCKET) + Math.floor((pz - MAP.minZ) / BUCKET) * 64;
-    let b = buckets.get(key); if (!b) buckets.set(key, (b = []));
-    const r1 = hash2(ci + 400, cj + 9);
-    b.push(px, h, pz, 4.5 + r1 * 4.5, 7 + hash2(ci - 3, cj + 77) * 7, Math.floor(hash2(ci + 31, cj - 55) * (r1 > 0.8 ? 8 : 5)));
+    if (h < 2.2 || coastDist(px, pz) < 26 || slopeAt(px, pz) > 0.62) continue;
+    const r1 = hash2(ci + 400, cj + 9), tall = hash2(ci - 71, cj + 13) < 0.62, p = palette[Math.floor(hash2(ci + 31, cj - 55) * palette.length)], t = 0.8 + hash2(ci, cj + 5) * 0.4;
+    const ht = tall ? 12 + hash2(ci - 3, cj + 77) * 12 : 7 + hash2(ci - 3, cj + 77) * 6;
+    list.push(px, h - 0.4, pz, ht, tall ? ht * (0.24 + 0.1 * r1) : ht * (0.42 + 0.16 * r1), r1 * 6.283, p[0] * t, p[1] * t, p[2] * t, tall ? 1 : 0);
   }
-  // lumpy crown: a subdivided ball with its corners pushed in and out, so the wood does not look like dice
-  const geo = new THREE.IcosahedronGeometry(1, 1), gp = geo.attributes.position;
-  for (let i = 0; i < gp.count; i++) { const x = gp.getX(i), y = gp.getY(i), z = gp.getZ(i), k = 0.82 + 0.36 * hash2(Math.round(x * 50), Math.round(y * 50 + z * 131)); gp.setXYZ(i, x * k, y * k * (y < 0 ? 0.8 : 1), z * k); }
-  geo.computeVertexNormals();
-  geo.translate(0, 0.72, 0);
-  const mat = new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true });
-  const meshes = [], m4 = new THREE.Matrix4(), c = new THREE.Color(), index = new Map();
-  const CELL = 64;
-  for (const [, b] of buckets) {
-    const n = b.length / 6, im = new THREE.InstancedMesh(geo, mat, n);
-    for (let i = 0; i < n; i++) {
-      const o = i * 6, p = palette[b[o + 5]];
-      m4.makeScale(b[o + 3], b[o + 4], b[o + 3]); m4.setPosition(b[o], b[o + 1] - 0.5, b[o + 2]);
-      im.setMatrixAt(i, m4);
-      const t = 0.82 + hash2(i, n) * 0.36; c.setRGB(p[0] * t, p[1] * t, p[2] * t); im.setColorAt(i, c);
-      const k = Math.floor((b[o] - MAP.minX) / CELL) + Math.floor((b[o + 2] - MAP.minZ) / CELL) * 512;
-      let l = index.get(k); if (!l) index.set(k, (l = []));
-      l.push(meshes.length, i, b[o], b[o + 2]);
-    }
-    im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); im.matrixAutoUpdate = false;
-    im.userData.orig = im.instanceMatrix.array.slice();
-    scene.add(im); meshes.push(im);
-  }
-  const zero = new THREE.Matrix4().makeScale(0, 0, 0);
-  // Remove trees inside a world-space rectangle (roads and buildings clear the land).
-  function clearRect(x0, z0, x1, z1) {
-    const dirty = new Set();
-    for (let cz = Math.floor((z0 - MAP.minZ) / CELL); cz <= Math.floor((z1 - MAP.minZ) / CELL); cz++)
-      for (let cx = Math.floor((x0 - MAP.minX) / CELL); cx <= Math.floor((x1 - MAP.minX) / CELL); cx++) {
-        const l = index.get(cx + cz * 512); if (!l) continue;
-        for (let i = 0; i < l.length; i += 4) {
-          if (l[i + 1] < 0 || l[i + 2] < x0 || l[i + 2] > x1 || l[i + 3] < z0 || l[i + 3] > z1) continue;
-          meshes[l[i]].setMatrixAt(l[i + 1], zero); dirty.add(l[i]); l[i + 1] = -l[i + 1] - 1;
-        }
-      }
-    for (const m of dirty) meshes[m].instanceMatrix.needsUpdate = true;
-  }
-  function reset() {
-    for (const m of meshes) { m.instanceMatrix.array.set(m.userData.orig); m.instanceMatrix.needsUpdate = true; }
-    for (const l of index.values()) for (let i = 0; i < l.length; i += 4) if (l[i + 1] < 0) l[i + 1] = -l[i + 1] - 1;
-  }
-  return { clearRect, reset, count: [...buckets.values()].reduce((s, b) => s + b.length / 6, 0) };
+  field.plantWild(list);
+  return list.length / 10;
 }

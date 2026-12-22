@@ -525,7 +525,7 @@ export function makeTools(game) {
       if (drag && drag.mode === 'sculpt') { drag.acc += dt; if (drag.acc > 0.07) { const h = groundAt(lastPtr.x, lastPtr.y); if (h) terraform(game, h.x, h.z, T.terraSize, T.terraMode, T.terraMode === 'flatten' ? 1 : 1.5 * (drag.acc / 0.07) * 0.5); drag.acc = 0; hoverDirty = true; } }
       refreshHover();
       terrainU.uGrid.value = T.tool === 'zone' || T.tool === 'road' || T.tool === 'build' ? 1 : 0;
-      terrainU.uShowDev.value = T.tool === 'zone' ? 0.5 : 0; terrainU.uShowEmpty.value = T.tool === 'zone' ? 0.72 : 0.17;
+      terrainU.uShowDev.value = T.tool === 'zone' ? 0.5 : 0; terrainU.uShowEmpty.value = T.tool === 'zone' ? 0.72 : 0.05;
     },
     groundAt, pickBuilding,
   };
