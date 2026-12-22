@@ -36,7 +36,7 @@ These compare builds with each other. They are not frame rates, and not watts. W
 
 ## Models
 
-`tools/blender/` holds the scripts that build them (Blender 5.3 as a Python package, `pip install bpy`): `python3 tools/blender/build.py` writes `assets/models.bin` (507 KB), and `build.py coit --look out.png` renders one. Nothing from Blender runs in the game, and there is no new dependency.
+`tools/blender/` holds the scripts that build them (Blender 5.3 as a Python package, `pip install bpy`): `python3 tools/blender/build.py` writes `assets/models.bin` (505 KB), and `build.py coit --look out.png` renders one. Nothing from Blender runs in the game, and there is no new dependency.
 
 - Landmarks: Golden Gate and Bay Bridge towers, Transamerica Pyramid, Salesforce Tower, Coit Tower, Palace of Fine Arts, Painted Ladies, Ferry Building, and Sutro Tower, which is new to the catalog.
 - Vehicles: saloon, crossover, driverless crossover, pickup, cable car, sailboat.
@@ -45,7 +45,7 @@ These compare builds with each other. They are not frame rates, and not watts. W
 
 ## Checked
 
-- `npm test`: 152 pass, 6 of them new (pacing, Auto, every model sound and the right height, boats staying off the land).
+- `npm test`: 153 pass, 7 of them new (pacing, Auto, every model sound and the right height, boats staying off the land).
 - By eye: every landmark by day, dusk or night, fog, neon, Low, Medium and High, and a 2x screen crop beside the old build.
 
 ## Not checked

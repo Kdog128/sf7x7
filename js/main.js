@@ -252,7 +252,10 @@ const auto = makeAuto({
     if (pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - 0.25); resize(); } else if (q !== 'low') { game.life.setQuality(to); trees.setQuality(to); game.hq.set(to); if (to === 'low') game.lite = true; resize(); } else return false;
     return true;
   },
-  up() { if (pixelRatio < maxPR && game.life.quality() === 'high') { pixelRatio = Math.min(maxPR, pixelRatio + 0.25); resize(); } },
+  up() {
+    const q = game.life.quality(), top = q === 'high' ? maxPR : Math.min(maxPR, 1.25);
+    if (pixelRatio < top) { pixelRatio = Math.min(top, pixelRatio + 0.25); resize(); } else if (q !== 'high') { const to = q === 'low' ? 'medium' : 'high'; pixelRatio = 1; game.lite = false; game.life.setQuality(to); trees.setQuality(to); game.hq.set(to); resize(); }
+  },
 });
 function frame(now) {
   requestAnimationFrame(frame); if (manual) return;

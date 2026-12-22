@@ -107,7 +107,7 @@ def window(x, z, w, h, frame, glass, t=0.13, out=0.09, y=0, cell=(3, 3)):
     v = [(p, y, q) for p, q in a] + [(p, y + out, q) for p, q in a] + [(p, y + out, q) for p, q in b] + [(p, y + 0.01, q) for p, q in b]; f = []
     for i in range(4): j = (i + 1) % 4; f += [(4 + i, i, j, 4 + j)[::-1], (4 + i, 8 + i, 8 + j, 4 + j), (8 + i, 12 + i, 12 + j, 8 + j)]
     g = obj([(p, y + 0.012, q) for p, q in b], [(3, 2, 1, 0)], glass, lambda p, i: (cell[0] + (0 if i in (1, 2) else 1), cell[1] + (1 if i > 1 else 0)))
-    return join([obj(v, [q[::-1] for q in f], frame), g], 'window')
+    return join([obj(v, f, frame), g], 'window')
 
 # ---- finishing: triangles, normals, baked shade ----------------------------------------------------
 def dirs(n):  # directions over the hemisphere, thicker toward the pole (cosine-weighted)

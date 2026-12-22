@@ -33,6 +33,11 @@ test('a still camera counts as still, and shadows are drawn less often than fram
   assert.equal(count(300, 60), 30); assert.equal(count(300, 30), 60); assert.equal(count(4000, 60), 10);
 });
 
+test('a gliding camera keeps the full rate on a fast screen, where it only moves in drawn frames', () => {
+  p = page(); const pace = makePace(p.win, p.doc), rig = { target: { x: 0, z: 0 }, dist: 900, yaw: 0, pitch: 0.5 }; let n = 0;
+  for (let k = 0; k < 240; k++) if (pace.due(1e6 + (k * 1000) / 120, pace.moved(rig), false)) { n++; rig.target.x += 5; } assert.ok(n >= 118, `${n / 2} frames a second`);
+});
+
 test('Automatic graphics steps down when frames come late, and does not hunt', () => {
   let level = 4, changes = 0; const a = makeAuto({ down() { if (!level) return false; level--; changes++; return true; }, up() { if (level < 4) { level++; changes++; } } }), run = (secs, rate) => { for (let s = 0; s < secs; s++) { const got = rate(); for (let k = 0; k < got; k++) a.frame(1 / got, 60); } };
   run(20, () => 60); assert.equal(level, 4, 'left alone when it keeps up');

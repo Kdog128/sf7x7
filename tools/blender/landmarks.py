@@ -105,7 +105,7 @@ def coit():
         if k == 2: continue
         for x in (-2.4, 0, 2.4): parts.append(place(window(x, 2.0, 0.8, 2.6, c, dr, 0.16, 0.12, 9.98), turn=a - PI / 2 + PI / 2 * 0))
     parts += [box(-3.0, 9.6, -0.5, 3.0, 11.7, 6.6, c, 0.2), window(0, 1.0, 1.9, 3.5, c, dr, 0.3, 0.2, 11.7)] + [box(-2.4 - k * 0.5, 11.6, -0.5, 2.4 + k * 0.5, 12.2 + k * 0.45, 0.85 - k * 0.27, c) for k in range(3)]
-    return finish('coit', parts, shade=5, dark=0.7)
+    return finish('coit', parts, shade=4, dark=0.5)
 
 def column(r, z0, z1, m, n=8, x=0, y=0):  # shaft with a swelling, a flared leafy capital and square block, on a round base
     h = z1 - z0; o = lathe([(r * 1.35, z0), (r * 1.3, z0 + 0.4 * r), (r, z0 + 0.7 * r), (r * 0.86, z1 - 2.6 * r), (r * 0.98, z1 - 2.3 * r), (r * 1.42, z1 - 0.5 * r)], n, m, x, y, cap1=False); q = r * 1.5
@@ -136,7 +136,7 @@ def palace():
     fine = [PI * (0.065 + 0.87 * k / 32) for k in range(33)]
     for d0, d1, z0, z1, m in ((-2.5, 2.5, 13.8, 15.4, lt), (-2.9, 2.9, 15.35, 16.1, lt)): parts.append(fix(loft([[(*P(t, d0), z0), (*P(t, d1), z0), (*P(t, d1), z1), (*P(t, d0), z1)] for t in fine], m, cap0=True)))
     for k in range(1, 16, 3): x, y = P((T[k] + T[k + 1]) / 2, 0); parts += [place(box(-2.0, -2.2, 16.1, 2.0, 2.2, 19.4, c, 0.3), x, y, turn=PI / 2 - (T[k] + T[k + 1]) / 2), place(box(-2.3, -2.5, 19.4, 2.3, 2.5, 20.0, lt, 0.2), x, y, turn=PI / 2 - (T[k] + T[k + 1]) / 2)]
-    return finish('palace', parts, shade=6, dark=0.6, rays=56, sharp=62)
+    return finish('palace', parts, shade=6, dark=0.52, rays=56, sharp=62)
 
 def paintedlady():
     """One of Alamo Square's Painted Ladies: a steep shingled gable, slanted bay, turned porch posts, and trim picked out in cream. Body colour comes from the game."""
@@ -169,7 +169,7 @@ def paintedlady():
     P += [box(px - 0.95, 1.7 + k * 0.3, -9, px + 1.0, 2.0 + k * 0.3, -0.2 * (k + 1), stone) for k in range(6)] + [beam((x, 1.55, 0.85), (x, 3.45, -0.35), 0.1, 0.12, trim) for x in (px - 1.02, px + 1.07)] + [box(x - 0.05, 1.5 + k * 0.48, -1.2, x + 0.05, 1.6 + k * 0.48, 0.82 - k * 0.3, trim) for x in (px - 1.02, px + 1.07) for k in range(5)]
     P += [win(px - 0.46, 4.75, 0.72, 2.3), win(px + 0.52, 4.75, 0.72, 2.3), box(px - 1.15, 0, 7.25, px + 1.2, 0.3, 7.5, trim), box(px - 1.0, 0.0, 4.05, px + 1.05, 0.12, 4.5, acc)]
     P += [box(1.6, -7.2, E + 1.5, 2.3, -6.3, E + 4.6, acc)]                                                                                                          # chimney
-    return finish('paintedlady', P, shade=2.4, split=4.5, dark=0.75, rays=56)
+    return finish('paintedlady', P, shade=2.0, split=4.5, dark=0.5, rays=56)
 
 def ferry():
     """Ferry Building, 1898: a long arcaded hall with a glazed nave, and the 75 m clock tower. 112 m along the Embarcadero."""
@@ -183,7 +183,7 @@ def ferry():
     for s in (-1, 1): P += [box(min(s * 54.2, s * 55), -9.5, -2, max(s * 54.2, s * 55), 9.5, 15, st)] + [place(window(y, 3, 2.6, 5.4, lt, gl, 0.25, 0.2, 55, (9, 4)), turn=-s * PI / 2) for y in (-5.5, 0, 5.5)]
     P += [box(-54.9, -9.4, -4, 54.9, 9.4, 0.02, st), box(-55, -9.2, 14.6, 55, 9.2, 15.05, rf)]
     for s in (1, -1): P += [obj([(-52, s * 7.4, 15), (52, s * 7.4, 15), (52, s * 3.0, 18.4), (-52, s * 3.0, 18.4)], [(3, 2, 1, 0) if s > 0 else (0, 1, 2, 3)], rf), obj([(-52, s * 3.0, 18.4), (52, s * 3.0, 18.4), (52, s * 3.0, 20.0), (-52, s * 3.0, 20.0)], [(3, 2, 1, 0) if s > 0 else (0, 1, 2, 3)], sky, lambda p, i: (52 if i in (1, 2) else 0, 1 + (1 if i > 1 else 0))), obj([(-52, s * 3.4, 19.9), (52, s * 3.4, 19.9), (52, 0, 22.0), (-52, 0, 22.0)], [(3, 2, 1, 0) if s > 0 else (0, 1, 2, 3)], rf)]
-    P += [fix(obj([(s * 52, -7.4, 15), (s * 52, 7.4, 15), (s * 52, 3, 18.4), (s * 52, 3, 20), (s * 52, 0, 22), (s * 52, -3, 20), (s * 52, -3, 18.4)], [tuple(range(7)) if s > 0 else tuple(range(6, -1, -1))], st)) for s in (-1, 1)]
+    P += [obj([(s * 52, -7.4, 15), (s * 52, 7.4, 15), (s * 52, 3, 18.4), (s * 52, 3, 20), (s * 52, 0, 22), (s * 52, -3, 20), (s * 52, -3, 18.4)], [tuple(range(7)) if s > 0 else tuple(range(6, -1, -1))], st) for s in (-1, 1)]
     mid = cut(box(-10.5, 7.5, -2, 10.5, 11.0, 17.2, st), *[place(arch(4.4, 7.4, 0.02, 9, st, 10), x=x, y=12) for x in (-6.3, 0, 6.3)]); P += [mid, box(-11.0, 7.4, 16.4, 11.0, 11.6, 17.4, lt, 0.2), box(-10.8, 10.9, 12.0, 10.8, 11.35, 12.7, lt)] + [o for x in (-9.5, -3.15, 3.15, 9.5) for o in (box(x - 0.55, 11, -1, x + 0.55, 11.5, 12, lt),)]   # entrance
     ty = 2.2; T = lambda *a: P.extend(place(o, y=ty) for o in a)   # the tower
     sq = lambda h, z: [(-h, -h, z), (h, -h, z), (h, h, z), (-h, h, z)]
@@ -199,7 +199,7 @@ def ferry():
         for a in range(4):
             for j in range(k): x = -h + 0.35 + (2 * h - 0.7) * j / k; T(*[place(o, turn=a * PI / 2) for o in (lathe([(0.34, z0), (0.3, z1)], 8, lt, x, h - 0.35, cap1=False),)])
     T(lathe([(2.0, 66), (2.0, 67.6), (2.25, 67.8), (2.1, 68.4), (1.5, 69.6), (0.5, 70.5), (0.18, 71.2)], 16, cop), tube([(0, 0, 71), (0, 0, 78)], 0.09, dk, 4))
-    return finish('ferry', P, shade=5, split=0, dark=0.7, rays=48, sharp=50)
+    return finish('ferry', P, shade=5, split=0, dark=0.48, rays=48, sharp=50)
 
 def sutro():
     """Sutro Tower, 298 m: three legs drawn in at the waist, tied by trusses, with the antenna masts above, in aviation orange and white."""

@@ -52,7 +52,7 @@ export function makeLife(game) {
   const carLights = inst(unit, glowMat(), MAXC * 2), HALF = [2.22, 2.3, 2.7, 2.7, 2.3];
   // the Blender-built cars (assets.js) replace the simple ones once they have loaded, and only while the camera is near enough to tell
   const CARS_FAR = CARS.map((m) => m.geometry), CARS_NEAR = CARS_FAR.slice(); let carsNear = false;
-  onModels(() => ['sedan', 'suv', null, 'pickup', 'robotaxi'].forEach((k, i) => { const g = k && toGeometry(k); if (g) CARS_NEAR[i] = g; }));
+  onModels(() => ['sedan', 'suv', null, 'pickup', 'robotaxi'].forEach((k, i) => { const g = k && toGeometry(k); if (!g) return; CARS_NEAR[i] = g; if (carsNear) CARS[i].geometry = g; }));
   const pedMat = M.tintMaterial(walkU), peds = inst(M.person(), pedMat, MAXP), scoots = inst(M.person(true), M.tintMaterial(), 300);
   const C = { seg: new Int32Array(MAXC), wait: new Float32Array(MAXC), s: new Float32Array(MAXC), dir: new Int8Array(MAXC), sp: new Float32Array(MAXC), lane: new Float32Array(MAXC), kind: new Uint8Array(MAXC), col: new Uint8Array(MAXC), n: 0 };
   const P = { seg: new Int32Array(MAXP), s: new Float32Array(MAXP), dir: new Int8Array(MAXP), sp: new Float32Array(MAXP), side: new Int8Array(MAXP), kind: new Uint8Array(MAXP), hue: new Float32Array(MAXP), lum: new Float32Array(MAXP), n: 0 };

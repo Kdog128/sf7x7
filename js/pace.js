@@ -12,7 +12,7 @@ export const RATE = { active: 60, idle: 30, paused: 20, away: 15 };
 const HOLD = 1200;   // ms at full rate after the last input
 
 export function makePace(win = window, doc = document) {
-  let until = 0, last = -1e9, tick = 0;
+  let until = 0, last = -1e9, tick = 0, glide = false;
   const poke = () => { until = performance.now() + HOLD; };
   for (const e of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'touchmove', 'resize', 'focus']) win.addEventListener(e, poke, { passive: true, capture: true });
   const cam = { x: 0, z: 0, d: 0, y: 0, p: 0 };
@@ -25,10 +25,12 @@ export function makePace(win = window, doc = document) {
     },
     // moving: the camera is; paused: the city is
     want(now, moving, paused) { return P.full || moving || now < until ? RATE.active : !doc.hasFocus() ? RATE.away : paused ? RATE.paused : RATE.idle; },
+    // Whole display refreshes only: a 75 Hz screen gets 75 and a 144 Hz one 72, because hitting 60 exactly there would mean
+    // uneven gaps between frames, which shows as a stutter when the camera moves.
     due(now, moving, paused) {
-      P.fps = P.want(now, moving, paused);
+      glide = glide || moving; P.fps = P.want(now, glide, paused);   // remembered until a frame is drawn: on a 120 Hz screen every other refresh is skipped, and the camera only moves in drawn frames
       if (now >= last && now - last < 1000 / P.fps - 4) return false;   // 4 ms of slack: display ticks never land exactly
-      last = now; return true;
+      last = now; glide = false; return true;
     },
     // The shadow map keeps its own matrix, so an older one is still right for everything that stands still. Drawn every
     // second frame, only cars and people can lag, by a sixtieth of a second; from far off nobody can see those at all.
